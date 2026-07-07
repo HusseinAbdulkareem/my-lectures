@@ -103,6 +103,7 @@ export default function SettingsScreen() {
               )
             }
           />
+          <SettingItem icon="log-out-outline" title={t("profile.logout")} onPress={handleLogout} />
         </SettingsSection>
 
         <SettingsSection title={t("settings.application")} delay={70}>
@@ -110,6 +111,11 @@ export default function SettingsScreen() {
             icon="language-outline"
             title={t("settings.language")}
             onPress={() => router.push("/language-settings")}
+          />
+          <SettingItem
+            icon="notifications-outline"
+            title={t("settings.notifications")}
+            onPress={() => router.push("/notification-settings")}
           />
         </SettingsSection>
 

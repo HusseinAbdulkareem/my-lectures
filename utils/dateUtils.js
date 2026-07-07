@@ -23,9 +23,20 @@ export function formatTimeAgo(dateString, language, now = new Date()) {
   const diffHours = Math.round(diffMinutes / 60);
   const diffDays = Math.round(diffHours / 24);
 
-  const formatter = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
+  if (typeof Intl !== 'undefined' && typeof Intl.RelativeTimeFormat === 'function') {
+    const formatter = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
 
-  if (diffMinutes < 60) return formatter.format(-diffMinutes, 'minute');
-  if (diffHours < 24) return formatter.format(-diffHours, 'hour');
-  return formatter.format(-diffDays, 'day');
+    if (diffMinutes < 60) return formatter.format(-diffMinutes, 'minute');
+    if (diffHours < 24) return formatter.format(-diffHours, 'hour');
+    return formatter.format(-diffDays, 'day');
+  }
+
+  const isArabic = language === 'ar';
+  if (diffMinutes < 60) {
+    return isArabic ? `قبل ${diffMinutes} دقيقة` : `${diffMinutes} min ago`;
+  }
+  if (diffHours < 24) {
+    return isArabic ? `قبل ${diffHours} ساعة` : `${diffHours} hr ago`;
+  }
+  return isArabic ? `قبل ${diffDays} يوم` : `${diffDays} days ago`;
 }

@@ -32,6 +32,7 @@ import { colors, radius, spacing, typography } from '../theme';
 
 const SPEEDS = [0.5, 1, 1.25, 1.5, 2];
 const QUALITIES = ['480p', '720p', '1080p'];
+const EMPTY_LECTURE_ITEMS = [];
 
 function ResourceCard({ attachment }) {
   return (
@@ -139,9 +140,12 @@ export default function LectureDetailsScreen() {
   const isLectureCompletedInStore = useProgressStore((state) =>
     lectureId ? state.completedLectureIds.includes(lectureId) : false
   );
-  const notes = useProgressStore((state) => (lectureId ? state.notesByLecture[lectureId] ?? [] : []));
-  const bookmarks = useProgressStore((state) => (lectureId ? state.bookmarksByLecture[lectureId] ?? [] : []));
-  const myComments = useProgressStore((state) => (lectureId ? state.myCommentsByLecture[lectureId] ?? [] : []));
+  const notesByLecture = useProgressStore((state) => state.notesByLecture);
+  const bookmarksByLecture = useProgressStore((state) => state.bookmarksByLecture);
+  const myCommentsByLecture = useProgressStore((state) => state.myCommentsByLecture);
+  const notes = lectureId ? notesByLecture[lectureId] ?? EMPTY_LECTURE_ITEMS : EMPTY_LECTURE_ITEMS;
+  const bookmarks = lectureId ? bookmarksByLecture[lectureId] ?? EMPTY_LECTURE_ITEMS : EMPTY_LECTURE_ITEMS;
+  const myComments = lectureId ? myCommentsByLecture[lectureId] ?? EMPTY_LECTURE_ITEMS : EMPTY_LECTURE_ITEMS;
   const addNote = useProgressStore((state) => state.addNote);
   const addBookmark = useProgressStore((state) => state.addBookmark);
   const addComment = useProgressStore((state) => state.addComment);

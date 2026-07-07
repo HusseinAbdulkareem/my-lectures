@@ -13,7 +13,6 @@ import Button from '../../components/ui/Button';
 import Chip from '../../components/ui/Chip';
 import Text from '../../components/ui/Text';
 import SearchInput from '../../components/ui/SearchInput';
-import ProgressBar from '../../components/ui/ProgressBar';
 import FadeSlideIn from '../../components/ui/FadeSlideIn';
 import Skeleton from '../../components/ui/Skeleton';
 import { useLanguage } from '../../hooks/useLanguage';
@@ -23,6 +22,9 @@ import quizService from '../../services/quizService';
 import { colors, radius, spacing, typography } from '../../theme';
 
 const FILTERS = ['all', 'notStarted', 'completed', 'needsReview'];
+const TABLET_BREAKPOINT = spacing.huge * 13 + spacing.xxl;
+const CONTENT_MAX_WIDTH = spacing.huge * 16;
+const QUIZ_CARD_HEIGHT = spacing.huge * 4;
 
 function getQuizProgress(quiz, score, localAttempts) {
   const bestScore = score ?? quiz.bestScore;
@@ -35,9 +37,7 @@ function getQuizProgress(quiz, score, localAttempts) {
 
 function QuizCard({ quiz, progress, width }) {
   const { t } = useLanguage();
-  const statusVariant =
-    progress.status === 'completed' ? 'success' : progress.status === 'needsReview' ? 'warning' : 'neutral';
-  const percent = progress.bestScore == null ? 0 : Math.round(progress.bestScore * 100);
+  const passScore = Math.round(quiz.passingScore * 100);
 
   return (
     <Card
@@ -46,43 +46,44 @@ function QuizCard({ quiz, progress, width }) {
       accessibilityRole="button"
       accessibilityLabel={quiz.title}
     >
-      <Row style={styles.quizTopRow}>
-        <View style={[styles.subjectIcon, { backgroundColor: `${quiz.subject?.color ?? colors.primary}22` }]}>
-          <Ionicons name={quiz.subject?.icon ?? 'help-circle-outline'} size={22} color={quiz.subject?.color ?? colors.primary} />
-        </View>
-        <Badge label={t(`quiz.status.${progress.status}`)} variant={statusVariant} />
-      </Row>
-
-      <Text style={styles.subjectName} numberOfLines={1}>
-        {quiz.subject?.name}
-      </Text>
-      <Text style={styles.quizTitle} numberOfLines={2}>
-        {quiz.title}
-      </Text>
-
-      <View style={styles.metaGrid}>
-        <Row style={styles.metaItem}>
-          <Ionicons name="help-circle-outline" size={15} color={colors.subtitle} />
-          <Text style={styles.metaText}>{t('quiz.meta.questions', { count: quiz.questionsCount })}</Text>
-        </Row>
-        <Row style={styles.metaItem}>
-          <Ionicons name="time-outline" size={15} color={colors.subtitle} />
-          <Text style={styles.metaText}>{t('quiz.meta.duration', { count: quiz.durationMinutes })}</Text>
-        </Row>
-        <Row style={styles.metaItem}>
-          <Ionicons name="repeat-outline" size={15} color={colors.subtitle} />
-          <Text style={styles.metaText}>{t('quiz.meta.attempts', { count: progress.attempts })}</Text>
-        </Row>
-        <Row style={styles.metaItem}>
-          <Ionicons name="trophy-outline" size={15} color={colors.subtitle} />
-          <Text style={styles.metaText}>
-            {progress.bestScore == null ? t('quiz.meta.noScore') : t('quiz.meta.bestScore', { score: percent })}
+      <View style={styles.quizCardBody}>
+        <View style={styles.quizHeader}>
+          <Badge label={quiz.subject?.name ?? t('quiz.meta.subject')} variant="primary" />
+          <Text style={styles.quizTitle} numberOfLines={2}>
+            {quiz.title}
           </Text>
-        </Row>
+        </View>
+
+        <View style={styles.metaGrid}>
+          <Row style={styles.metaRow}>
+            <View style={styles.metaItem}>
+              <Ionicons name="create-outline" size={typography.size.sm} color={colors.primary} />
+              <Text style={styles.metaText} numberOfLines={1}>{t('quiz.meta.questions', { count: quiz.questionsCount })}</Text>
+            </View>
+            <View style={styles.metaItem}>
+              <Ionicons name="time-outline" size={typography.size.sm} color={colors.primary} />
+              <Text style={styles.metaText} numberOfLines={1}>{t('quiz.meta.duration', { count: quiz.durationMinutes })}</Text>
+            </View>
+          </Row>
+          <Row style={styles.metaRow}>
+            <View style={styles.metaItem}>
+              <Ionicons name="trophy-outline" size={typography.size.sm} color={colors.primary} />
+              <Text style={styles.metaText} numberOfLines={1}>{t('quiz.meta.passingScore', { score: passScore })}</Text>
+            </View>
+            <View style={styles.metaItem}>
+              <Ionicons name="repeat-outline" size={typography.size.sm} color={colors.primary} />
+              <Text style={styles.metaText} numberOfLines={1}>{t('quiz.meta.attempts', { count: progress.attempts })}</Text>
+            </View>
+          </Row>
+        </View>
       </View>
 
-      <ProgressBar progress={progress.bestScore ?? 0} height={6} style={styles.progress} />
-      <Button title={t('courseDetails.quizzesSection.startQuiz')} size="sm" onPress={() => router.push({ pathname: '/quiz-details', params: { quizId: quiz.id } })} />
+      <Button
+        title={t('courseDetails.quizzesSection.startQuiz')}
+        size="sm"
+        onPress={() => router.push({ pathname: '/quiz-details', params: { quizId: quiz.id } })}
+        style={styles.startButton}
+      />
     </Card>
   );
 }
@@ -150,9 +151,9 @@ export default function QuizzesScreen() {
     return Array.from(map.values());
   }, [filteredQuizzes]);
 
-  const columns = width >= 760 ? 2 : 1;
-  const contentWidth = Math.min(width, 720) - spacing.lg * 2;
-  const cardWidth = columns === 2 ? (contentWidth - spacing.md) / 2 : contentWidth;
+  const columns = width >= TABLET_BREAKPOINT ? 3 : 2;
+  const contentWidth = Math.min(width, CONTENT_MAX_WIDTH) - spacing.lg * 2;
+  const cardWidth = (contentWidth - spacing.sm * (columns - 1)) / columns;
 
   if (isLoading) {
     return (
@@ -161,8 +162,8 @@ export default function QuizzesScreen() {
           <Skeleton height={28} width={160} style={styles.skeletonGap} />
           <Skeleton height={48} radius={radius.md} style={styles.sectionGap} />
           <Skeleton height={44} radius={radius.pill} style={styles.sectionGap} />
-          <Skeleton height={220} radius={radius.xl} style={styles.sectionGap} />
-          <Skeleton height={220} radius={radius.xl} style={styles.sectionGap} />
+          <Skeleton height={QUIZ_CARD_HEIGHT} radius={radius.xl} style={styles.sectionGap} />
+          <Skeleton height={QUIZ_CARD_HEIGHT} radius={radius.xl} style={styles.sectionGap} />
         </View>
       </Screen>
     );
@@ -228,7 +229,7 @@ const styles = StyleSheet.create({
   },
   content: {
     width: '100%',
-    maxWidth: 720,
+    maxWidth: CONTENT_MAX_WIDTH,
     alignSelf: 'center',
   },
   sectionGap: {
@@ -245,49 +246,49 @@ const styles = StyleSheet.create({
   quizGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   quizCard: {
+    justifyContent: 'space-between',
+    height: QUIZ_CARD_HEIGHT,
+    gap: spacing.sm,
+  },
+  quizCardBody: {
+    flex: 1,
+    gap: spacing.sm,
+  },
+  quizHeader: {
     gap: spacing.xs,
   },
-  quizTopRow: {
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.xs,
-  },
-  subjectIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  subjectName: {
-    fontSize: typography.size.xs,
-    fontWeight: typography.weight.semibold,
-    color: colors.primary,
-    textTransform: 'uppercase',
-  },
   quizTitle: {
-    fontSize: typography.size.md,
+    fontSize: typography.size.sm,
+    lineHeight: typography.lineHeight.sm,
     fontWeight: typography.weight.bold,
     color: colors.text,
-    minHeight: typography.lineHeight.md * 2,
   },
   metaGrid: {
     gap: spacing.xs,
-    marginTop: spacing.xs,
+  },
+  metaRow: {
+    gap: spacing.xs,
   },
   metaItem: {
+    flex: 1,
+    minHeight: spacing.xxl,
+    flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xxs,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
   },
   metaText: {
     flex: 1,
     fontSize: typography.size.xs,
+    lineHeight: typography.lineHeight.xs,
     color: colors.subtitle,
   },
-  progress: {
-    marginVertical: spacing.xs,
+  startButton: {
+    minHeight: spacing.xxl + spacing.xs,
   },
 });

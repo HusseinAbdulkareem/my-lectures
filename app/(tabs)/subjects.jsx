@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -9,7 +9,6 @@ import SectionHeader from '../../components/layout/SectionHeader';
 import EmptyState from '../../components/layout/EmptyState';
 import Row from '../../components/layout/Row';
 import Card from '../../components/ui/Card';
-import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Text from '../../components/ui/Text';
 import ProgressBar from '../../components/ui/ProgressBar';
@@ -21,7 +20,7 @@ import { useLanguage } from '../../hooks/useLanguage';
 import useAppStore from '../../store/appStore';
 import useProgressStore from '../../store/progressStore';
 import courseService from '../../services/courseService';
-import quizService from '../../services/quizService';
+import teacherService from '../../services/teacherService';
 import { colors, radius, spacing, typography } from '../../theme';
 
 const CATEGORY_ORDER = ['basicSciences', 'laboratory', 'clinicalSciences'];
@@ -67,12 +66,12 @@ function StageOption({ year, icon, isSelected, onPress }) {
   );
 }
 
-function SubjectCard({ subject, hasFreeLecture, quizCount, cardWidth, onPress }) {
+function SubjectCard({ subject, teacherName, cardWidth, onPress }) {
   const { t } = useLanguage();
   const completed = Math.round(subject.lecturesCount * subject.progress);
 
   return (
-    <Card onPress={onPress} style={[{ width: cardWidth }, subject.locked && styles.cardLocked]}>
+    <Card onPress={onPress} style={[styles.subjectCard, { width: cardWidth }]}>
       <View style={[styles.subjectIcon, { backgroundColor: `${subject.color}22` }]}>
         <Ionicons name={subject.icon} size={26} color={subject.color} />
       </View>
@@ -80,38 +79,18 @@ function SubjectCard({ subject, hasFreeLecture, quizCount, cardWidth, onPress })
       <Text style={styles.subjectName} numberOfLines={1}>
         {subject.name}
       </Text>
-      <Text style={styles.subjectDescription} numberOfLines={2}>
-        {subject.description}
-      </Text>
 
       <ProgressBar progress={subject.progress} height={6} style={styles.subjectProgress} />
 
       <Text style={styles.subjectMeta}>
         {t('subjectsPage.card.lectures', { completed, total: subject.lecturesCount })}
       </Text>
-      <Text style={styles.subjectMeta}>{t('subjectsPage.card.quizzes', { count: quizCount })}</Text>
-
-      {subject.locked ? (
-        <Badge label={t('subjectsPage.card.locked')} variant="neutral" style={styles.subjectBadge} />
-      ) : (
-        hasFreeLecture && (
-          <Badge label={t('subjectsPage.card.free')} variant="success" style={styles.subjectBadge} />
-        )
+      <Text style={styles.subjectMeta}>{Math.round(subject.progress * 100)}%</Text>
+      {teacherName && (
+        <Text style={styles.subjectTeacher} numberOfLines={1}>
+          {teacherName}
+        </Text>
       )}
-    </Card>
-  );
-}
-
-function MiniSubjectCard({ subject, onPress }) {
-  return (
-    <Card onPress={onPress} style={styles.miniCard}>
-      <View style={[styles.miniIcon, { backgroundColor: `${subject.color}22` }]}>
-        <Ionicons name={subject.icon} size={22} color={subject.color} />
-      </View>
-      <Text style={styles.miniName} numberOfLines={1}>
-        {subject.name}
-      </Text>
-      <Badge label={`${Math.round(subject.progress * 100)}%`} variant="primary" style={styles.miniBadge} />
     </Card>
   );
 }
@@ -123,13 +102,11 @@ export default function SubjectsScreen() {
 
   const selectedYear = useAppStore((state) => state.selectedYear);
   const setYear = useAppStore((state) => state.setYear);
-  const recentSubjectIds = useProgressStore((state) => state.recentSubjectIds);
   const markSubjectOpened = useProgressStore((state) => state.markSubjectOpened);
 
   const [isLoading, setIsLoading] = useState(true);
   const [subjects, setSubjects] = useState([]);
-  const [lecturesBySubject, setLecturesBySubject] = useState({});
-  const [quizzesBySubject, setQuizzesBySubject] = useState({});
+  const [teachersBySubject, setTeachersBySubject] = useState({});
   const [query, setQuery] = useState('');
   const [isStageSheetOpen, setIsStageSheetOpen] = useState(false);
 
@@ -139,23 +116,21 @@ export default function SubjectsScreen() {
     async function loadSubjects() {
       setIsLoading(true);
       const subjectList = await courseService.getSubjects({ year: selectedYear });
-      const [lecturesPerSubject, quizzesPerSubject] = await Promise.all([
-        Promise.all(subjectList.map((subject) => courseService.getLecturesBySubject(subject.id))),
-        Promise.all(subjectList.map((subject) => quizService.getQuizzesBySubject(subject.id))),
-      ]);
+      const teacherList = await Promise.all(
+        subjectList.map((subject) =>
+          subject.teacherId ? teacherService.getTeacherById(subject.teacherId) : Promise.resolve(null)
+        )
+      );
 
       if (!isMounted) return;
 
-      const lecturesMap = {};
-      const quizzesMap = {};
+      const teacherMap = {};
       subjectList.forEach((subject, index) => {
-        lecturesMap[subject.id] = lecturesPerSubject[index];
-        quizzesMap[subject.id] = quizzesPerSubject[index];
+        teacherMap[subject.id] = teacherList[index];
       });
 
       setSubjects(subjectList);
-      setLecturesBySubject(lecturesMap);
-      setQuizzesBySubject(quizzesMap);
+      setTeachersBySubject(teacherMap);
       setIsLoading(false);
     }
 
@@ -166,11 +141,6 @@ export default function SubjectsScreen() {
     };
   }, [selectedYear]);
 
-  const subjectById = useMemo(
-    () => Object.fromEntries(subjects.map((subject) => [subject.id, subject])),
-    [subjects]
-  );
-
   const isSearching = query.trim().length > 0;
 
   const filteredSubjects = useMemo(() => {
@@ -178,10 +148,10 @@ export default function SubjectsScreen() {
     const q = query.trim().toLowerCase();
     return subjects.filter((subject) => {
       if (subject.name.toLowerCase().includes(q)) return true;
-      const subjectLectures = lecturesBySubject[subject.id] ?? [];
-      return subjectLectures.some((lecture) => lecture.title.toLowerCase().includes(q));
+      const teacher = teachersBySubject[subject.id];
+      return teacher?.name?.toLowerCase().includes(q);
     });
-  }, [subjects, lecturesBySubject, query, isSearching]);
+  }, [subjects, teachersBySubject, query, isSearching]);
 
   const groupedByCategory = useMemo(
     () =>
@@ -213,29 +183,6 @@ export default function SubjectsScreen() {
       color: colors.secondary,
     },
   ];
-
-  const continueItem = useMemo(() => {
-    for (const subject of subjects) {
-      const subjectLectures = lecturesBySubject[subject.id] ?? [];
-      const nextLecture = subjectLectures.find((lecture) => !lecture.completed);
-      if (nextLecture) return { subject, lecture: nextLecture };
-    }
-    return null;
-  }, [subjects, lecturesBySubject]);
-
-  const recentSubjects = useMemo(
-    () => recentSubjectIds.map((id) => subjectById[id]).filter(Boolean),
-    [recentSubjectIds, subjectById]
-  );
-
-  const recommendedSubjects = useMemo(
-    () =>
-      [...subjects]
-        .filter((subject) => subject.progress < 1 && !subject.locked)
-        .sort((a, b) => a.progress - b.progress)
-        .slice(0, 3),
-    [subjects]
-  );
 
   const columns = width >= 700 ? 3 : 2;
   const gridMaxWidth = 640;
@@ -348,36 +295,6 @@ export default function SubjectsScreen() {
             </FadeSlideIn>
           )}
 
-          {!isSearching && (
-            <FadeSlideIn delay={120} style={styles.sectionGap}>
-              <SectionHeader title={t('home.continueLearning.title')} />
-              {continueItem ? (
-                <Card onPress={() => handleOpenSubject(continueItem.subject)}>
-                  <Row style={styles.continueRow}>
-                    <View
-                      style={[styles.continueThumb, { backgroundColor: `${continueItem.subject.color}22` }]}
-                    >
-                      <Ionicons name={continueItem.subject.icon} size={30} color={continueItem.subject.color} />
-                    </View>
-                    <View style={styles.continueInfo}>
-                      <Text style={styles.continueSubjectName}>{continueItem.subject.name}</Text>
-                      <Text style={styles.continueLectureTitle} numberOfLines={1}>
-                        {continueItem.lecture.title}
-                      </Text>
-                      <ProgressBar progress={continueItem.subject.progress} height={6} />
-                    </View>
-                  </Row>
-                  <Button
-                    title={t('home.continueLearning.continue')}
-                    onPress={() => handleOpenSubject(continueItem.subject)}
-                  />
-                </Card>
-              ) : (
-                <EmptyState icon="checkmark-done-circle-outline" title={t('home.continueLearning.allCaughtUp')} />
-              )}
-            </FadeSlideIn>
-          )}
-
           {groupedByCategory.length === 0 ? (
             <FadeSlideIn delay={150} style={styles.sectionGap}>
               {isSearching ? (
@@ -399,55 +316,18 @@ export default function SubjectsScreen() {
               <FadeSlideIn key={group.category} delay={150 + index * 50} style={styles.sectionGap}>
                 <SectionHeader title={t(`subjectsPage.categories.${group.category}`)} />
                 <Row style={[styles.grid, { gap }]}>
-                  {group.items.map((subject) => {
-                    const subjectLectures = lecturesBySubject[subject.id] ?? [];
-                    const hasFreeLecture = subjectLectures.some((lecture) => lecture.isFree);
-                    const quizCount = (quizzesBySubject[subject.id] ?? []).length;
-
-                    return (
-                      <SubjectCard
-                        key={subject.id}
-                        subject={subject}
-                        hasFreeLecture={hasFreeLecture}
-                        quizCount={quizCount}
-                        cardWidth={cardWidth}
-                        onPress={() => handleOpenSubject(subject)}
-                      />
-                    );
-                  })}
+                  {group.items.map((subject) => (
+                    <SubjectCard
+                      key={subject.id}
+                      subject={subject}
+                      teacherName={teachersBySubject[subject.id]?.name}
+                      cardWidth={cardWidth}
+                      onPress={() => handleOpenSubject(subject)}
+                    />
+                  ))}
                 </Row>
               </FadeSlideIn>
             ))
-          )}
-
-          {!isSearching && recentSubjects.length > 0 && (
-            <FadeSlideIn delay={400} style={styles.sectionGap}>
-              <SectionHeader title={t('subjectsPage.recentActivity.title')} />
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={[styles.horizontalList, { gap }]}
-              >
-                {recentSubjects.map((subject) => (
-                  <MiniSubjectCard key={subject.id} subject={subject} onPress={() => handleOpenSubject(subject)} />
-                ))}
-              </ScrollView>
-            </FadeSlideIn>
-          )}
-
-          {!isSearching && recommendedSubjects.length > 0 && (
-            <FadeSlideIn delay={430} style={styles.sectionGapLast}>
-              <SectionHeader title={t('subjectsPage.recommended.title')} />
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={[styles.horizontalList, { gap }]}
-              >
-                {recommendedSubjects.map((subject) => (
-                  <MiniSubjectCard key={subject.id} subject={subject} onPress={() => handleOpenSubject(subject)} />
-                ))}
-              </ScrollView>
-            </FadeSlideIn>
           )}
         </View>
       </Screen>
@@ -546,39 +426,11 @@ const styles = StyleSheet.create({
     color: colors.subtitle,
   },
 
-  continueRow: {
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  continueThumb: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  continueInfo: {
-    flex: 1,
-    gap: spacing.xxs,
-  },
-  continueSubjectName: {
-    fontSize: typography.size.xs,
-    fontWeight: typography.weight.semibold,
-    color: colors.primary,
-    textTransform: 'uppercase',
-  },
-  continueLectureTitle: {
-    fontSize: typography.size.base,
-    fontWeight: typography.weight.bold,
-    color: colors.text,
-  },
-
   grid: {
     flexWrap: 'wrap',
   },
-  cardLocked: {
-    opacity: 0.65,
+  subjectCard: {
+    gap: spacing.xxs,
   },
   subjectIcon: {
     width: 48,
@@ -593,47 +445,18 @@ const styles = StyleSheet.create({
     fontWeight: typography.weight.bold,
     color: colors.text,
   },
-  subjectDescription: {
-    fontSize: typography.size.xs,
-    color: colors.subtitle,
-    marginTop: 2,
-    marginBottom: spacing.sm,
-    minHeight: typography.lineHeight.xs * 2,
-  },
   subjectProgress: {
-    marginBottom: spacing.sm,
+    marginVertical: spacing.xs,
   },
   subjectMeta: {
     fontSize: typography.size.xs,
     color: colors.subtitle,
     marginBottom: 2,
   },
-  subjectBadge: {
-    marginTop: spacing.xs,
-  },
-
-  horizontalList: {
-    flexDirection: 'row',
-  },
-  miniCard: {
-    width: 130,
-  },
-  miniIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xs,
-  },
-  miniName: {
-    fontSize: typography.size.sm,
-    fontWeight: typography.weight.semibold,
-    color: colors.text,
-    marginBottom: spacing.xs,
-  },
-  miniBadge: {
-    alignSelf: 'flex-start',
+  subjectTeacher: {
+    fontSize: typography.size.xs,
+    color: colors.primary,
+    marginTop: spacing.xxs,
   },
 
   sheetTitle: {

@@ -12,12 +12,16 @@ import Animated, {
 } from 'react-native-reanimated';
 import Text from '../components/ui/Text';
 import { useLanguage } from '../hooks/useLanguage';
+import useAppStore from '../store/appStore';
+import useAuthStore from '../store/authStore';
 import { colors, spacing, typography } from '../theme';
 
 const SPLASH_DURATION = 2000;
 
 export default function SplashScreen() {
   const { t } = useLanguage();
+  const isOnboarded = useAppStore((state) => state.isOnboarded);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const logoOpacity = useSharedValue(0);
   const logoScale = useSharedValue(0.85);
   const textOpacity = useSharedValue(0);
@@ -32,11 +36,15 @@ export default function SplashScreen() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      router.replace('/onboarding');
+      if (!isOnboarded) {
+        router.replace('/onboarding');
+        return;
+      }
+      router.replace(isAuthenticated ? '/home' : '/welcome');
     }, SPLASH_DURATION);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [isAuthenticated, isOnboarded]);
 
   const logoStyle = useAnimatedStyle(() => ({
     opacity: logoOpacity.value,

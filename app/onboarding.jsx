@@ -15,6 +15,7 @@ import Row from '../components/layout/Row';
 import Button from '../components/ui/Button';
 import Text from '../components/ui/Text';
 import { useLanguage } from '../hooks/useLanguage';
+import useAppStore from '../store/appStore';
 import { colors, radius, shadows, spacing, typography } from '../theme';
 
 function getPages(t) {
@@ -85,6 +86,7 @@ function Dot({ index, scrollX, width }) {
 export default function OnboardingScreen() {
   const { width } = useWindowDimensions();
   const { t } = useLanguage();
+  const completeOnboarding = useAppStore((state) => state.completeOnboarding);
   const pages = getPages(t);
   const scrollRef = useRef(null);
   const scrollX = useSharedValue(0);
@@ -107,6 +109,7 @@ export default function OnboardingScreen() {
 
   const handleNext = () => {
     if (isLastPage) {
+      completeOnboarding();
       router.replace('/welcome');
     } else {
       goToNext();
@@ -114,6 +117,7 @@ export default function OnboardingScreen() {
   };
 
   const handleSkip = () => {
+    completeOnboarding();
     router.replace('/welcome');
   };
 

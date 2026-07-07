@@ -125,19 +125,6 @@ export const useProgressStore = create((set, get) => ({
       notificationsHydrated: true,
     })),
 
-  getVisibleNotifications: () =>
-    get().notifications
-      .filter((notification) => !get().deletedNotificationIds.includes(notification.id))
-      .map((notification) => ({
-        ...notification,
-        read: notification.read || get().readNotificationIds.includes(notification.id),
-      })),
-
-  getUnreadNotificationCount: () =>
-    get()
-      .getVisibleNotifications()
-      .filter((notification) => !notification.read).length,
-
   markNotificationRead: (notificationId) =>
     set((state) => ({
       readNotificationIds: state.readNotificationIds.includes(notificationId)

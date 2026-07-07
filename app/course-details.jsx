@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,125 +16,43 @@ import Avatar from '../components/ui/Avatar';
 import ProgressBar from '../components/ui/ProgressBar';
 import FadeSlideIn from '../components/ui/FadeSlideIn';
 import Skeleton from '../components/ui/Skeleton';
-import BottomSheet from '../components/ui/BottomSheet';
-import Chip from '../components/ui/Chip';
 import { useLanguage } from '../hooks/useLanguage';
-import useAuthStore from '../store/authStore';
 import courseService from '../services/courseService';
-import quizService from '../services/quizService';
 import teacherService from '../services/teacherService';
-import attachmentService from '../services/attachmentService';
 import { colors, radius, shadows, spacing, typography } from '../theme';
 
-const FILTERS = ['all', 'free', 'completed', 'locked'];
-
-function LectureCard({ lecture, index, isLocked, teacher, onPress }) {
+function LectureCard({ lecture, index, onPress }) {
   const { t } = useLanguage();
-  const isPartial = lecture.progress > 0 && lecture.progress < 1;
+  const statusLabel = lecture.completed
+    ? t('subjectsPage.stats.completed')
+    : lecture.progress > 0
+    ? t('lectureDetails.progressSection.remaining')
+    : t('courseDetails.lecture.status.notStarted');
+  const statusVariant = lecture.completed ? 'success' : lecture.progress > 0 ? 'warning' : 'neutral';
 
   return (
-    <Card onPress={onPress} style={[styles.lectureCard, isLocked && styles.lectureCardLocked]}>
+    <Card onPress={onPress} style={styles.lectureCard}>
       <Row style={styles.lectureTopRow}>
         <View style={styles.lectureNumber}>
           <Text style={styles.lectureNumberText}>{index + 1}</Text>
         </View>
         <View style={styles.lectureInfo}>
-          <Row style={styles.lectureTitleRow}>
-            <Text style={styles.lectureTitle} numberOfLines={1}>
-              {lecture.title}
-            </Text>
-            <Ionicons
-              name={lecture.type === 'video' ? 'play-circle-outline' : 'document-text-outline'}
-              size={18}
-              color={colors.subtitle}
-            />
-          </Row>
-          <Text style={styles.lectureDescription} numberOfLines={2}>
-            {lecture.description}
+          <Text style={styles.lectureTitle} numberOfLines={2}>
+            {lecture.title}
           </Text>
+          <Row style={styles.lectureMetaLeft}>
+            <Ionicons name="time-outline" size={14} color={colors.subtitle} />
+            <Text style={styles.lectureMetaText}>
+              {t('courseDetails.lecture.minutes', { count: lecture.durationMinutes })}
+            </Text>
+          </Row>
         </View>
       </Row>
 
-      {isPartial && <ProgressBar progress={lecture.progress} height={6} style={styles.lectureProgress} />}
-
       <Row style={styles.lectureMetaRow}>
-        <Row style={styles.lectureMetaLeft}>
-          <Ionicons name="time-outline" size={14} color={colors.subtitle} />
-          <Text style={styles.lectureMetaText}>
-            {t('courseDetails.lecture.minutes', { count: lecture.durationMinutes })}
-          </Text>
-          {lecture.hasAttachment && <Ionicons name="attach-outline" size={14} color={colors.subtitle} />}
-        </Row>
-
-        <Row style={styles.lectureBadges}>
-          {lecture.completed && (
-            <Badge label={t('subjectsPage.stats.completed')} variant="success" style={styles.lectureBadge} />
-          )}
-          {lecture.isFree && (
-            <Badge label={t('subjectsPage.card.free')} variant="primary" style={styles.lectureBadge} />
-          )}
-          {isLocked && (
-            <Badge label={t('subjectsPage.card.locked')} variant="neutral" style={styles.lectureBadge} />
-          )}
-        </Row>
+        <Badge label={statusLabel} variant={statusVariant} />
+        <Button title={t('home.freeLectures.watch')} size="sm" fullWidth={false} onPress={onPress} />
       </Row>
-
-      {teacher && (
-        <Row style={styles.lectureTeacherRow}>
-          <Avatar name={teacher.name} size={20} />
-          <Text style={styles.lectureTeacherName} numberOfLines={1}>
-            {teacher.name}
-          </Text>
-        </Row>
-      )}
-    </Card>
-  );
-}
-
-function QuizPreviewCard({ quiz }) {
-  const { t } = useLanguage();
-  const status = quiz.attempts === 0 ? 'notStarted' : quiz.bestScore >= 0.6 ? 'passed' : 'needsReview';
-  const statusVariant = status === 'passed' ? 'success' : status === 'needsReview' ? 'warning' : 'neutral';
-
-  return (
-    <Card style={styles.quizCard}>
-      <Text style={styles.quizTitle} numberOfLines={2}>
-        {quiz.title}
-      </Text>
-
-      <Text style={styles.quizMetaText}>
-        {t('courseDetails.quizzesSection.questions', { count: quiz.questionsCount })}
-      </Text>
-      <Text style={styles.quizMetaText}>{t('courseDetails.lecture.minutes', { count: quiz.durationMinutes })}</Text>
-      <Text style={styles.quizMetaText}>
-        {t('courseDetails.quizzesSection.attempts', { count: quiz.attempts })}
-      </Text>
-
-      <Badge label={t(`courseDetails.quizzesSection.status.${status}`)} variant={statusVariant} style={styles.quizBadge} />
-
-      <Button
-        title={t('courseDetails.quizzesSection.startQuiz')}
-        size="sm"
-        onPress={() => router.push({ pathname: '/quiz-details', params: { quizId: quiz.id } })}
-      />
-    </Card>
-  );
-}
-
-function AttachmentCard({ attachment }) {
-  return (
-    <Card onPress={() => {}} style={styles.attachmentCard}>
-      <View style={styles.attachmentIcon}>
-        <Ionicons
-          name={attachment.type === 'pdf' ? 'document-text-outline' : 'document-outline'}
-          size={22}
-          color={colors.primary}
-        />
-      </View>
-      <Text style={styles.attachmentTitle} numberOfLines={2}>
-        {attachment.title}
-      </Text>
-      <Text style={styles.attachmentSize}>{attachment.sizeLabel}</Text>
     </Card>
   );
 }
@@ -142,16 +60,11 @@ function AttachmentCard({ attachment }) {
 export default function CourseDetailsScreen() {
   const { t } = useLanguage();
   const { subjectId } = useLocalSearchParams();
-  const isSubscribed = useAuthStore((state) => state.isSubscribed);
 
   const [isLoading, setIsLoading] = useState(true);
   const [subject, setSubject] = useState(null);
   const [lectures, setLectures] = useState([]);
-  const [quizzes, setQuizzes] = useState([]);
-  const [attachments, setAttachments] = useState([]);
   const [teacher, setTeacher] = useState(null);
-  const [activeFilter, setActiveFilter] = useState('all');
-  const [isSubscriptionSheetOpen, setIsSubscriptionSheetOpen] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -159,19 +72,13 @@ export default function CourseDetailsScreen() {
     async function loadCourse() {
       setIsLoading(true);
       const subjectResult = await courseService.getSubjectById(subjectId);
-      const [lecturesResult, quizzesResult, attachmentsResult] = await Promise.all([
-        courseService.getLecturesBySubject(subjectId),
-        quizService.getQuizzesBySubject(subjectId),
-        attachmentService.getAttachmentsBySubject(subjectId),
-      ]);
+      const lecturesResult = await courseService.getLecturesBySubject(subjectId);
       const teacherResult = subjectResult ? await teacherService.getTeacherById(subjectResult.teacherId) : null;
 
       if (!isMounted) return;
 
       setSubject(subjectResult);
       setLectures(lecturesResult);
-      setQuizzes(quizzesResult);
-      setAttachments(attachmentsResult);
       setTeacher(teacherResult);
       setIsLoading(false);
     }
@@ -183,40 +90,16 @@ export default function CourseDetailsScreen() {
     };
   }, [subjectId]);
 
-  const isLectureLocked = (lecture) => !lecture.isFree && !isSubscribed;
-
-  const filteredLectures = useMemo(() => {
-    switch (activeFilter) {
-      case 'free':
-        return lectures.filter((lecture) => lecture.isFree);
-      case 'completed':
-        return lectures.filter((lecture) => lecture.completed);
-      case 'locked':
-        return lectures.filter((lecture) => isLectureLocked(lecture));
-      default:
-        return lectures;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lectures, activeFilter, isSubscribed]);
-
-  const hasFreeLecture = lectures.some((lecture) => lecture.isFree);
   const completedLectureCount = subject ? Math.round(subject.lecturesCount * subject.progress) : 0;
-  const continueLecture = useMemo(() => lectures.find((lecture) => !lecture.completed), [lectures]);
+  const estimatedDuration = useMemo(
+    () => lectures.reduce((total, lecture) => total + (lecture.durationMinutes ?? 0), 0),
+    [lectures]
+  );
 
   const handleLecturePress = (lecture) => {
-    if (isLectureLocked(lecture)) {
-      setIsSubscriptionSheetOpen(true);
-      return;
-    }
     router.push({ pathname: '/lecture-details', params: { lectureId: lecture.id } });
   };
 
-  const handleActivateSubscription = () => {
-    setIsSubscriptionSheetOpen(false);
-    router.push('/subscription');
-  };
-
-  const benefits = t('courseDetails.subscriptionSheet.benefits');
   const stageTitle = subject ? t(`auth.stage.stage${subject.year}.title`) : '';
 
   if (isLoading) {
@@ -234,27 +117,26 @@ export default function CourseDetailsScreen() {
   }
 
   return (
-    <>
-      <Screen scroll contentContainerStyle={styles.scrollContent}>
-        <View style={styles.content}>
-          <Header
-            title={subject?.name}
-            showBack
-            right={
-              <>
-                {subject && <Badge label={stageTitle} variant="primary" />}
-                <Pressable
-                  onPress={() => router.push('/notifications')}
-                  hitSlop={8}
-                  style={styles.iconButton}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('common.notifications')}
-                >
-                  <Ionicons name="notifications-outline" size={18} color={colors.text} />
-                </Pressable>
-              </>
-            }
-          />
+    <Screen scroll contentContainerStyle={styles.scrollContent}>
+      <View style={styles.content}>
+        <Header
+          title={subject?.name}
+          showBack
+          right={
+            <>
+              {subject && <Badge label={stageTitle} variant="primary" />}
+              <Pressable
+                onPress={() => router.push('/notifications')}
+                hitSlop={8}
+                style={styles.iconButton}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.notifications')}
+              >
+                <Ionicons name="notifications-outline" size={18} color={colors.text} />
+              </Pressable>
+            </>
+          }
+        />
 
           {subject && (
             <FadeSlideIn delay={30} style={styles.sectionGap}>
@@ -269,11 +151,7 @@ export default function CourseDetailsScreen() {
                     <View style={styles.heroIconWrapper}>
                       <Ionicons name={subject.icon} size={32} color={colors.white} />
                     </View>
-                    {subject.locked ? (
-                      <Badge label={t('subjectsPage.card.locked')} variant="neutral" />
-                    ) : (
-                      hasFreeLecture && <Badge label={t('subjectsPage.card.free')} variant="success" />
-                    )}
+                    <Badge label={stageTitle} variant="primary" />
                   </Row>
 
                   <Text style={styles.heroCategory}>{t(`subjectsPage.categories.${subject.category}`)}</Text>
@@ -302,9 +180,9 @@ export default function CourseDetailsScreen() {
                       </Text>
                     </Row>
                     <Row style={styles.heroStat}>
-                      <Ionicons name="help-circle-outline" size={16} color={colors.white} />
+                      <Ionicons name="time-outline" size={16} color={colors.white} />
                       <Text style={styles.heroStatText}>
-                        {t('subjectsPage.card.quizzes', { count: quizzes.length })}
+                        {t('courseDetails.lecture.minutes', { count: estimatedDuration })}
                       </Text>
                     </Row>
                   </Row>
@@ -314,114 +192,29 @@ export default function CourseDetailsScreen() {
           )}
 
           <FadeSlideIn delay={80} style={styles.sectionGap}>
-            <SectionHeader title={t('home.continueLearning.title')} />
-            {continueLecture ? (
-              <Card onPress={() => handleLecturePress(continueLecture)}>
-                <Row style={styles.continueRow}>
-                  <View style={[styles.continueThumb, { backgroundColor: `${subject?.color ?? colors.primary}22` }]}>
-                    <Ionicons
-                      name={continueLecture.type === 'video' ? 'play-circle-outline' : 'document-text-outline'}
-                      size={30}
-                      color={subject?.color ?? colors.primary}
-                    />
-                  </View>
-                  <View style={styles.continueInfo}>
-                    <Text style={styles.continueSubjectName}>{subject?.name}</Text>
-                    <Text style={styles.continueLectureTitle} numberOfLines={1}>
-                      {continueLecture.title}
-                    </Text>
-                    <Text style={styles.continueDuration}>
-                      {t('courseDetails.lecture.minutes', { count: continueLecture.durationMinutes })}
-                    </Text>
-                    <ProgressBar progress={continueLecture.progress} height={6} />
-                  </View>
-                </Row>
-                <Button
-                  title={t('home.continueLearning.continue')}
-                  onPress={() => handleLecturePress(continueLecture)}
-                />
+            <Row style={styles.overviewStatsRow}>
+              <Card style={styles.overviewStatCard}>
+                <Ionicons name="book-outline" size={20} color={colors.primary} />
+                <Text style={styles.overviewStatValue}>{subject?.lecturesCount ?? lectures.length}</Text>
+                <Text style={styles.overviewStatLabel}>{t('courseDetails.overview.lectures')}</Text>
               </Card>
-            ) : (
-              <EmptyState icon="checkmark-done-circle-outline" title={t('home.continueLearning.allCaughtUp')} />
-            )}
-          </FadeSlideIn>
-
-          <FadeSlideIn delay={130} style={styles.sectionGap}>
-            <SectionHeader title={t('courseDetails.lecturesSection.title')} />
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filtersRow}
-            >
-              {FILTERS.map((filter) => (
-                <Chip
-                  key={filter}
-                  label={t(
-                    filter === 'all'
-                      ? 'courseDetails.filters.all'
-                      : filter === 'free'
-                      ? 'subjectsPage.card.free'
-                      : filter === 'completed'
-                      ? 'subjectsPage.stats.completed'
-                      : 'subjectsPage.card.locked'
-                  )}
-                  selected={activeFilter === filter}
-                  onPress={() => setActiveFilter(filter)}
-                  style={styles.filterChip}
-                />
-              ))}
-            </ScrollView>
-
-            {filteredLectures.length === 0 ? (
-              <EmptyState icon="file-tray-outline" title={t('courseDetails.lecturesSection.empty')} />
-            ) : (
-              <View style={styles.lectureList}>
-                {filteredLectures.map((lecture) => {
-                  const originalIndex = lectures.findIndex((item) => item.id === lecture.id);
-                  return (
-                    <LectureCard
-                      key={lecture.id}
-                      lecture={lecture}
-                      index={originalIndex}
-                      isLocked={isLectureLocked(lecture)}
-                      teacher={teacher}
-                      onPress={() => handleLecturePress(lecture)}
-                    />
-                  );
-                })}
-              </View>
-            )}
-          </FadeSlideIn>
-
-          <FadeSlideIn delay={180} style={styles.sectionGap}>
-            <SectionHeader title={t('courseDetails.quizzesSection.title')} />
-            {quizzes.length === 0 ? (
-              <EmptyState icon="help-circle-outline" title={t('courseDetails.quizzesSection.empty')} />
-            ) : (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalList}>
-                {quizzes.map((quiz) => (
-                  <QuizPreviewCard key={quiz.id} quiz={quiz} />
-                ))}
-              </ScrollView>
-            )}
-          </FadeSlideIn>
-
-          <FadeSlideIn delay={220} style={styles.sectionGap}>
-            <SectionHeader title={t('courseDetails.attachmentsSection.title')} />
-            {attachments.length === 0 ? (
-              <EmptyState icon="folder-open-outline" title={t('courseDetails.attachmentsSection.empty')} />
-            ) : (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalList}>
-                {attachments.map((attachment) => (
-                  <AttachmentCard key={attachment.id} attachment={attachment} />
-                ))}
-              </ScrollView>
-            )}
+              <Card style={styles.overviewStatCard}>
+                <Ionicons name="time-outline" size={20} color={colors.secondary} />
+                <Text style={styles.overviewStatValue}>
+                  {t('courseDetails.lecture.minutes', { count: estimatedDuration })}
+                </Text>
+                <Text style={styles.overviewStatLabel}>{t('lectureDetails.info.duration')}</Text>
+              </Card>
+              <Card style={styles.overviewStatCard}>
+                <Ionicons name="trending-up-outline" size={20} color={colors.success} />
+                <Text style={styles.overviewStatValue}>{Math.round((subject?.progress ?? 0) * 100)}%</Text>
+                <Text style={styles.overviewStatLabel}>{t('common.progress')}</Text>
+              </Card>
+            </Row>
           </FadeSlideIn>
 
           {teacher && (
-            <FadeSlideIn delay={260} style={styles.sectionGapLast}>
+            <FadeSlideIn delay={130} style={styles.sectionGap}>
               <SectionHeader title={t('courseDetails.teacherSection.title')} />
               <Card>
                 <Row style={styles.teacherRow}>
@@ -429,42 +222,34 @@ export default function CourseDetailsScreen() {
                   <View style={styles.teacherInfo}>
                     <Text style={styles.teacherName}>{teacher.name}</Text>
                     <Text style={styles.teacherSpecialty}>{teacher.specialty}</Text>
-                    <Text style={styles.teacherLectures}>
-                      {t('home.subjects.lecturesCount', { count: teacher.lecturesCount })}
+                    <Text style={styles.teacherDescription}>
+                      {t('courseDetails.teacherSection.description', { specialty: teacher.specialty })}
                     </Text>
                   </View>
                 </Row>
               </Card>
             </FadeSlideIn>
           )}
-        </View>
-      </Screen>
 
-      <BottomSheet visible={isSubscriptionSheetOpen} onClose={() => setIsSubscriptionSheetOpen(false)}>
-        <Text style={styles.sheetTitle}>{t('courseDetails.subscriptionSheet.title')}</Text>
-        <Text style={styles.sheetDescription}>{t('courseDetails.subscriptionSheet.description')}</Text>
-
-        <View style={styles.benefitsList}>
-          {(Array.isArray(benefits) ? benefits : []).map((benefit, index) => (
-            <Row key={index} style={styles.benefitRow}>
-              <Ionicons name="checkmark-circle" size={18} color={colors.success} />
-              <Text style={styles.benefitText}>{benefit}</Text>
-            </Row>
-          ))}
-        </View>
-
-        <Button
-          title={t('courseDetails.subscriptionSheet.activate')}
-          onPress={handleActivateSubscription}
-          style={styles.sheetButton}
-        />
-        <Button
-          title={t('courseDetails.subscriptionSheet.cancel')}
-          variant="ghost"
-          onPress={() => setIsSubscriptionSheetOpen(false)}
-        />
-      </BottomSheet>
-    </>
+          <FadeSlideIn delay={180} style={styles.sectionGapLast}>
+            <SectionHeader title={t('courseDetails.lecturesSection.title')} />
+            {lectures.length === 0 ? (
+              <EmptyState icon="file-tray-outline" title={t('courseDetails.lecturesSection.empty')} />
+            ) : (
+              <View style={styles.lectureList}>
+                {lectures.map((lecture, index) => (
+                  <LectureCard
+                    key={lecture.id}
+                    lecture={lecture}
+                    index={index}
+                    onPress={() => handleLecturePress(lecture)}
+                  />
+                ))}
+              </View>
+            )}
+          </FadeSlideIn>
+      </View>
+    </Screen>
   );
 }
 
@@ -561,52 +346,29 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
 
-  continueRow: {
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
+  overviewStatsRow: {
+    flexWrap: 'wrap',
+    gap: spacing.md,
   },
-  continueThumb: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  continueInfo: {
+  overviewStatCard: {
     flex: 1,
+    minWidth: 120,
     gap: spacing.xxs,
   },
-  continueSubjectName: {
-    fontSize: typography.size.xs,
-    fontWeight: typography.weight.semibold,
-    color: colors.primary,
-    textTransform: 'uppercase',
-  },
-  continueLectureTitle: {
-    fontSize: typography.size.base,
+  overviewStatValue: {
+    fontSize: typography.size.lg,
     fontWeight: typography.weight.bold,
     color: colors.text,
   },
-  continueDuration: {
+  overviewStatLabel: {
     fontSize: typography.size.xs,
     color: colors.subtitle,
   },
-
-  filtersRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  filterChip: {},
 
   lectureList: {
     gap: spacing.sm,
   },
   lectureCard: {},
-  lectureCardLocked: {
-    opacity: 0.75,
-  },
   lectureTopRow: {
     alignItems: 'flex-start',
     gap: spacing.sm,
@@ -627,24 +389,11 @@ const styles = StyleSheet.create({
   lectureInfo: {
     flex: 1,
   },
-  lectureTitleRow: {
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.xs,
-  },
   lectureTitle: {
     flex: 1,
     fontSize: typography.size.base,
     fontWeight: typography.weight.bold,
     color: colors.text,
-  },
-  lectureDescription: {
-    fontSize: typography.size.xs,
-    color: colors.subtitle,
-    marginTop: 2,
-  },
-  lectureProgress: {
-    marginTop: spacing.sm,
   },
   lectureMetaRow: {
     alignItems: 'center',
@@ -658,73 +407,6 @@ const styles = StyleSheet.create({
   lectureMetaText: {
     fontSize: typography.size.xs,
     color: colors.subtitle,
-  },
-  lectureBadges: {
-    alignItems: 'center',
-    gap: spacing.xxs,
-  },
-  lectureBadge: {},
-  lectureTeacherRow: {
-    alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.sm,
-    paddingTop: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  lectureTeacherName: {
-    fontSize: typography.size.xs,
-    color: colors.subtitle,
-  },
-
-  horizontalList: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    paddingRight: spacing.xs,
-  },
-
-  quizCard: {
-    width: 200,
-    gap: 2,
-  },
-  quizTitle: {
-    fontSize: typography.size.sm,
-    fontWeight: typography.weight.bold,
-    color: colors.text,
-    marginBottom: spacing.xs,
-    minHeight: typography.lineHeight.sm * 2,
-  },
-  quizMetaText: {
-    fontSize: typography.size.xs,
-    color: colors.subtitle,
-  },
-  quizBadge: {
-    marginTop: spacing.xs,
-    marginBottom: spacing.sm,
-  },
-
-  attachmentCard: {
-    width: 160,
-  },
-  attachmentIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.sm,
-  },
-  attachmentTitle: {
-    fontSize: typography.size.sm,
-    fontWeight: typography.weight.semibold,
-    color: colors.text,
-    minHeight: typography.lineHeight.sm * 2,
-  },
-  attachmentSize: {
-    fontSize: typography.size.xs,
-    color: colors.subtitle,
-    marginTop: spacing.xxs,
   },
 
   teacherRow: {
@@ -744,39 +426,9 @@ const styles = StyleSheet.create({
     color: colors.subtitle,
     marginTop: 2,
   },
-  teacherLectures: {
+  teacherDescription: {
     fontSize: typography.size.xs,
     color: colors.subtitle,
-    marginTop: 2,
-  },
-
-  sheetTitle: {
-    fontSize: typography.size.md,
-    fontWeight: typography.weight.bold,
-    color: colors.text,
-    textAlign: 'center',
-    marginBottom: spacing.xs,
-  },
-  sheetDescription: {
-    fontSize: typography.size.sm,
-    color: colors.subtitle,
-    textAlign: 'center',
-    marginBottom: spacing.lg,
-  },
-  benefitsList: {
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  benefitRow: {
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  benefitText: {
-    flex: 1,
-    fontSize: typography.size.sm,
-    color: colors.text,
-  },
-  sheetButton: {
-    marginBottom: spacing.sm,
+    marginTop: spacing.xxs,
   },
 });

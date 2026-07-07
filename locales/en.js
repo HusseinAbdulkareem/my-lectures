@@ -22,6 +22,25 @@ export const en = {
     profile: 'Profile',
   },
 
+  leaderboard: {
+    title: 'Leaderboard',
+    subtitle: 'Track top medical students by XP',
+    currentRank: 'Current Rank',
+    currentUser: 'You',
+    xpLabel: 'XP',
+    xp: '{{count}} XP',
+    topStudents: 'Top Students',
+    allStudents: 'All Students',
+    searchPlaceholder: 'Search students',
+    emptyTitle: 'No students found',
+    emptySubtitle: 'Try another student name.',
+    filters: {
+      weekly: 'Weekly',
+      monthly: 'Monthly',
+      allTime: 'All Time',
+    },
+  },
+
   splash: {
     subtitle: 'Medical Education Platform',
   },
@@ -258,7 +277,7 @@ export const en = {
   subjectsPage: {
     title: 'Subjects',
     subtitle: 'Choose a subject and continue learning',
-    searchPlaceholder: 'Search subjects or lectures',
+    searchPlaceholder: 'Search subjects or instructors',
     changeStage: 'Change',
     selectStage: 'Select Academic Stage',
     stats: {
@@ -295,15 +314,21 @@ export const en = {
   },
 
   courseDetails: {
+    overview: {
+      lectures: 'Lectures',
+    },
     lecturesSection: {
       title: 'Lectures',
-      empty: 'No lectures match this filter',
+      empty: 'No lectures available yet',
     },
     filters: {
       all: 'All',
     },
     lecture: {
       minutes: '{{count}} min',
+      status: {
+        notStarted: 'Not Started',
+      },
     },
     quizzesSection: {
       title: 'Quizzes',
@@ -323,6 +348,7 @@ export const en = {
     },
     teacherSection: {
       title: 'Instructor',
+      description: 'Guides this subject with focused {{specialty}} lectures for medical students.',
     },
     subscriptionSheet: {
       title: 'Unlock This Lecture',
@@ -530,20 +556,6 @@ export const en = {
       emptyTitle: 'Ask anything medical',
       emptySubtitle: 'Try a lecture summary, anatomy explanation, or quick MCQ set.',
     },
-    prompts: {
-      cardiacCycle: 'Explain Cardiac Cycle',
-      explainLecture: 'Explain this lecture',
-      generateMcqs: 'Generate MCQs',
-      summarizeAnatomy: 'Summarize Anatomy',
-      createFlashCards: 'Create Flash Cards',
-      explainSimply: 'Explain this topic simply',
-    },
-    quickActions: {
-      clinicalQuestion: 'Clinical Question',
-      studyTips: 'Study Tips',
-      mcqPractice: 'MCQ Practice',
-      lectureSummary: 'Lecture Summary',
-    },
     conversationTitles: {
       cardiacCycle: 'Cardiac cycle explanation',
       flashCards: 'Anatomy flash cards',
@@ -690,12 +702,6 @@ export const en = {
     licenseValue: 'Prototype License',
   },
 
-  subscriptionPage: {
-    title: 'Subscription',
-    comingSoon: 'Subscription plans coming soon.',
-    activated: 'Subscription Activated!',
-    activatedMessage: 'You now have full access to all subjects and lectures.',
-  },
 };
 
 export default en;

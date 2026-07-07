@@ -22,6 +22,25 @@ export const ar = {
     profile: 'حسابي',
   },
 
+  leaderboard: {
+    title: 'الترتيب',
+    subtitle: 'تابع أفضل طلاب الطب حسب XP',
+    currentRank: 'ترتيبك الحالي',
+    currentUser: 'أنت',
+    xpLabel: 'XP',
+    xp: '{{count}} XP',
+    topStudents: 'الطلاب الأوائل',
+    allStudents: 'كل الطلاب',
+    searchPlaceholder: 'ابحث عن طالب',
+    emptyTitle: 'لا يوجد طلاب',
+    emptySubtitle: 'جرّب اسم طالب آخر.',
+    filters: {
+      weekly: 'أسبوعي',
+      monthly: 'شهري',
+      allTime: 'كل الوقت',
+    },
+  },
+
   splash: {
     subtitle: 'منصة التعليم الطبي',
   },
@@ -258,7 +277,7 @@ export const ar = {
   subjectsPage: {
     title: 'المواد الدراسية',
     subtitle: 'اختر مادة وابدأ التعلم',
-    searchPlaceholder: 'ابحث عن مادة أو محاضرة',
+    searchPlaceholder: 'ابحث عن مادة أو محاضر',
     changeStage: 'تغيير',
     selectStage: 'اختر المرحلة الدراسية',
     stats: {
@@ -295,15 +314,21 @@ export const ar = {
   },
 
   courseDetails: {
+    overview: {
+      lectures: 'المحاضرات',
+    },
     lecturesSection: {
       title: 'المحاضرات',
-      empty: 'لا توجد محاضرات تطابق هذا الفلتر',
+      empty: 'لا توجد محاضرات متاحة بعد',
     },
     filters: {
       all: 'الكل',
     },
     lecture: {
       minutes: '{{count}} دقيقة',
+      status: {
+        notStarted: 'لم يبدأ',
+      },
     },
     quizzesSection: {
       title: 'الاختبارات',
@@ -323,6 +348,7 @@ export const ar = {
     },
     teacherSection: {
       title: 'المحاضر',
+      description: 'يرشد هذه المادة بمحاضرات مركزة في {{specialty}} لطلبة الطب.',
     },
     subscriptionSheet: {
       title: 'افتح هذه المحاضرة',
@@ -529,20 +555,6 @@ export const ar = {
       emptyTitle: 'اسأل أي شيء طبي',
       emptySubtitle: 'جرّب ملخص محاضرة، شرح تشريح، أو مجموعة MCQ سريعة.',
     },
-    prompts: {
-      cardiacCycle: 'اشرح الدورة القلبية',
-      explainLecture: 'اشرح هذه المحاضرة',
-      generateMcqs: 'ولّد أسئلة MCQ',
-      summarizeAnatomy: 'لخص التشريح',
-      createFlashCards: 'أنشئ بطاقات مراجعة',
-      explainSimply: 'اشرح هذا الموضوع ببساطة',
-    },
-    quickActions: {
-      clinicalQuestion: 'سؤال سريري',
-      studyTips: 'نصائح دراسة',
-      mcqPractice: 'تدريب MCQ',
-      lectureSummary: 'ملخص محاضرة',
-    },
     conversationTitles: {
       cardiacCycle: 'شرح الدورة القلبية',
       flashCards: 'بطاقات تشريح',
@@ -689,12 +701,6 @@ export const ar = {
     licenseValue: 'رخصة نموذج تجريبي',
   },
 
-  subscriptionPage: {
-    title: 'الاشتراك',
-    comingSoon: 'خطط الاشتراك قريبًا.',
-    activated: 'تم تفعيل الاشتراك!',
-    activatedMessage: 'أصبح لديك الآن وصول كامل إلى جميع المواد والمحاضرات.',
-  },
 };
 
 export default ar;

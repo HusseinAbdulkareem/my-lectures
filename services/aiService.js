@@ -9,22 +9,6 @@ const PROMPT_CATEGORIES = {
   tips: ['tips', 'study', 'plan'],
 };
 
-const SUGGESTED_PROMPTS = [
-  { id: 'prompt-cardiac-cycle', key: 'cardiacCycle', category: 'explanation', icon: 'pulse-outline' },
-  { id: 'prompt-explain-lecture', key: 'explainLecture', category: 'summary', icon: 'play-circle-outline' },
-  { id: 'prompt-generate-mcqs', key: 'generateMcqs', category: 'mcq', icon: 'help-circle-outline' },
-  { id: 'prompt-summarize-anatomy', key: 'summarizeAnatomy', category: 'summary', icon: 'body-outline' },
-  { id: 'prompt-flash-cards', key: 'createFlashCards', category: 'flashcards', icon: 'albums-outline' },
-  { id: 'prompt-simple-topic', key: 'explainSimply', category: 'explanation', icon: 'sparkles-outline' },
-];
-
-const QUICK_ACTIONS = [
-  { id: 'quick-clinical', key: 'clinicalQuestion', category: 'clinical', icon: 'medkit-outline' },
-  { id: 'quick-study-tips', key: 'studyTips', category: 'tips', icon: 'calendar-outline' },
-  { id: 'quick-mcq', key: 'mcqPractice', category: 'mcq', icon: 'checkbox-outline' },
-  { id: 'quick-summary', key: 'lectureSummary', category: 'summary', icon: 'document-text-outline' },
-];
-
 const MOCK_CONVERSATIONS = [
   {
     id: 'ai-conv-cardiac-cycle',
@@ -106,55 +90,9 @@ function getResponseKey(question = '', fallbackCategory) {
   return `aiAssistant.mockResponses.${category}`;
 }
 
-function getConversationTitleKey(category) {
-  if (category === 'mcq') return 'mcqPractice';
-  if (category === 'summary') return 'lectureSummary';
-  if (category === 'flashcards') return 'flashCards';
-  if (category === 'clinical') return 'clinicalQuestion';
-  if (category === 'tips') return 'studyTips';
-  return 'cardiacCycle';
-}
-
 export const aiService = {
-  async getSuggestedPrompts() {
-    return mockResponse(SUGGESTED_PROMPTS);
-  },
-
-  async getQuickActions() {
-    return mockResponse(QUICK_ACTIONS);
-  },
-
   async getMockConversations() {
     return mockResponse(MOCK_CONVERSATIONS);
-  },
-
-  async createConversationFromPrompt(prompt) {
-    const createdAt = new Date().toISOString();
-    const responseKey = getResponseKey(prompt.label, prompt.category);
-
-    return mockResponse({
-      id: `ai-conv-${Date.now()}`,
-      titleKey: getConversationTitleKey(prompt.category),
-      title: prompt.label,
-      category: prompt.category ?? 'explanation',
-      pinned: false,
-      createdAt,
-      updatedAt: createdAt,
-      messages: [
-        {
-          id: `ai-msg-user-${Date.now()}`,
-          role: 'user',
-          text: prompt.label,
-          createdAt,
-        },
-        {
-          id: `ai-msg-assistant-${Date.now()}`,
-          role: 'assistant',
-          textKey: responseKey,
-          createdAt: new Date(Date.now() + 1000).toISOString(),
-        },
-      ],
-    });
   },
 
   async askTutor(_question) {

@@ -28,6 +28,4 @@ export const universities = [
   },
 ];
 
-export const DEFAULT_UNIVERSITY_ID = 'univ-kirkuk-com';
-
 export default universities;
