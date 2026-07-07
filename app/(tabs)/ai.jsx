@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Screen from '../../components/layout/Screen';
-import Header from '../../components/layout/Header';
 import SectionHeader from '../../components/layout/SectionHeader';
 import EmptyState from '../../components/layout/EmptyState';
 import Row from '../../components/layout/Row';
@@ -28,32 +27,7 @@ function formatTime(value) {
   return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function resolvePromptLabel(t, item) {
-  const promptKey = `aiAssistant.prompts.${item.key}`;
-  const promptLabel = t(promptKey);
-  if (promptLabel !== promptKey) return promptLabel;
-  return t(`aiAssistant.quickActions.${item.key}`);
-}
-
-function PromptCard({ item, onPress, width }) {
-  const { t } = useLanguage();
-  const label = resolvePromptLabel(t, item);
-
-  return (
-    <Card onPress={() => onPress(item, label)} style={[styles.promptCard, { width }]} accessibilityRole="button">
-      <Row style={styles.promptRow}>
-        <View style={styles.promptIcon}>
-          <Ionicons name={item.icon} size={20} color={colors.primary} />
-        </View>
-        <Text style={styles.promptLabel} numberOfLines={2}>
-          {label}
-        </Text>
-      </Row>
-    </Card>
-  );
-}
-
-function ConversationCard({ conversation, compact = false }) {
+function ConversationCard({ conversation }) {
   const { t } = useLanguage();
   const title = resolveText(t, conversation.title, `aiAssistant.conversationTitles.${conversation.titleKey}`);
   const lastMessage = conversation.messages[conversation.messages.length - 1];
@@ -62,7 +36,7 @@ function ConversationCard({ conversation, compact = false }) {
   return (
     <Card
       onPress={() => router.push({ pathname: '/ai-chat', params: { conversationId: conversation.id } })}
-      style={compact ? styles.compactConversationCard : styles.conversationCard}
+      style={styles.conversationCard}
       accessibilityRole="button"
     >
       <Row style={styles.conversationTopRow}>
@@ -76,7 +50,7 @@ function ConversationCard({ conversation, compact = false }) {
             </Text>
             {conversation.pinned && <Ionicons name="pin" size={14} color={colors.warning} />}
           </Row>
-          <Text style={styles.conversationPreview} numberOfLines={compact ? 1 : 2}>
+          <Text style={styles.conversationPreview} numberOfLines={2}>
             {preview}
           </Text>
         </View>
@@ -91,31 +65,21 @@ function ConversationCard({ conversation, compact = false }) {
 
 export default function AiScreen() {
   const { t } = useLanguage();
-  const { width } = useWindowDimensions();
   const aiConversations = useProgressStore((state) => state.aiConversations);
   const initializeAiConversations = useProgressStore((state) => state.initializeAiConversations);
-  const saveAiConversation = useProgressStore((state) => state.saveAiConversation);
 
   const [isLoading, setIsLoading] = useState(true);
-  const [prompts, setPrompts] = useState([]);
-  const [quickActions, setQuickActions] = useState([]);
 
   useEffect(() => {
     let isMounted = true;
 
     async function loadAiHome() {
       setIsLoading(true);
-      const [promptResult, actionResult, conversationResult] = await Promise.all([
-        aiService.getSuggestedPrompts(),
-        aiService.getQuickActions(),
-        aiService.getMockConversations(),
-      ]);
+      const conversationResult = await aiService.getMockConversations();
 
       if (!isMounted) return;
 
       initializeAiConversations(conversationResult);
-      setPrompts(promptResult);
-      setQuickActions(actionResult);
       setIsLoading(false);
     }
 
@@ -136,16 +100,6 @@ export default function AiScreen() {
   );
 
   const recentConversations = sortedConversations.slice(0, 3);
-  const recentActivity = sortedConversations.slice(0, 4);
-  const promptColumns = width >= 760 ? 3 : 2;
-  const contentWidth = Math.min(width, 720) - spacing.lg * 2;
-  const promptWidth = (contentWidth - spacing.sm * (promptColumns - 1)) / promptColumns;
-
-  const startPrompt = async (item, label) => {
-    const conversation = await aiService.createConversationFromPrompt({ ...item, label });
-    saveAiConversation(conversation);
-    router.push({ pathname: '/ai-chat', params: { conversationId: conversation.id } });
-  };
 
   if (isLoading) {
     return (
@@ -162,22 +116,6 @@ export default function AiScreen() {
   return (
     <Screen scroll contentContainerStyle={styles.scrollContent}>
       <View style={styles.content}>
-        <Header
-          title={t('aiAssistant.home.title')}
-          subtitle={t('aiAssistant.home.subtitle')}
-          right={
-            <Pressable
-              onPress={() => router.push('/ai-history')}
-              hitSlop={8}
-              style={styles.historyButton}
-              accessibilityRole="button"
-              accessibilityLabel={t('aiAssistant.home.viewHistory')}
-            >
-              <Ionicons name="time-outline" size={18} color={colors.text} />
-            </Pressable>
-          }
-        />
-
         <FadeSlideIn delay={30} style={styles.sectionGap}>
           <View style={[styles.heroWrapper, shadows.lg]}>
             <LinearGradient
@@ -207,28 +145,6 @@ export default function AiScreen() {
         </FadeSlideIn>
 
         <FadeSlideIn delay={80} style={styles.sectionGap}>
-          <SectionHeader title={t('aiAssistant.home.suggestedPrompts')} />
-          <View style={styles.promptGrid}>
-            {prompts.map((item) => (
-              <PromptCard key={item.id} item={item} onPress={startPrompt} width={promptWidth} />
-            ))}
-          </View>
-        </FadeSlideIn>
-
-        <FadeSlideIn delay={120} style={styles.sectionGap}>
-          <SectionHeader
-            title={t('aiAssistant.home.quickActions')}
-            actionLabel={t('aiAssistant.home.viewHistory')}
-            onActionPress={() => router.push('/ai-history')}
-          />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickList}>
-            {quickActions.map((item) => (
-              <PromptCard key={item.id} item={item} onPress={startPrompt} width={180} />
-            ))}
-          </ScrollView>
-        </FadeSlideIn>
-
-        <FadeSlideIn delay={160} style={styles.sectionGap}>
           <SectionHeader title={t('aiAssistant.home.recentConversations')} />
           {recentConversations.length === 0 ? (
             <EmptyState
@@ -245,15 +161,12 @@ export default function AiScreen() {
               ))}
             </View>
           )}
-        </FadeSlideIn>
-
-        <FadeSlideIn delay={200} style={styles.sectionGapLast}>
-          <SectionHeader title={t('aiAssistant.home.recentActivity')} />
-          <View style={styles.activityList}>
-            {recentActivity.map((conversation) => (
-              <ConversationCard key={`activity-${conversation.id}`} conversation={conversation} compact />
-            ))}
-          </View>
+          <Button
+            title={t('aiAssistant.home.viewAllConversations')}
+            variant="outline"
+            onPress={() => router.push('/ai-history')}
+            style={styles.viewAllButton}
+          />
         </FadeSlideIn>
       </View>
     </Screen>
@@ -272,19 +185,6 @@ const styles = StyleSheet.create({
   },
   sectionGap: {
     marginBottom: spacing.xl,
-  },
-  sectionGapLast: {
-    marginBottom: spacing.md,
-  },
-  historyButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   heroWrapper: {
     borderRadius: radius.xxl,
@@ -338,49 +238,11 @@ const styles = StyleSheet.create({
   heroButton: {
     marginTop: spacing.xs,
   },
-  promptGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  promptCard: {
-    minHeight: 88,
-  },
-  promptRow: {
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  promptIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryLight,
-  },
-  promptLabel: {
-    flex: 1,
-    fontSize: typography.size.sm,
-    lineHeight: typography.lineHeight.sm,
-    fontWeight: typography.weight.semibold,
-    color: colors.text,
-  },
-  quickList: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingRight: spacing.xs,
-  },
   conversationList: {
-    gap: spacing.sm,
-  },
-  activityList: {
     gap: spacing.sm,
   },
   conversationCard: {
     gap: spacing.sm,
-  },
-  compactConversationCard: {
-    gap: spacing.xs,
   },
   conversationTopRow: {
     alignItems: 'flex-start',
@@ -420,5 +282,8 @@ const styles = StyleSheet.create({
   conversationTime: {
     fontSize: typography.size.xs,
     color: colors.placeholder,
+  },
+  viewAllButton: {
+    marginTop: spacing.md,
   },
 });
