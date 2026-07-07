@@ -1,12 +1,11 @@
 import { mockResponse } from './api';
-import { currentUser, profileAchievements, profileCertificates } from '../mock/users';
+import { currentUser } from '../mock/users';
 import { universities } from '../mock/universities';
 
 const SUBSCRIPTION_BENEFITS = [
   'allLectures',
   'unlimitedQuizzes',
   'aiAssistant',
-  'certificates',
 ];
 
 const PROFILE_STATS = {
@@ -43,8 +42,6 @@ export const authService = {
       user: { ...currentUser, universityName: university?.name },
       subscription: currentUser.subscription,
       stats: PROFILE_STATS,
-      achievements: profileAchievements,
-      certificates: profileCertificates.filter((certificate) => certificate.earned),
     });
   },
 
@@ -64,14 +61,6 @@ export const authService = {
         planKey: 'premiumAnnual',
       },
     });
-  },
-
-  async getAchievements() {
-    return mockResponse(profileAchievements);
-  },
-
-  async getCertificates() {
-    return mockResponse(profileCertificates);
   },
 
   async logout() {

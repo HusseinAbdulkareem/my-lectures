@@ -30,7 +30,6 @@ import { colors, radius, shadows, spacing, typography } from '../../theme';
 const ANNOUNCEMENT_META = {
   lecture: { icon: 'play-circle-outline', bg: colors.primaryLight, color: colors.primary },
   quiz: { icon: 'help-circle-outline', bg: colors.secondaryLight, color: colors.secondary },
-  achievement: { icon: 'trophy-outline', bg: colors.successLight, color: colors.success },
   subscription: { icon: 'card-outline', bg: colors.successLight, color: colors.success },
   announcement: { icon: 'megaphone-outline', bg: colors.warningLight, color: colors.warning },
 };

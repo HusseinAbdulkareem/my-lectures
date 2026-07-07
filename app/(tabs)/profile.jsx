@@ -41,25 +41,6 @@ function StatCard({ icon, label, value, progress, color = colors.primary, width 
   );
 }
 
-function CompactSummaryCard({ icon, title, primary, secondary, progress, actionLabel, onPress }) {
-  return (
-    <Card style={styles.summaryCard}>
-      <Row style={styles.summaryRow}>
-        <View style={styles.summaryIcon}>
-          <Ionicons name={icon} size={22} color={colors.primary} />
-        </View>
-        <View style={styles.summaryInfo}>
-          <Text style={styles.summaryTitle}>{title}</Text>
-          <Text style={styles.summaryPrimary}>{primary}</Text>
-          {secondary && <Text style={styles.summarySecondary}>{secondary}</Text>}
-        </View>
-        <Button title={actionLabel} size="sm" fullWidth={false} onPress={onPress} />
-      </Row>
-      {typeof progress === 'number' && <ProgressBar progress={progress} height={6} />}
-    </Card>
-  );
-}
-
 function SettingsCard() {
   const { t } = useLanguage();
   return (
@@ -158,13 +139,6 @@ export default function ProfileScreen() {
     { icon: 'videocam-outline', label: t('profile.lecturesWatched'), value: dashboard.stats.lecturesWatched },
   ];
 
-  const unlockedAchievements = dashboard.achievements.filter((achievement) => achievement.unlocked).length;
-  const achievementProgress = dashboard.achievements.length ? unlockedAchievements / dashboard.achievements.length : 0;
-  const latestCertificateDate = dashboard.certificates
-    .map((certificate) => certificate.completedAt)
-    .filter(Boolean)
-    .sort((a, b) => new Date(b) - new Date(a))[0];
-
   return (
     <Screen scroll contentContainerStyle={styles.scrollContent}>
       <View style={styles.content}>
@@ -230,34 +204,7 @@ export default function ProfileScreen() {
           </Card>
         </FadeSlideIn>
 
-        <FadeSlideIn delay={190} style={styles.sectionGap}>
-          <CompactSummaryCard
-            icon="trophy-outline"
-            title={t('profile.achievements')}
-            primary={t('profile.unlockedAchievements', { count: unlockedAchievements })}
-            secondary={t('profile.achievementSummary', { completed: unlockedAchievements, total: dashboard.achievements.length })}
-            progress={achievementProgress}
-            actionLabel={t('profile.viewAll')}
-            onPress={() => router.push('/achievements')}
-          />
-        </FadeSlideIn>
-
-        <FadeSlideIn delay={230} style={styles.sectionGap}>
-          <CompactSummaryCard
-            icon="school-outline"
-            title={t('profile.certificates')}
-            primary={t('profile.totalCertificates', { count: dashboard.certificates.length })}
-            secondary={
-              latestCertificateDate
-                ? t('profile.latestCertificate', { date: formatDate(latestCertificateDate) })
-                : t('profile.noCertificatesYet')
-            }
-            actionLabel={t('profile.viewAll')}
-            onPress={() => router.push('/certificates')}
-          />
-        </FadeSlideIn>
-
-        <FadeSlideIn delay={270} style={styles.sectionGapLast}>
+        <FadeSlideIn delay={190} style={styles.sectionGapLast}>
           <SettingsCard />
         </FadeSlideIn>
       </View>
@@ -291,12 +238,10 @@ const styles = StyleSheet.create({
   subscriptionMeta: { marginTop: 2, fontSize: typography.size.xs, color: colors.subtitle },
   subscriptionActions: { alignItems: 'center', gap: spacing.sm },
   flexButton: { flex: 1, minHeight: 46 },
-  summaryCard: { gap: spacing.md },
   summaryRow: { alignItems: 'center', gap: spacing.sm },
   summaryIcon: { width: 48, height: 48, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight },
   summaryInfo: { flex: 1, gap: spacing.xxs },
   summaryTitle: { fontSize: typography.size.base, fontWeight: typography.weight.bold, color: colors.text },
-  summaryPrimary: { fontSize: typography.size.sm, fontWeight: typography.weight.semibold, color: colors.text },
   summarySecondary: { fontSize: typography.size.sm, color: colors.subtitle },
   settingsCard: { minHeight: 92 },
 });
