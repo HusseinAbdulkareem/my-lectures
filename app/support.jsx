@@ -10,9 +10,6 @@ import { colors, radius, spacing, typography } from '../theme';
 
 const ACTIONS = [
   { key: 'contactSupport', icon: 'headset-outline' },
-  { key: 'faq', icon: 'help-circle-outline' },
-  { key: 'reportProblem', icon: 'warning-outline' },
-  { key: 'rateApp', icon: 'star-outline' },
 ];
 
 export default function SupportScreen() {
