@@ -190,9 +190,9 @@ export default function ProfileScreen() {
   const quickActions = [
     { icon: 'create-outline', label: t('profile.editProfile'), route: '/edit-profile' },
     { icon: 'notifications-outline', label: t('profile.notifications'), route: '/notifications' },
-    { icon: 'settings-outline', label: t('profile.settings'), alert: t('profile.settingsSoon') },
-    { icon: 'chatbubble-ellipses-outline', label: t('profile.support'), alert: t('profile.supportSoon') },
-    { icon: 'information-circle-outline', label: t('profile.about'), alert: t('profile.aboutSoon') },
+    { icon: 'settings-outline', label: t('profile.settings'), route: '/settings' },
+    { icon: 'chatbubble-ellipses-outline', label: t('profile.support'), route: '/support' },
+    { icon: 'information-circle-outline', label: t('profile.about'), route: '/about' },
   ];
 
   return (
