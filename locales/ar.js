@@ -174,7 +174,9 @@ export const ar = {
     leaderboard: {
       title: 'لوحة الصدارة',
       yourRank: 'ترتيبك',
-      points: '{{count}} نقطة',
+      currentXp: 'XP',
+      topStudent: 'الطالب الأول',
+      points: '{{count}} XP',
       viewFull: 'عرض لوحة الصدارة الكاملة',
     },
     ai: {

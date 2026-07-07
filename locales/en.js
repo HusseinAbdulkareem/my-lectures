@@ -174,7 +174,9 @@ export const en = {
     leaderboard: {
       title: 'Leaderboard',
       yourRank: 'Your Rank',
-      points: '{{count}} pts',
+      currentXp: 'XP',
+      topStudent: 'Top Student',
+      points: '{{count}} XP',
       viewFull: 'View Full Leaderboard',
     },
     ai: {
