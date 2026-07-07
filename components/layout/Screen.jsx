@@ -10,6 +10,8 @@ export default function Screen({
   style,
   contentContainerStyle,
   keyboardAvoiding = false,
+  onScroll,
+  scrollEventThrottle = 16,
 }) {
   const Container = scroll ? ScrollView : View;
   const containerProps = scroll
@@ -20,6 +22,8 @@ export default function Screen({
         ],
         showsVerticalScrollIndicator: false,
         keyboardShouldPersistTaps: 'handled',
+        onScroll,
+        scrollEventThrottle: onScroll ? scrollEventThrottle : undefined,
       }
     : { style: [styles.flex, padded && styles.padded, contentContainerStyle] };
 

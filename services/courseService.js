@@ -28,6 +28,11 @@ export const courseService = {
       .sort((a, b) => a.order - b.order);
     return mockResponse(filtered);
   },
+
+  async getLectureById(lectureId) {
+    const lecture = lectures.find((item) => item.id === lectureId) ?? null;
+    return mockResponse(lecture);
+  },
 };
 
 export default courseService;

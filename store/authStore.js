@@ -6,6 +6,7 @@ export const useAuthStore = create((set) => ({
   isAuthenticated: false,
   isLoading: false,
   error: null,
+  isSubscribed: false,
 
   login: async (identifier, _password) => {
     set({ isLoading: true, error: null });
@@ -36,6 +37,8 @@ export const useAuthStore = create((set) => ({
   },
 
   setUser: (user) => set({ user, isAuthenticated: !!user }),
+
+  activateSubscription: () => set({ isSubscribed: true }),
 }));
 
 export default useAuthStore;

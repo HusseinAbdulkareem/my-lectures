@@ -8,11 +8,15 @@ export const en = {
     hidePassword: 'Hide password',
     back: 'Back',
     comingSoon: 'Coming soon',
+    search: 'Search',
+    notifications: 'Notifications',
+    clear: 'Clear',
   },
 
   nav: {
     home: 'Home',
     subjects: 'Subjects',
+    quizzes: 'Quizzes',
     ai: 'AI',
     leaderboard: 'Leaderboard',
     profile: 'Profile',
@@ -186,6 +190,348 @@ export const en = {
   profile: {
     title: 'Profile',
     logout: 'Logout',
+  },
+
+  subjectsPage: {
+    title: 'Subjects',
+    subtitle: 'Choose a subject and continue learning',
+    searchPlaceholder: 'Search subjects or lectures',
+    changeStage: 'Change',
+    selectStage: 'Select Academic Stage',
+    stats: {
+      subjects: 'Subjects',
+      completed: 'Completed',
+      remaining: 'Remaining',
+      overallProgress: 'Overall Progress',
+    },
+    categories: {
+      basicSciences: 'Basic Sciences',
+      laboratory: 'Laboratory',
+      clinicalSciences: 'Clinical Sciences',
+    },
+    card: {
+      lectures: '{{completed}}/{{total}} Lectures',
+      quizzes: '{{count}} Quizzes',
+      free: 'Free',
+      locked: 'Locked',
+    },
+    recentActivity: {
+      title: 'Recent Activity',
+    },
+    recommended: {
+      title: 'Recommended For You',
+    },
+    empty: {
+      title: 'No subjects available',
+      subtitle: 'There are no subjects for this academic stage yet.',
+    },
+    searchEmpty: {
+      title: 'No results found',
+      subtitle: 'Try searching a different subject or lecture name.',
+    },
+  },
+
+  courseDetails: {
+    lecturesSection: {
+      title: 'Lectures',
+      empty: 'No lectures match this filter',
+    },
+    filters: {
+      all: 'All',
+    },
+    lecture: {
+      minutes: '{{count}} min',
+    },
+    quizzesSection: {
+      title: 'Quizzes',
+      questions: '{{count}} Questions',
+      attempts: '{{count}} Attempts',
+      startQuiz: 'Start Quiz',
+      empty: 'No quizzes available yet',
+      status: {
+        notStarted: 'Not Started',
+        passed: 'Passed',
+        needsReview: 'Needs Review',
+      },
+    },
+    attachmentsSection: {
+      title: 'Attachments',
+      empty: 'No attachments available',
+    },
+    teacherSection: {
+      title: 'Instructor',
+    },
+    subscriptionSheet: {
+      title: 'Unlock This Lecture',
+      description:
+        'Subscribe to MedAcademy Premium to access all locked lectures, quizzes, and materials for this subject.',
+      benefits: [
+        'Full access to all subjects and lectures',
+        'Unlimited quiz attempts',
+        'Downloadable attachments and notes',
+        'New content added every week',
+      ],
+      activate: 'Activate Subscription',
+      cancel: 'Cancel',
+    },
+  },
+
+  lectureDetails: {
+    more: 'More',
+    moreSheet: {
+      report: 'Report a Problem',
+      share: 'Share Lecture',
+      download: 'Download Video',
+    },
+    player: {
+      speed: 'Speed',
+      quality: 'Quality',
+      fullscreen: 'Fullscreen',
+      exitFullscreen: 'Exit Fullscreen',
+      pip: 'Picture in Picture',
+      lockOrientation: 'Lock Orientation',
+      play: 'Play',
+      pause: 'Pause',
+    },
+    info: {
+      subject: 'Subject',
+      teacher: 'Teacher',
+      duration: 'Duration',
+      lastUpdated: 'Last Updated',
+      description: 'Description',
+    },
+    progressSection: {
+      title: 'Your Progress',
+      currentProgress: 'Current Progress',
+      remaining: 'Remaining',
+      completed: 'Completed',
+    },
+    resources: {
+      title: 'Resources',
+      download: 'Download',
+      empty: 'No resources available for this lecture',
+    },
+    navigation: {
+      previous: 'Previous Lecture',
+      next: 'Next Lecture',
+      none: 'No More Lectures',
+    },
+    notes: {
+      title: 'Notes',
+      empty: 'No notes yet. Add your first note.',
+      addNote: 'Add Note',
+      placeholder: 'Write a note about this lecture...',
+      save: 'Save',
+      cancel: 'Cancel',
+    },
+    bookmarks: {
+      title: 'Bookmarks',
+      empty: 'No bookmarks yet',
+      addBookmark: 'Bookmark This Moment',
+    },
+    comments: {
+      title: 'Comments',
+      empty: 'No comments yet. Be the first to comment.',
+      placeholder: 'Add a comment...',
+      post: 'Post',
+      reply: 'Reply',
+      likes: '{{count}} Likes',
+    },
+    related: {
+      title: 'Related Lectures',
+    },
+    completion: {
+      markCompleted: 'Mark Lecture as Completed',
+      completed: 'Lecture Completed',
+    },
+  },
+
+  quiz: {
+    list: {
+      title: 'Quizzes',
+      subtitle: 'Focused medical exam practice',
+      searchPlaceholder: 'Search quizzes or subjects',
+      emptyTitle: 'No quizzes found',
+      emptySubtitle: 'Try changing the filter or search term.',
+      bySubject: '{{count}} quizzes',
+    },
+    filters: {
+      all: 'All',
+      notStarted: 'Not Started',
+      completed: 'Completed',
+      needsReview: 'Needs Review',
+    },
+    status: {
+      notStarted: 'Not Started',
+      completed: 'Completed',
+      needsReview: 'Needs Review',
+      passed: 'Passed',
+      failed: 'Failed',
+    },
+    meta: {
+      subject: 'Subject',
+      questions: '{{count}} Questions',
+      duration: '{{count}} min',
+      attempts: '{{count}} Attempts',
+      bestScore: 'Best {{score}}%',
+      noScore: 'No score yet',
+      passingScore: 'Passing {{score}}%',
+      timeSpent: '{{time}} spent',
+      xp: '{{count}} XP',
+      correct: '{{count}} Correct',
+      wrong: '{{count}} Wrong',
+      questionCounter: 'Question {{current}} of {{total}}',
+      unanswered: '{{count}} unanswered',
+    },
+    details: {
+      title: 'Quiz Details',
+      instructions: 'Instructions',
+      start: 'Start Quiz',
+      resumeNote: 'You can navigate freely before submitting.',
+    },
+    taking: {
+      title: 'Exam Mode',
+      typeSingle: 'Single choice',
+      typeTrueFalse: 'True / False',
+      typeMultiple: 'Multiple choice',
+      previous: 'Previous',
+      next: 'Next',
+      submit: 'Submit',
+      navigator: 'Question Navigator',
+      multiplePlaceholder: 'Multiple choice support is shown as a mock placeholder.',
+      timeRemaining: '{{time}} remaining',
+      alertTitle: 'Submit quiz?',
+      alertMessage: 'You still have {{count}} unanswered questions. Submit anyway?',
+      alertReady: 'Are you sure you want to submit this quiz?',
+      cancel: 'Cancel',
+      confirm: 'Submit',
+    },
+    result: {
+      title: 'Quiz Result',
+      score: 'Score',
+      retry: 'Retry',
+      review: 'Review Answers',
+      summary: 'Attempt Summary',
+      reveal: 'Result ready',
+    },
+    review: {
+      title: 'Review Answers',
+      selectedAnswer: 'Selected Answer',
+      correctAnswer: 'Correct Answer',
+      explanation: 'Explanation',
+      unanswered: 'Unanswered',
+      correct: 'Correct',
+      wrong: 'Wrong',
+    },
+  },
+
+  aiAssistant: {
+    home: {
+      title: 'AI Assistant',
+      subtitle: 'A focused medical study partner for explanations, recall, and exam preparation.',
+      heroEyebrow: 'MedAcademy AI',
+      startNewChat: 'Start New Chat',
+      suggestedPrompts: 'Suggested Prompts',
+      recentConversations: 'Recent Conversations',
+      recentActivity: 'Recent Activity',
+      quickActions: 'Quick Actions',
+      viewHistory: 'History',
+      emptyTitle: 'Start your first AI session',
+      emptySubtitle: 'Ask for an explanation, summary, MCQs, or a simple study plan.',
+      illustrationLabel: 'Medical AI workspace',
+    },
+    history: {
+      title: 'Conversation History',
+      subtitle: 'Continue, pin, or organize your AI study sessions.',
+      searchPlaceholder: 'Search conversations',
+      emptyTitle: 'No conversations found',
+      emptySubtitle: 'Start a new chat or try another search term.',
+      pinned: 'Pinned',
+      recent: 'Recent',
+      continue: 'Continue',
+      delete: 'Delete',
+      pin: 'Pin',
+      unpin: 'Unpin',
+    },
+    chat: {
+      title: 'AI Assistant',
+      placeholder: 'Ask about a lecture, topic, or clinical scenario...',
+      send: 'Send',
+      voice: 'Voice input placeholder',
+      attach: 'Attach file placeholder',
+      copied: 'Copied',
+      copy: 'Copy',
+      regenerate: 'Regenerate',
+      typing: 'MedAcademy AI is typing',
+      typingIndicator: 'Typing indicator',
+      streaming: 'Preparing a focused answer',
+      newChat: 'New Chat',
+      inputLabel: 'Message input',
+      emptyTitle: 'Ask anything medical',
+      emptySubtitle: 'Try a lecture summary, anatomy explanation, or quick MCQ set.',
+    },
+    prompts: {
+      cardiacCycle: 'Explain Cardiac Cycle',
+      explainLecture: 'Explain this lecture',
+      generateMcqs: 'Generate MCQs',
+      summarizeAnatomy: 'Summarize Anatomy',
+      createFlashCards: 'Create Flash Cards',
+      explainSimply: 'Explain this topic simply',
+    },
+    quickActions: {
+      clinicalQuestion: 'Clinical Question',
+      studyTips: 'Study Tips',
+      mcqPractice: 'MCQ Practice',
+      lectureSummary: 'Lecture Summary',
+    },
+    conversationTitles: {
+      cardiacCycle: 'Cardiac cycle explanation',
+      flashCards: 'Anatomy flash cards',
+      studyTips: 'Study plan and tips',
+      mcqPractice: 'Practice MCQs',
+      lectureSummary: 'Lecture summary',
+      clinicalQuestion: 'Clinical reasoning',
+    },
+    mockMessages: {
+      cardiacCycleUser: 'Explain the cardiac cycle in a simple exam-focused way.',
+      cardiacCycleAi:
+        'The cardiac cycle is one heartbeat from filling to ejection.\n\n- Diastole: ventricles relax and fill.\n- Atrial systole: atria push the final volume into ventricles.\n- Isovolumetric contraction: ventricles contract while all valves are closed.\n- Ejection: semilunar valves open and blood leaves the heart.\n\nExam tip: connect each phase to valve status, pressure changes, and heart sounds.',
+      flashCardsUser: 'Create quick flash cards for upper limb anatomy.',
+      flashCardsAi:
+        'Flash Cards\n\n1. Axillary nerve\nAnswer: Deltoid and teres minor.\n\n2. Median nerve\nAnswer: Passes through the carpal tunnel.\n\n3. Radial artery\nAnswer: Palpated in the anatomical snuffbox.\n\n4. Ulnar nerve\nAnswer: Commonly injured at the medial epicondyle.',
+      studyTipsUser: 'Give me study tips for physiology exams.',
+      studyTipsAi:
+        'Use an active recall cycle:\n\n- Preview the lecture headings.\n- Study one mechanism at a time.\n- Draw the pathway from memory.\n- Answer 5-10 MCQs immediately.\n- Review wrong answers the next day.\n\nKeep sessions short and repeat the hard concepts.',
+    },
+    mockResponses: {
+      explanation:
+        'Here is a clear explanation:\n\nStart with the core mechanism, then connect it to exam clues. For medical topics, ask: what is the structure, what does it do, what changes in disease, and how would it appear in a question stem?\n\nHigh-yield takeaway: understand the sequence, not only the definition.',
+      mcq:
+        'Practice MCQs\n\n1. Which phase follows aortic valve closure?\nA. Rapid filling\nB. Isovolumetric relaxation\nC. Atrial systole\nD. Rapid ejection\nAnswer: B\n\n2. Which nerve supplies the deltoid?\nA. Radial\nB. Median\nC. Axillary\nD. Ulnar\nAnswer: C\n\nReview why each wrong option is tempting before moving on.',
+      summary:
+        'Lecture Summary\n\n- Main idea: identify the system, structure, or pathway.\n- Key details: definitions, sequence, and clinical correlations.\n- Exam focus: compare similar concepts and memorize red flags.\n\nUse this as a first pass, then return to the lecture for diagrams and examples.',
+      flashcards:
+        'Flash Cards\n\nFront: What is the main function?\nBack: State the action in one sentence.\n\nFront: What is the clinical correlation?\nBack: Link it to symptoms, signs, or exam findings.\n\nFront: What is commonly confused with it?\nBack: Write the difference in one line.',
+      tips:
+        'Study Tips\n\n- Start with active recall, not rereading.\n- Convert lecture headings into questions.\n- Keep a mistake list from quizzes.\n- Review weak points after 24 hours.\n- End each session with one short summary from memory.',
+      clinical:
+        'Clinical Reasoning Framework\n\n1. Identify the chief complaint.\n2. Localize the system involved.\n3. List the most likely mechanisms.\n4. Match findings to anatomy and physiology.\n5. Decide what result would confirm or exclude the diagnosis.\n\nThis keeps the answer structured and exam-ready.',
+    },
+    activity: {
+      explanation: 'Medical explanation',
+      mcq: 'MCQ generation',
+      summary: 'Lecture summary',
+      flashcards: 'Flash cards',
+      tips: 'Study coaching',
+      clinical: 'Clinical reasoning',
+    },
+  },
+
+  subscriptionPage: {
+    title: 'Subscription',
+    comingSoon: 'Subscription plans coming soon.',
+    activated: 'Subscription Activated!',
+    activatedMessage: 'You now have full access to all subjects and lectures.',
   },
 };
 

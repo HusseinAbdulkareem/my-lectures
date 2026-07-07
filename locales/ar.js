@@ -8,11 +8,15 @@ export const ar = {
     hidePassword: 'إخفاء كلمة المرور',
     back: 'رجوع',
     comingSoon: 'قريبًا',
+    search: 'بحث',
+    notifications: 'الإشعارات',
+    clear: 'مسح',
   },
 
   nav: {
     home: 'الرئيسية',
     subjects: 'المواد',
+    quizzes: 'الاختبارات',
     ai: 'الذكاء الاصطناعي',
     leaderboard: 'الترتيب',
     profile: 'الملف الشخصي',
@@ -186,6 +190,347 @@ export const ar = {
   profile: {
     title: 'الملف الشخصي',
     logout: 'تسجيل الخروج',
+  },
+
+  subjectsPage: {
+    title: 'المواد الدراسية',
+    subtitle: 'اختر مادة وابدأ التعلم',
+    searchPlaceholder: 'ابحث عن مادة أو محاضرة',
+    changeStage: 'تغيير',
+    selectStage: 'اختر المرحلة الدراسية',
+    stats: {
+      subjects: 'المواد',
+      completed: 'مكتملة',
+      remaining: 'متبقية',
+      overallProgress: 'التقدم العام',
+    },
+    categories: {
+      basicSciences: 'العلوم الأساسية',
+      laboratory: 'المختبر',
+      clinicalSciences: 'العلوم السريرية',
+    },
+    card: {
+      lectures: '{{completed}}/{{total}} محاضرة',
+      quizzes: '{{count}} اختبار',
+      free: 'مجاني',
+      locked: 'مقفل',
+    },
+    recentActivity: {
+      title: 'النشاط الأخير',
+    },
+    recommended: {
+      title: 'موصى به لك',
+    },
+    empty: {
+      title: 'لا توجد مواد متاحة',
+      subtitle: 'لا توجد مواد لهذه المرحلة الدراسية بعد.',
+    },
+    searchEmpty: {
+      title: 'لا توجد نتائج',
+      subtitle: 'حاول البحث باسم مادة أو محاضرة مختلفة.',
+    },
+  },
+
+  courseDetails: {
+    lecturesSection: {
+      title: 'المحاضرات',
+      empty: 'لا توجد محاضرات تطابق هذا الفلتر',
+    },
+    filters: {
+      all: 'الكل',
+    },
+    lecture: {
+      minutes: '{{count}} دقيقة',
+    },
+    quizzesSection: {
+      title: 'الاختبارات',
+      questions: '{{count}} سؤال',
+      attempts: '{{count}} محاولة',
+      startQuiz: 'ابدأ الاختبار',
+      empty: 'لا توجد اختبارات متاحة بعد',
+      status: {
+        notStarted: 'لم يبدأ',
+        passed: 'ناجح',
+        needsReview: 'يحتاج مراجعة',
+      },
+    },
+    attachmentsSection: {
+      title: 'المرفقات',
+      empty: 'لا توجد مرفقات متاحة',
+    },
+    teacherSection: {
+      title: 'المحاضر',
+    },
+    subscriptionSheet: {
+      title: 'افتح هذه المحاضرة',
+      description: 'اشترك في ميد أكاديمي بريميوم للوصول إلى جميع المحاضرات والاختبارات والمواد المقفلة لهذه المادة.',
+      benefits: [
+        'وصول كامل إلى جميع المواد والمحاضرات',
+        'محاولات اختبار غير محدودة',
+        'مرفقات وملاحظات قابلة للتحميل',
+        'محتوى جديد كل أسبوع',
+      ],
+      activate: 'تفعيل الاشتراك',
+      cancel: 'إلغاء',
+    },
+  },
+
+  lectureDetails: {
+    more: 'المزيد',
+    moreSheet: {
+      report: 'الإبلاغ عن مشكلة',
+      share: 'مشاركة المحاضرة',
+      download: 'تحميل الفيديو',
+    },
+    player: {
+      speed: 'السرعة',
+      quality: 'الجودة',
+      fullscreen: 'ملء الشاشة',
+      exitFullscreen: 'الخروج من ملء الشاشة',
+      pip: 'صورة داخل صورة',
+      lockOrientation: 'قفل الاتجاه',
+      play: 'تشغيل',
+      pause: 'إيقاف مؤقت',
+    },
+    info: {
+      subject: 'المادة',
+      teacher: 'المحاضر',
+      duration: 'المدة',
+      lastUpdated: 'آخر تحديث',
+      description: 'الوصف',
+    },
+    progressSection: {
+      title: 'تقدمك',
+      currentProgress: 'التقدم الحالي',
+      remaining: 'المتبقي',
+      completed: 'مكتمل',
+    },
+    resources: {
+      title: 'الموارد',
+      download: 'تحميل',
+      empty: 'لا توجد موارد متاحة لهذه المحاضرة',
+    },
+    navigation: {
+      previous: 'المحاضرة السابقة',
+      next: 'المحاضرة التالية',
+      none: 'لا توجد محاضرات أخرى',
+    },
+    notes: {
+      title: 'الملاحظات',
+      empty: 'لا توجد ملاحظات بعد. أضف أول ملاحظة لك.',
+      addNote: 'إضافة ملاحظة',
+      placeholder: 'اكتب ملاحظة حول هذه المحاضرة...',
+      save: 'حفظ',
+      cancel: 'إلغاء',
+    },
+    bookmarks: {
+      title: 'العلامات المرجعية',
+      empty: 'لا توجد علامات مرجعية بعد',
+      addBookmark: 'إضافة علامة عند هذه اللحظة',
+    },
+    comments: {
+      title: 'التعليقات',
+      empty: 'لا توجد تعليقات بعد. كن أول من يعلق.',
+      placeholder: 'أضف تعليقًا...',
+      post: 'نشر',
+      reply: 'رد',
+      likes: '{{count}} إعجاب',
+    },
+    related: {
+      title: 'محاضرات ذات صلة',
+    },
+    completion: {
+      markCompleted: 'وضع علامة اكتمال المحاضرة',
+      completed: 'المحاضرة مكتملة',
+    },
+  },
+
+  quiz: {
+    list: {
+      title: 'الاختبارات',
+      subtitle: 'تدريب طبي مركز بنمط الامتحان',
+      searchPlaceholder: 'ابحث عن اختبار أو مادة',
+      emptyTitle: 'لا توجد اختبارات',
+      emptySubtitle: 'جرّب تغيير الفلتر أو كلمة البحث.',
+      bySubject: '{{count}} اختبار',
+    },
+    filters: {
+      all: 'الكل',
+      notStarted: 'لم يبدأ',
+      completed: 'مكتمل',
+      needsReview: 'يحتاج مراجعة',
+    },
+    status: {
+      notStarted: 'لم يبدأ',
+      completed: 'مكتمل',
+      needsReview: 'يحتاج مراجعة',
+      passed: 'ناجح',
+      failed: 'راسب',
+    },
+    meta: {
+      subject: 'المادة',
+      questions: '{{count}} سؤال',
+      duration: '{{count}} دقيقة',
+      attempts: '{{count}} محاولة',
+      bestScore: 'الأفضل {{score}}%',
+      noScore: 'لا توجد درجة بعد',
+      passingScore: 'درجة النجاح {{score}}%',
+      timeSpent: 'الوقت {{time}}',
+      xp: '{{count}} XP',
+      correct: '{{count}} صحيح',
+      wrong: '{{count}} خطأ',
+      questionCounter: 'السؤال {{current}} من {{total}}',
+      unanswered: '{{count}} غير مجاب',
+    },
+    details: {
+      title: 'تفاصيل الاختبار',
+      instructions: 'التعليمات',
+      start: 'ابدأ الاختبار',
+      resumeNote: 'يمكنك التنقل بين الأسئلة قبل الإرسال.',
+    },
+    taking: {
+      title: 'وضع الامتحان',
+      typeSingle: 'اختيار واحد',
+      typeTrueFalse: 'صح / خطأ',
+      typeMultiple: 'اختيار متعدد',
+      previous: 'السابق',
+      next: 'التالي',
+      submit: 'إرسال',
+      navigator: 'متنقل الأسئلة',
+      multiplePlaceholder: 'دعم الاختيار المتعدد ظاهر هنا كعنصر تجريبي.',
+      timeRemaining: 'المتبقي {{time}}',
+      alertTitle: 'إرسال الاختبار؟',
+      alertMessage: 'لديك {{count}} أسئلة غير مجابة. هل تريد الإرسال؟',
+      alertReady: 'هل أنت متأكد من إرسال هذا الاختبار؟',
+      cancel: 'إلغاء',
+      confirm: 'إرسال',
+    },
+    result: {
+      title: 'نتيجة الاختبار',
+      score: 'الدرجة',
+      retry: 'إعادة المحاولة',
+      review: 'مراجعة الإجابات',
+      summary: 'ملخص المحاولة',
+      reveal: 'النتيجة جاهزة',
+    },
+    review: {
+      title: 'مراجعة الإجابات',
+      selectedAnswer: 'إجابتك',
+      correctAnswer: 'الإجابة الصحيحة',
+      explanation: 'الشرح',
+      unanswered: 'غير مجاب',
+      correct: 'صحيح',
+      wrong: 'خطأ',
+    },
+  },
+
+  aiAssistant: {
+    home: {
+      title: 'المساعد الذكي',
+      subtitle: 'رفيق دراسة طبي مركز للشرح، والاسترجاع، والتحضير للامتحانات.',
+      heroEyebrow: 'ذكاء ميد أكاديمي',
+      startNewChat: 'بدء محادثة جديدة',
+      suggestedPrompts: 'اقتراحات جاهزة',
+      recentConversations: 'المحادثات الأخيرة',
+      recentActivity: 'النشاط الأخير',
+      quickActions: 'إجراءات سريعة',
+      viewHistory: 'السجل',
+      emptyTitle: 'ابدأ أول جلسة ذكية',
+      emptySubtitle: 'اطلب شرحًا، أو ملخصًا، أو أسئلة MCQ، أو خطة دراسة بسيطة.',
+      illustrationLabel: 'مساحة عمل طبية ذكية',
+    },
+    history: {
+      title: 'سجل المحادثات',
+      subtitle: 'تابع أو ثبّت أو نظم جلسات الدراسة الذكية.',
+      searchPlaceholder: 'ابحث في المحادثات',
+      emptyTitle: 'لا توجد محادثات',
+      emptySubtitle: 'ابدأ محادثة جديدة أو جرّب كلمة بحث أخرى.',
+      pinned: 'مثبتة',
+      recent: 'الأخيرة',
+      continue: 'متابعة',
+      delete: 'حذف',
+      pin: 'تثبيت',
+      unpin: 'إلغاء التثبيت',
+    },
+    chat: {
+      title: 'المساعد الذكي',
+      placeholder: 'اسأل عن محاضرة، موضوع، أو حالة سريرية...',
+      send: 'إرسال',
+      voice: 'إدخال صوتي تجريبي',
+      attach: 'إرفاق ملف تجريبي',
+      copied: 'تم النسخ',
+      copy: 'نسخ',
+      regenerate: 'إعادة التوليد',
+      typing: 'ذكاء ميد أكاديمي يكتب',
+      typingIndicator: 'مؤشر الكتابة',
+      streaming: 'جاري تحضير إجابة مركزة',
+      newChat: 'محادثة جديدة',
+      inputLabel: 'حقل الرسالة',
+      emptyTitle: 'اسأل أي شيء طبي',
+      emptySubtitle: 'جرّب ملخص محاضرة، شرح تشريح، أو مجموعة MCQ سريعة.',
+    },
+    prompts: {
+      cardiacCycle: 'اشرح الدورة القلبية',
+      explainLecture: 'اشرح هذه المحاضرة',
+      generateMcqs: 'ولّد أسئلة MCQ',
+      summarizeAnatomy: 'لخص التشريح',
+      createFlashCards: 'أنشئ بطاقات مراجعة',
+      explainSimply: 'اشرح هذا الموضوع ببساطة',
+    },
+    quickActions: {
+      clinicalQuestion: 'سؤال سريري',
+      studyTips: 'نصائح دراسة',
+      mcqPractice: 'تدريب MCQ',
+      lectureSummary: 'ملخص محاضرة',
+    },
+    conversationTitles: {
+      cardiacCycle: 'شرح الدورة القلبية',
+      flashCards: 'بطاقات تشريح',
+      studyTips: 'خطة ونصائح دراسة',
+      mcqPractice: 'أسئلة تدريبية',
+      lectureSummary: 'ملخص محاضرة',
+      clinicalQuestion: 'تفكير سريري',
+    },
+    mockMessages: {
+      cardiacCycleUser: 'اشرح الدورة القلبية بطريقة بسيطة ومركزة للامتحان.',
+      cardiacCycleAi:
+        'الدورة القلبية هي نبضة كاملة من الامتلاء إلى القذف.\n\n- الانبساط: ترتخي البطينات وتمتلئ.\n- انقباض الأذين: يدفع الأذينان آخر كمية إلى البطينات.\n- الانقباض متساوي الحجم: تنقبض البطينات والصمامات مغلقة.\n- القذف: تفتح الصمامات نصف القمرية ويخرج الدم.\n\nنقطة امتحانية: اربط كل مرحلة بحالة الصمامات وتغير الضغط وأصوات القلب.',
+      flashCardsUser: 'أنشئ بطاقات سريعة لتشريح الطرف العلوي.',
+      flashCardsAi:
+        'بطاقات مراجعة\n\n1. العصب الإبطي\nالإجابة: يغذي الدالية والمدورة الصغرى.\n\n2. العصب المتوسط\nالإجابة: يمر داخل النفق الرسغي.\n\n3. الشريان الكعبري\nالإجابة: يجس في الحفرة التشريحية.\n\n4. العصب الزندي\nالإجابة: يتأذى غالبًا عند اللقيمة الإنسية.',
+      studyTipsUser: 'أعطني نصائح لدراسة امتحان الفسلجة.',
+      studyTipsAi:
+        'استخدم دورة الاسترجاع النشط:\n\n- راجع عناوين المحاضرة أولًا.\n- ادرس آلية واحدة في كل مرة.\n- ارسم المسار من الذاكرة.\n- حل 5-10 أسئلة MCQ مباشرة.\n- راجع الأخطاء في اليوم التالي.\n\nاجعل الجلسات قصيرة وكرر المفاهيم الصعبة.',
+    },
+    mockResponses: {
+      explanation:
+        'شرح مبسط:\n\nابدأ بالآلية الأساسية ثم اربطها بإشارات الامتحان. في المواضيع الطبية اسأل: ما البنية؟ ما وظيفتها؟ ماذا يتغير في المرض؟ وكيف تظهر في نص السؤال؟\n\nالخلاصة المهمة: افهم التسلسل وليس التعريف فقط.',
+      mcq:
+        'أسئلة MCQ تدريبية\n\n1. أي مرحلة تأتي بعد غلق الصمام الأبهري؟\nA. الامتلاء السريع\nB. الارتخاء متساوي الحجم\nC. انقباض الأذين\nD. القذف السريع\nالإجابة: B\n\n2. أي عصب يغذي العضلة الدالية؟\nA. الكعبري\nB. المتوسط\nC. الإبطي\nD. الزندي\nالإجابة: C\n\nراجع سبب جاذبية كل خيار خاطئ قبل الانتقال.',
+      summary:
+        'ملخص المحاضرة\n\n- الفكرة الرئيسية: حدد الجهاز أو البنية أو المسار.\n- التفاصيل المهمة: التعريفات، التسلسل، والارتباطات السريرية.\n- تركيز الامتحان: قارن المفاهيم المتشابهة واحفظ العلامات المهمة.\n\nاستخدمه كمرور أول ثم ارجع للمحاضرة للرسوم والأمثلة.',
+      flashcards:
+        'بطاقات مراجعة\n\nالوجه: ما الوظيفة الرئيسية؟\nالظهر: اكتب الفعل بجملة واحدة.\n\nالوجه: ما الارتباط السريري؟\nالظهر: اربطه بالأعراض أو العلامات أو نتائج الامتحان.\n\nالوجه: ما أكثر شيء يختلط معه؟\nالظهر: اكتب الفرق بسطر واحد.',
+      tips:
+        'نصائح دراسة\n\n- ابدأ بالاسترجاع النشط وليس القراءة المتكررة.\n- حوّل عناوين المحاضرة إلى أسئلة.\n- احتفظ بقائمة أخطاء من الاختبارات.\n- راجع النقاط الضعيفة بعد 24 ساعة.\n- اختم كل جلسة بملخص قصير من الذاكرة.',
+      clinical:
+        'إطار التفكير السريري\n\n1. حدد الشكوى الرئيسية.\n2. حدد الجهاز المتأثر.\n3. اكتب الآليات الأكثر احتمالًا.\n4. اربط النتائج بالتشريح والفسلجة.\n5. اختر الفحص الذي يؤكد أو يستبعد التشخيص.\n\nهذا يحافظ على إجابتك منظمة وجاهزة للامتحان.',
+    },
+    activity: {
+      explanation: 'شرح طبي',
+      mcq: 'توليد MCQ',
+      summary: 'ملخص محاضرة',
+      flashcards: 'بطاقات مراجعة',
+      tips: 'إرشاد دراسي',
+      clinical: 'تفكير سريري',
+    },
+  },
+
+  subscriptionPage: {
+    title: 'الاشتراك',
+    comingSoon: 'خطط الاشتراك قريبًا.',
+    activated: 'تم تفعيل الاشتراك!',
+    activatedMessage: 'أصبح لديك الآن وصول كامل إلى جميع المواد والمحاضرات.',
   },
 };
 
