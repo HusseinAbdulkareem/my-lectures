@@ -5,7 +5,6 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Screen from '../../components/layout/Screen';
 import Header from '../../components/layout/Header';
-import SectionHeader from '../../components/layout/SectionHeader';
 import EmptyState from '../../components/layout/EmptyState';
 import Row from '../../components/layout/Row';
 import Card from '../../components/ui/Card';
@@ -22,8 +21,6 @@ import useProgressStore from '../../store/progressStore';
 import courseService from '../../services/courseService';
 import teacherService from '../../services/teacherService';
 import { colors, radius, spacing, typography } from '../../theme';
-
-const CATEGORY_ORDER = ['basicSciences', 'laboratory', 'clinicalSciences'];
 
 const STAGES = [
   { year: 1, icon: 'book-outline' },
@@ -152,15 +149,6 @@ export default function SubjectsScreen() {
       return teacher?.name?.toLowerCase().includes(q);
     });
   }, [subjects, teachersBySubject, query, isSearching]);
-
-  const groupedByCategory = useMemo(
-    () =>
-      CATEGORY_ORDER.map((category) => ({
-        category,
-        items: filteredSubjects.filter((subject) => subject.category === category),
-      })).filter((group) => group.items.length > 0),
-    [filteredSubjects]
-  );
 
   const totalSubjects = subjects.length;
   const completedSubjects = subjects.filter((subject) => subject.progress >= 1).length;
@@ -295,7 +283,7 @@ export default function SubjectsScreen() {
             </FadeSlideIn>
           )}
 
-          {groupedByCategory.length === 0 ? (
+          {filteredSubjects.length === 0 ? (
             <FadeSlideIn delay={150} style={styles.sectionGap}>
               {isSearching ? (
                 <EmptyState
@@ -312,22 +300,19 @@ export default function SubjectsScreen() {
               )}
             </FadeSlideIn>
           ) : (
-            groupedByCategory.map((group, index) => (
-              <FadeSlideIn key={group.category} delay={150 + index * 50} style={styles.sectionGap}>
-                <SectionHeader title={t(`subjectsPage.categories.${group.category}`)} />
-                <Row style={[styles.grid, { gap }]}>
-                  {group.items.map((subject) => (
-                    <SubjectCard
-                      key={subject.id}
-                      subject={subject}
-                      teacherName={teachersBySubject[subject.id]?.name}
-                      cardWidth={cardWidth}
-                      onPress={() => handleOpenSubject(subject)}
-                    />
-                  ))}
-                </Row>
-              </FadeSlideIn>
-            ))
+            <FadeSlideIn delay={150} style={styles.sectionGap}>
+              <Row style={[styles.grid, { gap }]}>
+                {filteredSubjects.map((subject) => (
+                  <SubjectCard
+                    key={subject.id}
+                    subject={subject}
+                    teacherName={teachersBySubject[subject.id]?.name}
+                    cardWidth={cardWidth}
+                    onPress={() => handleOpenSubject(subject)}
+                  />
+                ))}
+              </Row>
+            </FadeSlideIn>
           )}
         </View>
       </Screen>

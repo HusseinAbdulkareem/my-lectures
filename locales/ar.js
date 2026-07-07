@@ -286,16 +286,8 @@ export const ar = {
       remaining: 'متبقية',
       overallProgress: 'التقدم العام',
     },
-    categories: {
-      basicSciences: 'العلوم الأساسية',
-      laboratory: 'المختبر',
-      clinicalSciences: 'العلوم السريرية',
-    },
     card: {
       lectures: '{{completed}}/{{total}} محاضرة',
-      quizzes: '{{count}} اختبار',
-      free: 'مجاني',
-      locked: 'مقفل',
     },
     recentActivity: {
       title: 'النشاط الأخير',
@@ -314,20 +306,15 @@ export const ar = {
   },
 
   courseDetails: {
-    overview: {
-      lectures: 'المحاضرات',
-    },
     lecturesSection: {
       title: 'المحاضرات',
       empty: 'لا توجد محاضرات متاحة بعد',
-    },
-    filters: {
-      all: 'الكل',
     },
     lecture: {
       minutes: '{{count}} دقيقة',
       status: {
         notStarted: 'لم يبدأ',
+        inProgress: 'قيد المتابعة',
       },
     },
     quizzesSection: {
@@ -342,35 +329,13 @@ export const ar = {
         needsReview: 'يحتاج مراجعة',
       },
     },
-    attachmentsSection: {
-      title: 'المرفقات',
-      empty: 'لا توجد مرفقات متاحة',
-    },
     teacherSection: {
       title: 'المحاضر',
       description: 'يرشد هذه المادة بمحاضرات مركزة في {{specialty}} لطلبة الطب.',
     },
-    subscriptionSheet: {
-      title: 'افتح هذه المحاضرة',
-      description: 'اشترك في ميد أكاديمي بريميوم للوصول إلى جميع المحاضرات والاختبارات والمواد المقفلة لهذه المادة.',
-      benefits: [
-        'وصول كامل إلى جميع المواد والمحاضرات',
-        'محاولات اختبار غير محدودة',
-        'مرفقات وملاحظات قابلة للتحميل',
-        'محتوى جديد كل أسبوع',
-      ],
-      activate: 'تفعيل الاشتراك',
-      cancel: 'إلغاء',
-    },
   },
 
   lectureDetails: {
-    more: 'المزيد',
-    moreSheet: {
-      report: 'الإبلاغ عن مشكلة',
-      share: 'مشاركة المحاضرة',
-      download: 'تحميل الفيديو',
-    },
     player: {
       speed: 'السرعة',
       quality: 'الجودة',
@@ -380,53 +345,6 @@ export const ar = {
       lockOrientation: 'قفل الاتجاه',
       play: 'تشغيل',
       pause: 'إيقاف مؤقت',
-    },
-    info: {
-      subject: 'المادة',
-      teacher: 'المحاضر',
-      duration: 'المدة',
-      lastUpdated: 'آخر تحديث',
-      description: 'الوصف',
-    },
-    progressSection: {
-      title: 'تقدمك',
-      currentProgress: 'التقدم الحالي',
-      remaining: 'المتبقي',
-      completed: 'مكتمل',
-    },
-    resources: {
-      title: 'الموارد',
-      download: 'تحميل',
-      empty: 'لا توجد موارد متاحة لهذه المحاضرة',
-    },
-    navigation: {
-      previous: 'المحاضرة السابقة',
-      next: 'المحاضرة التالية',
-      none: 'لا توجد محاضرات أخرى',
-    },
-    notes: {
-      title: 'الملاحظات',
-      empty: 'لا توجد ملاحظات بعد. أضف أول ملاحظة لك.',
-      addNote: 'إضافة ملاحظة',
-      placeholder: 'اكتب ملاحظة حول هذه المحاضرة...',
-      save: 'حفظ',
-      cancel: 'إلغاء',
-    },
-    bookmarks: {
-      title: 'العلامات المرجعية',
-      empty: 'لا توجد علامات مرجعية بعد',
-      addBookmark: 'إضافة علامة عند هذه اللحظة',
-    },
-    comments: {
-      title: 'التعليقات',
-      empty: 'لا توجد تعليقات بعد. كن أول من يعلق.',
-      placeholder: 'أضف تعليقًا...',
-      post: 'نشر',
-      reply: 'رد',
-      likes: '{{count}} إعجاب',
-    },
-    related: {
-      title: 'محاضرات ذات صلة',
     },
     completion: {
       markCompleted: 'وضع علامة اكتمال المحاضرة',

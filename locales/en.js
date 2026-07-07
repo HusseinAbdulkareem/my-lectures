@@ -286,16 +286,8 @@ export const en = {
       remaining: 'Remaining',
       overallProgress: 'Overall Progress',
     },
-    categories: {
-      basicSciences: 'Basic Sciences',
-      laboratory: 'Laboratory',
-      clinicalSciences: 'Clinical Sciences',
-    },
     card: {
       lectures: '{{completed}}/{{total}} Lectures',
-      quizzes: '{{count}} Quizzes',
-      free: 'Free',
-      locked: 'Locked',
     },
     recentActivity: {
       title: 'Recent Activity',
@@ -314,20 +306,15 @@ export const en = {
   },
 
   courseDetails: {
-    overview: {
-      lectures: 'Lectures',
-    },
     lecturesSection: {
       title: 'Lectures',
       empty: 'No lectures available yet',
-    },
-    filters: {
-      all: 'All',
     },
     lecture: {
       minutes: '{{count}} min',
       status: {
         notStarted: 'Not Started',
+        inProgress: 'In Progress',
       },
     },
     quizzesSection: {
@@ -342,36 +329,13 @@ export const en = {
         needsReview: 'Needs Review',
       },
     },
-    attachmentsSection: {
-      title: 'Attachments',
-      empty: 'No attachments available',
-    },
     teacherSection: {
       title: 'Instructor',
       description: 'Guides this subject with focused {{specialty}} lectures for medical students.',
     },
-    subscriptionSheet: {
-      title: 'Unlock This Lecture',
-      description:
-        'Subscribe to MedAcademy Premium to access all locked lectures, quizzes, and materials for this subject.',
-      benefits: [
-        'Full access to all subjects and lectures',
-        'Unlimited quiz attempts',
-        'Downloadable attachments and notes',
-        'New content added every week',
-      ],
-      activate: 'Activate Subscription',
-      cancel: 'Cancel',
-    },
   },
 
   lectureDetails: {
-    more: 'More',
-    moreSheet: {
-      report: 'Report a Problem',
-      share: 'Share Lecture',
-      download: 'Download Video',
-    },
     player: {
       speed: 'Speed',
       quality: 'Quality',
@@ -381,53 +345,6 @@ export const en = {
       lockOrientation: 'Lock Orientation',
       play: 'Play',
       pause: 'Pause',
-    },
-    info: {
-      subject: 'Subject',
-      teacher: 'Teacher',
-      duration: 'Duration',
-      lastUpdated: 'Last Updated',
-      description: 'Description',
-    },
-    progressSection: {
-      title: 'Your Progress',
-      currentProgress: 'Current Progress',
-      remaining: 'Remaining',
-      completed: 'Completed',
-    },
-    resources: {
-      title: 'Resources',
-      download: 'Download',
-      empty: 'No resources available for this lecture',
-    },
-    navigation: {
-      previous: 'Previous Lecture',
-      next: 'Next Lecture',
-      none: 'No More Lectures',
-    },
-    notes: {
-      title: 'Notes',
-      empty: 'No notes yet. Add your first note.',
-      addNote: 'Add Note',
-      placeholder: 'Write a note about this lecture...',
-      save: 'Save',
-      cancel: 'Cancel',
-    },
-    bookmarks: {
-      title: 'Bookmarks',
-      empty: 'No bookmarks yet',
-      addBookmark: 'Bookmark This Moment',
-    },
-    comments: {
-      title: 'Comments',
-      empty: 'No comments yet. Be the first to comment.',
-      placeholder: 'Add a comment...',
-      post: 'Post',
-      reply: 'Reply',
-      likes: '{{count}} Likes',
-    },
-    related: {
-      title: 'Related Lectures',
     },
     completion: {
       markCompleted: 'Mark Lecture as Completed',
