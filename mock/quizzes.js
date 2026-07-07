@@ -1,0 +1,86 @@
+export const quizzes = [
+  {
+    id: 'quiz-anat-1',
+    subjectId: 'subj-anatomy',
+    title: 'Upper Limb Quiz',
+    questionsCount: 15,
+    difficulty: 'medium',
+    bestScore: 0.8,
+    attempts: 2,
+  },
+  {
+    id: 'quiz-physio-1',
+    subjectId: 'subj-physiology',
+    title: 'Cardiac Cycle Quiz',
+    questionsCount: 10,
+    difficulty: 'hard',
+    bestScore: 0.6,
+    attempts: 1,
+  },
+  {
+    id: 'quiz-biochem-1',
+    subjectId: 'subj-biochemistry',
+    title: 'Amino Acids Quiz',
+    questionsCount: 12,
+    difficulty: 'easy',
+    bestScore: 0.92,
+    attempts: 3,
+  },
+  {
+    id: 'quiz-histology-1',
+    subjectId: 'subj-histology',
+    title: 'Epithelial Tissue Quiz',
+    questionsCount: 10,
+    difficulty: 'easy',
+    bestScore: 0.7,
+    attempts: 1,
+  },
+  {
+    id: 'quiz-embryology-1',
+    subjectId: 'subj-embryology',
+    title: 'Gastrulation Quiz',
+    questionsCount: 8,
+    difficulty: 'medium',
+    bestScore: null,
+    attempts: 0,
+    scheduledAt: '2026-07-10T10:00:00Z',
+  },
+  {
+    id: 'quiz-histology-2',
+    subjectId: 'subj-histology',
+    title: 'Connective Tissue Quiz',
+    questionsCount: 12,
+    difficulty: 'medium',
+    bestScore: null,
+    attempts: 0,
+    scheduledAt: '2026-07-14T09:00:00Z',
+  },
+  {
+    id: 'quiz-path-1',
+    subjectId: 'subj-pathology',
+    title: 'Cell Injury Quiz',
+    questionsCount: 20,
+    difficulty: 'hard',
+    bestScore: null,
+    attempts: 0,
+  },
+];
+
+export const sampleQuestions = [
+  {
+    id: 'q-1',
+    quizId: 'quiz-anat-1',
+    question: 'Which nerve innervates the deltoid muscle?',
+    options: ['Radial nerve', 'Axillary nerve', 'Musculocutaneous nerve', 'Median nerve'],
+    correctIndex: 1,
+  },
+  {
+    id: 'q-2',
+    quizId: 'quiz-anat-1',
+    question: 'The carpal tunnel transmits which nerve?',
+    options: ['Ulnar nerve', 'Radial nerve', 'Median nerve', 'Axillary nerve'],
+    correctIndex: 2,
+  },
+];
+
+export default quizzes;
