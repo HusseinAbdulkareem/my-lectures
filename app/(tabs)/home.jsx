@@ -289,36 +289,6 @@ export default function HomeScreen() {
           </Pressable>
         </Row>
 
-        <FadeSlideIn delay={40} style={styles.sectionGap}>
-          <View style={[styles.motivationCard, shadows.lg]}>
-            <LinearGradient
-              colors={[colors.primary, colors.secondary]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.motivationGradient}
-            >
-              <Ionicons
-                name="sparkles"
-                size={72}
-                color="rgba(255,255,255,0.2)"
-                style={[
-                  styles.motivationIcon,
-                  { [isRTL ? "left" : "right"]: spacing.sm },
-                ]}
-              />
-              <Text style={styles.quoteText}>{quote}</Text>
-              <Row style={styles.streakRow}>
-                <Text style={styles.streakEmoji}>🔥</Text>
-                <Text style={styles.streakText}>
-                  {t("home.motivation.streak", {
-                    count: displayUser.streakDays ?? 0,
-                  })}
-                </Text>
-              </Row>
-            </LinearGradient>
-          </View>
-        </FadeSlideIn>
-
         <FadeSlideIn delay={90} style={styles.sectionGap}>
           <Card>
             <SectionHeader title={t("home.progress.title")} />
