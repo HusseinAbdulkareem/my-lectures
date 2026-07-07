@@ -2,92 +2,50 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Screen from '../../components/layout/Screen';
 import Header from '../../components/layout/Header';
 import EmptyState from '../../components/layout/EmptyState';
 import Row from '../../components/layout/Row';
 import Card from '../../components/ui/Card';
-import Button from '../../components/ui/Button';
 import Text from '../../components/ui/Text';
 import ProgressBar from '../../components/ui/ProgressBar';
 import FadeSlideIn from '../../components/ui/FadeSlideIn';
 import Skeleton from '../../components/ui/Skeleton';
 import SearchInput from '../../components/ui/SearchInput';
-import BottomSheet from '../../components/ui/BottomSheet';
 import { useLanguage } from '../../hooks/useLanguage';
 import useAppStore from '../../store/appStore';
+import useAuthStore from '../../store/authStore';
 import useProgressStore from '../../store/progressStore';
 import courseService from '../../services/courseService';
 import teacherService from '../../services/teacherService';
 import { colors, radius, spacing, typography } from '../../theme';
 
-const STAGES = [
-  { year: 1, icon: 'book-outline' },
-  { year: 2, icon: 'flask-outline' },
-  { year: 3, icon: 'body-outline' },
-  { year: 4, icon: 'pulse-outline' },
-  { year: 5, icon: 'medkit-outline' },
-  { year: 6, icon: 'ribbon-outline' },
-];
-
-function StageOption({ year, icon, isSelected, onPress }) {
-  const { t } = useLanguage();
-  const scale = useSharedValue(1);
-
-  useEffect(() => {
-    scale.value = withTiming(isSelected ? 1.02 : 1, { duration: 200 });
-  }, [isSelected]);
-
-  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-
-  return (
-    <Animated.View style={animatedStyle}>
-      <Card
-        onPress={onPress}
-        elevated={false}
-        style={[styles.stageOption, isSelected && styles.stageOptionSelected]}
-      >
-        <Row style={styles.stageOptionRow}>
-          <View style={[styles.stageOptionIcon, isSelected && styles.stageOptionIconSelected]}>
-            <Ionicons name={icon} size={20} color={isSelected ? colors.white : colors.primary} />
-          </View>
-          <View style={styles.stageOptionText}>
-            <Text style={styles.stageOptionTitle}>{t(`auth.stage.stage${year}.title`)}</Text>
-            <Text style={styles.stageOptionSubtitle}>{t(`auth.stage.stage${year}.subtitle`)}</Text>
-          </View>
-          {isSelected && <Ionicons name="checkmark-circle" size={22} color={colors.primary} />}
-        </Row>
-      </Card>
-    </Animated.View>
-  );
-}
-
 function SubjectCard({ subject, teacherName, cardWidth, onPress }) {
   const { t } = useLanguage();
   const completed = Math.round(subject.lecturesCount * subject.progress);
+  const completionPercent = Math.round(subject.progress * 100);
 
   return (
     <Card onPress={onPress} style={[styles.subjectCard, { width: cardWidth }]}>
-      <View style={[styles.subjectIcon, { backgroundColor: `${subject.color}22` }]}>
-        <Ionicons name={subject.icon} size={26} color={subject.color} />
-      </View>
-
-      <Text style={styles.subjectName} numberOfLines={1}>
-        {subject.name}
-      </Text>
-
-      <ProgressBar progress={subject.progress} height={6} style={styles.subjectProgress} />
-
-      <Text style={styles.subjectMeta}>
-        {t('subjectsPage.card.lectures', { completed, total: subject.lecturesCount })}
-      </Text>
-      <Text style={styles.subjectMeta}>{Math.round(subject.progress * 100)}%</Text>
-      {teacherName && (
-        <Text style={styles.subjectTeacher} numberOfLines={1}>
-          {teacherName}
+      <View style={styles.subjectContent}>
+        <Text style={styles.subjectName} numberOfLines={2}>
+          {subject.name}
         </Text>
-      )}
+
+        {teacherName && (
+          <Text style={styles.subjectTeacher} numberOfLines={1}>
+            {teacherName}
+          </Text>
+        )}
+
+        <Text style={styles.subjectMeta}>
+          {t('subjectsPage.card.lectures', { completed, total: subject.lecturesCount })}
+        </Text>
+
+        <ProgressBar progress={subject.progress} height={6} />
+
+        <Text style={styles.subjectPercent}>{completionPercent}%</Text>
+      </View>
     </Card>
   );
 }
@@ -98,14 +56,13 @@ export default function SubjectsScreen() {
   const searchInputRef = useRef(null);
 
   const selectedYear = useAppStore((state) => state.selectedYear);
-  const setYear = useAppStore((state) => state.setYear);
+  const authUser = useAuthStore((state) => state.user);
   const markSubjectOpened = useProgressStore((state) => state.markSubjectOpened);
 
   const [isLoading, setIsLoading] = useState(true);
   const [subjects, setSubjects] = useState([]);
   const [teachersBySubject, setTeachersBySubject] = useState({});
   const [query, setQuery] = useState('');
-  const [isStageSheetOpen, setIsStageSheetOpen] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -172,9 +129,9 @@ export default function SubjectsScreen() {
     },
   ];
 
-  const columns = width >= 700 ? 3 : 2;
+  const columns = 2;
   const gridMaxWidth = 640;
-  const effectiveWidth = Math.min(width, gridMaxWidth) - spacing.lg * 2;
+  const effectiveWidth = Math.min(width - spacing.lg * 2, gridMaxWidth);
   const gap = spacing.md;
   const cardWidth = (effectiveWidth - gap * (columns - 1)) / columns;
 
@@ -183,7 +140,8 @@ export default function SubjectsScreen() {
     router.push({ pathname: '/course-details', params: { subjectId: subject.id } });
   };
 
-  const stageTitle = t(`auth.stage.stage${selectedYear}.title`);
+  const studentStageYear = authUser?.year ?? selectedYear;
+  const stageTitle = t(`auth.stage.stage${studentStageYear}.title`);
 
   if (isLoading) {
     return (
@@ -201,8 +159,8 @@ export default function SubjectsScreen() {
           </Row>
           <Skeleton height={140} radius={radius.xl} style={styles.sectionGap} />
           <Row style={{ gap }}>
-            <Skeleton height={200} radius={radius.xl} style={{ width: cardWidth }} />
-            <Skeleton height={200} radius={radius.xl} style={{ width: cardWidth }} />
+            <Skeleton height={170} radius={radius.xl} style={{ width: cardWidth }} />
+            <Skeleton height={170} radius={radius.xl} style={{ width: cardWidth }} />
           </Row>
         </View>
       </Screen>
@@ -210,131 +168,98 @@ export default function SubjectsScreen() {
   }
 
   return (
-    <>
-      <Screen scroll contentContainerStyle={styles.scrollContent}>
-        <View style={styles.content}>
-          <Header
-            title={t('subjectsPage.title')}
-            subtitle={t('subjectsPage.subtitle')}
-            right={
-              <>
-                <Pressable
-                  onPress={() => searchInputRef.current?.focus()}
-                  hitSlop={8}
-                  style={styles.iconButton}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('common.search')}
-                >
-                  <Ionicons name="search-outline" size={20} color={colors.text} />
-                </Pressable>
-                <Pressable
-                  onPress={() => router.push('/notifications')}
-                  hitSlop={8}
-                  style={styles.iconButton}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('common.notifications')}
-                >
-                  <Ionicons name="notifications-outline" size={20} color={colors.text} />
-                </Pressable>
-              </>
-            }
+    <Screen scroll contentContainerStyle={styles.scrollContent}>
+      <View style={styles.content}>
+        <Header
+          title={t('subjectsPage.title')}
+          subtitle={t('subjectsPage.subtitle')}
+          right={
+            <>
+              <Pressable
+                onPress={() => searchInputRef.current?.focus()}
+                hitSlop={8}
+                style={styles.iconButton}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.search')}
+              >
+                <Ionicons name="search-outline" size={20} color={colors.text} />
+              </Pressable>
+              <Pressable
+                onPress={() => router.push('/notifications')}
+                hitSlop={8}
+                style={styles.iconButton}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.notifications')}
+              >
+                <Ionicons name="notifications-outline" size={20} color={colors.text} />
+              </Pressable>
+            </>
+          }
+        />
+
+        <FadeSlideIn delay={30} style={styles.sectionGap}>
+          <SearchInput
+            inputRef={searchInputRef}
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={() => Keyboard.dismiss()}
           />
+        </FadeSlideIn>
 
-          <FadeSlideIn delay={30} style={styles.sectionGap}>
-            <SearchInput
-              inputRef={searchInputRef}
-              value={query}
-              onChangeText={setQuery}
-              onSubmitEditing={() => Keyboard.dismiss()}
-            />
+        <FadeSlideIn delay={60} style={styles.sectionGap}>
+          <Card style={styles.stageCard} accessibilityRole="text">
+            <Text style={styles.stageLabel}>{t('subjectsPage.stageLabel')}</Text>
+            <Text style={styles.stageValue}>{stageTitle}</Text>
+          </Card>
+        </FadeSlideIn>
+
+        {!isSearching && (
+          <FadeSlideIn delay={90} style={styles.sectionGap}>
+            <Row style={styles.statsRow}>
+              {statCards.map((stat) => (
+                <Card key={stat.key} style={styles.statCard}>
+                  <Ionicons name={stat.icon} size={20} color={stat.color} />
+                  <Text style={styles.statValue}>{stat.value}</Text>
+                  <Text style={styles.statLabel}>{t(`subjectsPage.stats.${stat.key}`)}</Text>
+                </Card>
+              ))}
+            </Row>
           </FadeSlideIn>
+        )}
 
-          <FadeSlideIn delay={60} style={styles.sectionGap}>
-            <Card>
-              <Row style={styles.stageRow}>
-                <Row style={styles.stageRowLeft}>
-                  <View style={styles.stageIcon}>
-                    <Ionicons name="school-outline" size={20} color={colors.primary} />
-                  </View>
-                  <Text style={styles.stageValue}>{stageTitle}</Text>
-                </Row>
-                <Button
-                  title={t('subjectsPage.changeStage')}
-                  variant="outline"
-                  size="sm"
-                  fullWidth={false}
-                  onPress={() => setIsStageSheetOpen(true)}
-                />
-              </Row>
-            </Card>
+        {filteredSubjects.length === 0 ? (
+          <FadeSlideIn delay={150} style={styles.sectionGap}>
+            {isSearching ? (
+              <EmptyState
+                icon="search-outline"
+                title={t('subjectsPage.searchEmpty.title')}
+                subtitle={t('subjectsPage.searchEmpty.subtitle')}
+              />
+            ) : (
+              <EmptyState
+                icon="school-outline"
+                title={t('subjectsPage.empty.title')}
+                subtitle={t('subjectsPage.empty.subtitle')}
+              />
+            )}
           </FadeSlideIn>
-
-          {!isSearching && (
-            <FadeSlideIn delay={90} style={styles.sectionGap}>
-              <Row style={styles.statsRow}>
-                {statCards.map((stat) => (
-                  <Card key={stat.key} style={styles.statCard}>
-                    <Ionicons name={stat.icon} size={20} color={stat.color} />
-                    <Text style={styles.statValue}>{stat.value}</Text>
-                    <Text style={styles.statLabel}>{t(`subjectsPage.stats.${stat.key}`)}</Text>
-                  </Card>
-                ))}
-              </Row>
-            </FadeSlideIn>
-          )}
-
-          {filteredSubjects.length === 0 ? (
-            <FadeSlideIn delay={150} style={styles.sectionGap}>
-              {isSearching ? (
-                <EmptyState
-                  icon="search-outline"
-                  title={t('subjectsPage.searchEmpty.title')}
-                  subtitle={t('subjectsPage.searchEmpty.subtitle')}
+        ) : (
+          <FadeSlideIn delay={150} style={styles.sectionGap}>
+            <Row style={[styles.grid, { gap }]}>
+              {filteredSubjects.map((subject) => (
+                <SubjectCard
+                  key={subject.id}
+                  subject={subject}
+                  teacherName={teachersBySubject[subject.id]?.name}
+                  cardWidth={cardWidth}
+                  onPress={() => handleOpenSubject(subject)}
                 />
-              ) : (
-                <EmptyState
-                  icon="school-outline"
-                  title={t('subjectsPage.empty.title')}
-                  subtitle={t('subjectsPage.empty.subtitle')}
-                />
-              )}
-            </FadeSlideIn>
-          ) : (
-            <FadeSlideIn delay={150} style={styles.sectionGap}>
-              <Row style={[styles.grid, { gap }]}>
-                {filteredSubjects.map((subject) => (
-                  <SubjectCard
-                    key={subject.id}
-                    subject={subject}
-                    teacherName={teachersBySubject[subject.id]?.name}
-                    cardWidth={cardWidth}
-                    onPress={() => handleOpenSubject(subject)}
-                  />
-                ))}
-              </Row>
-            </FadeSlideIn>
-          )}
-        </View>
-      </Screen>
-
-      <BottomSheet visible={isStageSheetOpen} onClose={() => setIsStageSheetOpen(false)}>
-        <Text style={styles.sheetTitle}>{t('subjectsPage.selectStage')}</Text>
-        <View style={styles.sheetList}>
-          {STAGES.map((stage) => (
-            <StageOption
-              key={stage.year}
-              year={stage.year}
-              icon={stage.icon}
-              isSelected={selectedYear === stage.year}
-              onPress={() => {
-                setYear(stage.year);
-                setIsStageSheetOpen(false);
-              }}
-            />
-          ))}
-        </View>
-      </BottomSheet>
-    </>
+              ))}
+            </Row>
+          </FadeSlideIn>
+        )}
+      </View>
+    </Screen>
   );
 }
 
@@ -365,22 +290,13 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
 
-  stageRow: {
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  stageCard: {
+    paddingVertical: spacing.sm,
+    gap: spacing.xxs,
   },
-  stageRowLeft: {
-    alignItems: 'center',
-    gap: spacing.sm,
-    flexShrink: 1,
-  },
-  stageIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
+  stageLabel: {
+    fontSize: typography.size.xs,
+    color: colors.subtitle,
   },
   stageValue: {
     fontSize: typography.size.base,
@@ -415,80 +331,31 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   subjectCard: {
-    gap: spacing.xxs,
+    height: 170,
+    borderRadius: radius.xl,
+    padding: spacing.md,
   },
-  subjectIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.lg,
-    alignItems: 'center',
+  subjectContent: {
+    flex: 1,
     justifyContent: 'center',
-    marginBottom: spacing.sm,
+    gap: spacing.xs,
   },
   subjectName: {
     fontSize: typography.size.sm,
     fontWeight: typography.weight.bold,
     color: colors.text,
   },
-  subjectProgress: {
-    marginVertical: spacing.xs,
-  },
   subjectMeta: {
     fontSize: typography.size.xs,
     color: colors.subtitle,
-    marginBottom: 2,
   },
   subjectTeacher: {
     fontSize: typography.size.xs,
     color: colors.primary,
-    marginTop: spacing.xxs,
   },
-
-  sheetTitle: {
-    fontSize: typography.size.md,
-    fontWeight: typography.weight.bold,
-    color: colors.text,
-    textAlign: 'center',
-    marginBottom: spacing.md,
-  },
-  sheetList: {
-    gap: spacing.sm,
-    paddingBottom: spacing.md,
-  },
-  stageOption: {
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  stageOptionSelected: {
-    borderColor: colors.primary,
-    borderWidth: 2,
-  },
-  stageOptionRow: {
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  stageOptionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stageOptionIconSelected: {
-    backgroundColor: colors.primary,
-  },
-  stageOptionText: {
-    flex: 1,
-  },
-  stageOptionTitle: {
-    fontSize: typography.size.sm,
-    fontWeight: typography.weight.bold,
-    color: colors.text,
-  },
-  stageOptionSubtitle: {
+  subjectPercent: {
     fontSize: typography.size.xs,
-    color: colors.subtitle,
-    marginTop: 2,
+    fontWeight: typography.weight.semibold,
+    color: colors.text,
   },
 });

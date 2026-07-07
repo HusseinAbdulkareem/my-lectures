@@ -278,8 +278,7 @@ export const en = {
     title: 'Subjects',
     subtitle: 'Choose a subject and continue learning',
     searchPlaceholder: 'Search subjects or instructors',
-    changeStage: 'Change',
-    selectStage: 'Select Academic Stage',
+    stageLabel: 'Current Stage',
     stats: {
       subjects: 'Subjects',
       completed: 'Completed',

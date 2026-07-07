@@ -278,8 +278,7 @@ export const ar = {
     title: 'المواد الدراسية',
     subtitle: 'اختر مادة وابدأ التعلم',
     searchPlaceholder: 'ابحث عن مادة أو محاضر',
-    changeStage: 'تغيير',
-    selectStage: 'اختر المرحلة الدراسية',
+    stageLabel: 'المرحلة الدراسية',
     stats: {
       subjects: 'المواد',
       completed: 'مكتملة',
