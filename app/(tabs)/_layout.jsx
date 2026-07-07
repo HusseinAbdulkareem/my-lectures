@@ -8,7 +8,6 @@ const ICONS = {
   subjects: ['book', 'book-outline'],
   quizzes: ['clipboard', 'clipboard-outline'],
   ai: ['sparkles', 'sparkles-outline'],
-  leaderboard: ['trophy', 'trophy-outline'],
   profile: ['person', 'person-outline'],
 };
 
@@ -31,7 +30,6 @@ export default function TabsLayout() {
     { name: 'subjects', icon: 'subjects' },
     { name: 'quizzes', icon: 'quizzes' },
     { name: 'ai', icon: 'ai' },
-    { name: 'leaderboard', icon: 'leaderboard' },
     { name: 'profile', icon: 'profile' },
   ];
   const orderedScreens = isRTL ? [...screens].reverse() : screens;
@@ -60,6 +58,7 @@ export default function TabsLayout() {
           options={{ tabBarLabel: t(`nav.${screen.name}`), tabBarIcon: makeIcon(screen.icon) }}
         />
       ))}
+      <Tabs.Screen name="leaderboard" options={{ href: null }} />
     </Tabs>
   );
 }
