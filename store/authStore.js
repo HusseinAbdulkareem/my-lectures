@@ -38,6 +38,12 @@ export const useAuthStore = create((set) => ({
 
   setUser: (user) => set({ user, isAuthenticated: !!user }),
 
+  updateProfile: (profile) =>
+    set((state) => ({
+      user: { ...(state.user ?? currentUser), ...profile },
+      isAuthenticated: true,
+    })),
+
   activateSubscription: () => set({ isSubscribed: true }),
 }));
 

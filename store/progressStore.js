@@ -12,6 +12,10 @@ export const useProgressStore = create((set, get) => ({
   notesByLecture: {},
   bookmarksByLecture: {},
   myCommentsByLecture: {},
+  notifications: [],
+  notificationsHydrated: false,
+  readNotificationIds: [],
+  deletedNotificationIds: [],
   aiConversations: [],
   aiConversationsHydrated: false,
   aiCopiedMessageId: null,
@@ -114,6 +118,54 @@ export const useProgressStore = create((set, get) => ({
     })),
 
   getMyCommentsForLecture: (lectureId) => get().myCommentsByLecture[lectureId] ?? [],
+
+  initializeNotifications: (notifications) =>
+    set((state) => ({
+      notifications: state.notificationsHydrated || state.notifications.length > 0 ? state.notifications : notifications,
+      notificationsHydrated: true,
+    })),
+
+  getVisibleNotifications: () =>
+    get().notifications
+      .filter((notification) => !get().deletedNotificationIds.includes(notification.id))
+      .map((notification) => ({
+        ...notification,
+        read: notification.read || get().readNotificationIds.includes(notification.id),
+      })),
+
+  getUnreadNotificationCount: () =>
+    get()
+      .getVisibleNotifications()
+      .filter((notification) => !notification.read).length,
+
+  markNotificationRead: (notificationId) =>
+    set((state) => ({
+      readNotificationIds: state.readNotificationIds.includes(notificationId)
+        ? state.readNotificationIds
+        : [...state.readNotificationIds, notificationId],
+      notifications: state.notifications.map((notification) =>
+        notification.id === notificationId ? { ...notification, read: true } : notification
+      ),
+    })),
+
+  markAllNotificationsRead: () =>
+    set((state) => {
+      const visibleIds = state.notifications
+        .filter((notification) => !state.deletedNotificationIds.includes(notification.id))
+        .map((notification) => notification.id);
+
+      return {
+        readNotificationIds: Array.from(new Set([...state.readNotificationIds, ...visibleIds])),
+        notifications: state.notifications.map((notification) => ({ ...notification, read: true })),
+      };
+    }),
+
+  deleteNotification: (notificationId) =>
+    set((state) => ({
+      deletedNotificationIds: state.deletedNotificationIds.includes(notificationId)
+        ? state.deletedNotificationIds
+        : [...state.deletedNotificationIds, notificationId],
+    })),
 
   initializeAiConversations: (conversations) =>
     set((state) => ({

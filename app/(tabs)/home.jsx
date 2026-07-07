@@ -18,6 +18,7 @@ import Skeleton from '../../components/ui/Skeleton';
 import { useLanguage } from '../../hooks/useLanguage';
 import useAuthStore from '../../store/authStore';
 import useAppStore from '../../store/appStore';
+import useProgressStore from '../../store/progressStore';
 import courseService from '../../services/courseService';
 import quizService from '../../services/quizService';
 import leaderboardService from '../../services/leaderboardService';
@@ -30,13 +31,24 @@ const ANNOUNCEMENT_META = {
   lecture: { icon: 'play-circle-outline', bg: colors.primaryLight, color: colors.primary },
   quiz: { icon: 'help-circle-outline', bg: colors.secondaryLight, color: colors.secondary },
   achievement: { icon: 'trophy-outline', bg: colors.successLight, color: colors.success },
+  subscription: { icon: 'card-outline', bg: colors.successLight, color: colors.success },
   announcement: { icon: 'megaphone-outline', bg: colors.warningLight, color: colors.warning },
 };
+
+function resolveNotificationText(t, notification, field) {
+  if (notification[field]) return notification[field];
+  const key = notification[`${field}Key`];
+  return key ? t(`notificationsPage.mock.${key}`) : '';
+}
 
 export default function HomeScreen() {
   const { t, isRTL, language } = useLanguage();
   const user = useAuthStore((state) => state.user);
   const selectedYear = useAppStore((state) => state.selectedYear);
+  const initializeNotifications = useProgressStore((state) => state.initializeNotifications);
+  const notifications = useProgressStore((state) => state.notifications);
+  const readNotificationIds = useProgressStore((state) => state.readNotificationIds);
+  const deletedNotificationIds = useProgressStore((state) => state.deletedNotificationIds);
 
   const displayUser = user ?? currentUser;
 
@@ -45,7 +57,6 @@ export default function HomeScreen() {
   const [lecturesBySubject, setLecturesBySubject] = useState({});
   const [quizzesBySubject, setQuizzesBySubject] = useState({});
   const [leaderboardEntries, setLeaderboardEntries] = useState([]);
-  const [notificationsData, setNotificationsData] = useState([]);
 
   useEffect(() => {
     let isMounted = true;
@@ -73,7 +84,7 @@ export default function HomeScreen() {
       setLecturesBySubject(lecturesMap);
       setQuizzesBySubject(quizzesMap);
       setLeaderboardEntries(leaderboardResult);
-      setNotificationsData(notificationsResult);
+      initializeNotifications(notificationsResult);
       setIsLoading(false);
     }
 
@@ -121,7 +132,20 @@ export default function HomeScreen() {
 
   const topThree = leaderboardEntries.slice(0, 3);
   const currentUserEntry = leaderboardEntries.find((entry) => entry.userId === displayUser.id);
-  const unreadCount = notificationsData.filter((item) => !item.read).length;
+  const notificationsData = useMemo(
+    () =>
+      notifications
+        .filter((notification) => !deletedNotificationIds.includes(notification.id))
+        .map((notification) => ({
+          ...notification,
+          read: notification.read || readNotificationIds.includes(notification.id),
+        })),
+    [notifications, readNotificationIds, deletedNotificationIds]
+  );
+  const unreadCount = useMemo(
+    () => notificationsData.filter((notification) => !notification.read).length,
+    [notificationsData]
+  );
   const recentAnnouncements = notificationsData.slice(0, 4);
 
   const quotes = t('home.motivation.quotes');
@@ -161,11 +185,11 @@ export default function HomeScreen() {
           </Row>
 
           <Pressable
-            onPress={() => {}}
+            onPress={() => router.push('/notifications')}
             hitSlop={8}
             style={styles.bellButton}
             accessibilityRole="button"
-            accessibilityLabel={t('nav.home')}
+            accessibilityLabel={t('common.notifications')}
           >
             <Ionicons name="notifications-outline" size={22} color={colors.text} />
             {unreadCount > 0 && (
@@ -410,9 +434,9 @@ export default function HomeScreen() {
                     <Ionicons name={meta.icon} size={20} color={meta.color} />
                   </View>
                   <View style={styles.announcementInfo}>
-                    <Text style={styles.announcementTitle}>{item.title}</Text>
+                    <Text style={styles.announcementTitle}>{resolveNotificationText(t, item, 'title')}</Text>
                     <Text style={styles.announcementMessage} numberOfLines={2}>
-                      {item.message}
+                      {resolveNotificationText(t, item, 'message')}
                     </Text>
                   </View>
                   {!item.read && <View style={styles.unreadDot} />}

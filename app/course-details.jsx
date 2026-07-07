@@ -244,7 +244,7 @@ export default function CourseDetailsScreen() {
               <>
                 {subject && <Badge label={stageTitle} variant="primary" />}
                 <Pressable
-                  onPress={() => {}}
+                  onPress={() => router.push('/notifications')}
                   hitSlop={8}
                   style={styles.iconButton}
                   accessibilityRole="button"

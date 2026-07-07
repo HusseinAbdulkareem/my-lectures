@@ -293,7 +293,7 @@ export default function SubjectsScreen() {
                   <Ionicons name="search-outline" size={20} color={colors.text} />
                 </Pressable>
                 <Pressable
-                  onPress={() => {}}
+                  onPress={() => router.push('/notifications')}
                   hitSlop={8}
                   style={styles.iconButton}
                   accessibilityRole="button"
