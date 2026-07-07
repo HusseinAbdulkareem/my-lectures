@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import Screen from '../../components/layout/Screen';
 import Header from '../../components/layout/Header';
 import SectionHeader from '../../components/layout/SectionHeader';
 import EmptyState from '../../components/layout/EmptyState';
-import Row from '../../components/layout/Row';
 import Card from '../../components/ui/Card';
-import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Chip from '../../components/ui/Chip';
 import Text from '../../components/ui/Text';
@@ -22,9 +19,9 @@ import quizService from '../../services/quizService';
 import { colors, radius, spacing, typography } from '../../theme';
 
 const FILTERS = ['all', 'notStarted', 'completed', 'needsReview'];
-const TABLET_BREAKPOINT = spacing.huge * 13 + spacing.xxl;
 const CONTENT_MAX_WIDTH = spacing.huge * 16;
-const QUIZ_CARD_HEIGHT = spacing.huge * 4;
+const QUIZ_CARD_HEIGHT = 160;
+const GRID_COLUMNS = 2;
 
 function getQuizProgress(quiz, score, localAttempts) {
   const bestScore = score ?? quiz.bestScore;
@@ -35,53 +32,31 @@ function getQuizProgress(quiz, score, localAttempts) {
   return { bestScore, attempts, status };
 }
 
-function QuizCard({ quiz, progress, width }) {
+function QuizCard({ quiz, width }) {
   const { t } = useLanguage();
-  const passScore = Math.round(quiz.passingScore * 100);
+
+  const handlePress = () => router.push({ pathname: '/quiz-details', params: { quizId: quiz.id } });
 
   return (
     <Card
-      onPress={() => router.push({ pathname: '/quiz-details', params: { quizId: quiz.id } })}
+      onPress={handlePress}
       style={[styles.quizCard, { width }]}
       accessibilityRole="button"
       accessibilityLabel={quiz.title}
     >
       <View style={styles.quizCardBody}>
-        <View style={styles.quizHeader}>
-          <Badge label={quiz.subject?.name ?? t('quiz.meta.subject')} variant="primary" />
-          <Text style={styles.quizTitle} numberOfLines={2}>
-            {quiz.title}
-          </Text>
-        </View>
-
-        <View style={styles.metaGrid}>
-          <Row style={styles.metaRow}>
-            <View style={styles.metaItem}>
-              <Ionicons name="create-outline" size={typography.size.sm} color={colors.primary} />
-              <Text style={styles.metaText} numberOfLines={1}>{t('quiz.meta.questions', { count: quiz.questionsCount })}</Text>
-            </View>
-            <View style={styles.metaItem}>
-              <Ionicons name="time-outline" size={typography.size.sm} color={colors.primary} />
-              <Text style={styles.metaText} numberOfLines={1}>{t('quiz.meta.duration', { count: quiz.durationMinutes })}</Text>
-            </View>
-          </Row>
-          <Row style={styles.metaRow}>
-            <View style={styles.metaItem}>
-              <Ionicons name="trophy-outline" size={typography.size.sm} color={colors.primary} />
-              <Text style={styles.metaText} numberOfLines={1}>{t('quiz.meta.passingScore', { score: passScore })}</Text>
-            </View>
-            <View style={styles.metaItem}>
-              <Ionicons name="repeat-outline" size={typography.size.sm} color={colors.primary} />
-              <Text style={styles.metaText} numberOfLines={1}>{t('quiz.meta.attempts', { count: progress.attempts })}</Text>
-            </View>
-          </Row>
-        </View>
+        <Text style={styles.quizTitle} numberOfLines={2}>
+          {quiz.title}
+        </Text>
+        <Text style={styles.quizMeta} numberOfLines={1}>
+          {t('quiz.meta.questions', { count: quiz.questionsCount })} · {t('quiz.meta.duration', { count: quiz.durationMinutes })}
+        </Text>
       </View>
 
       <Button
         title={t('courseDetails.quizzesSection.startQuiz')}
         size="sm"
-        onPress={() => router.push({ pathname: '/quiz-details', params: { quizId: quiz.id } })}
+        onPress={handlePress}
         style={styles.startButton}
       />
     </Card>
@@ -151,9 +126,8 @@ export default function QuizzesScreen() {
     return Array.from(map.values());
   }, [filteredQuizzes]);
 
-  const columns = width >= TABLET_BREAKPOINT ? 3 : 2;
   const contentWidth = Math.min(width, CONTENT_MAX_WIDTH) - spacing.lg * 2;
-  const cardWidth = (contentWidth - spacing.sm * (columns - 1)) / columns;
+  const cardWidth = (contentWidth - spacing.sm * (GRID_COLUMNS - 1)) / GRID_COLUMNS;
 
   if (isLoading) {
     return (
@@ -203,19 +177,28 @@ export default function QuizzesScreen() {
             subtitle={t('quiz.list.emptySubtitle')}
           />
         ) : (
-          grouped.map((group, groupIndex) => (
-            <FadeSlideIn key={group.subject?.id ?? groupIndex} delay={90 + groupIndex * 40} style={styles.sectionGap}>
-              <SectionHeader
-                title={group.subject?.name}
-                actionLabel={t('quiz.list.bySubject', { count: group.items.length })}
-              />
-              <View style={styles.quizGrid}>
-                {group.items.map(({ quiz, progress }) => (
-                  <QuizCard key={quiz.id} quiz={quiz} progress={progress} width={cardWidth} />
-                ))}
-              </View>
-            </FadeSlideIn>
-          ))
+          grouped.map((group, groupIndex) => {
+            const isTrailingOdd = group.items.length % 2 !== 0;
+            const lastIndex = group.items.length - 1;
+
+            return (
+              <FadeSlideIn key={group.subject?.id ?? groupIndex} delay={90 + groupIndex * 40} style={styles.groupGap}>
+                <SectionHeader
+                  title={group.subject?.name}
+                  actionLabel={t('quiz.list.bySubject', { count: group.items.length })}
+                />
+                <View style={styles.quizGrid}>
+                  {group.items.map(({ quiz }, itemIndex) => (
+                    <QuizCard
+                      key={quiz.id}
+                      quiz={quiz}
+                      width={isTrailingOdd && itemIndex === lastIndex ? contentWidth : cardWidth}
+                    />
+                  ))}
+                </View>
+              </FadeSlideIn>
+            );
+          })
         )}
       </View>
     </Screen>
@@ -243,6 +226,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingRight: spacing.xs,
   },
+  groupGap: {
+    marginBottom: spacing.md,
+  },
   quizGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -251,13 +237,8 @@ const styles = StyleSheet.create({
   quizCard: {
     justifyContent: 'space-between',
     height: QUIZ_CARD_HEIGHT,
-    gap: spacing.sm,
   },
   quizCardBody: {
-    flex: 1,
-    gap: spacing.sm,
-  },
-  quizHeader: {
     gap: spacing.xs,
   },
   quizTitle: {
@@ -266,24 +247,7 @@ const styles = StyleSheet.create({
     fontWeight: typography.weight.bold,
     color: colors.text,
   },
-  metaGrid: {
-    gap: spacing.xs,
-  },
-  metaRow: {
-    gap: spacing.xs,
-  },
-  metaItem: {
-    flex: 1,
-    minHeight: spacing.xxl,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
-    paddingHorizontal: spacing.xs,
-    borderRadius: radius.md,
-    backgroundColor: colors.background,
-  },
-  metaText: {
-    flex: 1,
+  quizMeta: {
     fontSize: typography.size.xs,
     lineHeight: typography.lineHeight.xs,
     color: colors.subtitle,
