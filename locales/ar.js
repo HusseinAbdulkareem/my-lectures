@@ -17,9 +17,9 @@ export const ar = {
     home: 'الرئيسية',
     subjects: 'المواد',
     quizzes: 'الاختبارات',
-    ai: 'الذكاء الاصطناعي',
+    ai: 'الذكاء',
     leaderboard: 'الترتيب',
-    profile: 'الملف الشخصي',
+    profile: 'حسابي',
   },
 
   splash: {
