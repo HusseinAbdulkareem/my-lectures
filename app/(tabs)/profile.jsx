@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,51 +41,39 @@ function StatCard({ icon, label, value, progress, color = colors.primary, width 
   );
 }
 
-function AchievementMiniCard({ achievement }) {
-  const { t } = useLanguage();
+function CompactSummaryCard({ icon, title, primary, secondary, progress, actionLabel, onPress }) {
   return (
-    <Card style={[styles.achievementCard, !achievement.unlocked && styles.lockedCard]}>
-      <View style={[styles.achievementIcon, achievement.unlocked ? styles.achievementUnlocked : styles.achievementLocked]}>
-        <Ionicons name={achievement.icon} size={22} color={achievement.unlocked ? colors.success : colors.subtitle} />
-      </View>
-      <Text style={styles.achievementTitle} numberOfLines={2}>
-        {t(`profile.achievementTitles.${achievement.titleKey}`)}
-      </Text>
-      <Badge
-        label={achievement.unlocked ? t('profile.unlocked') : t('profile.locked')}
-        variant={achievement.unlocked ? 'success' : 'neutral'}
-      />
-      {!achievement.unlocked && <ProgressBar progress={achievement.progress ?? 0} height={6} />}
-    </Card>
-  );
-}
-
-function CertificateMiniCard({ certificate }) {
-  const { t } = useLanguage();
-  return (
-    <Card style={styles.certificateCard}>
-      <Row style={styles.certificateTopRow}>
-        <View style={styles.certificateIcon}>
-          <Ionicons name="school-outline" size={22} color={colors.primary} />
+    <Card style={styles.summaryCard}>
+      <Row style={styles.summaryRow}>
+        <View style={styles.summaryIcon}>
+          <Ionicons name={icon} size={22} color={colors.primary} />
         </View>
-        <Badge label={t('profile.completed')} variant="success" />
+        <View style={styles.summaryInfo}>
+          <Text style={styles.summaryTitle}>{title}</Text>
+          <Text style={styles.summaryPrimary}>{primary}</Text>
+          {secondary && <Text style={styles.summarySecondary}>{secondary}</Text>}
+        </View>
+        <Button title={actionLabel} size="sm" fullWidth={false} onPress={onPress} />
       </Row>
-      <Text style={styles.certificateTitle}>{t(`profile.certificateTitles.${certificate.titleKey}`)}</Text>
-      <Text style={styles.certificateSubject}>{t(`profile.subjects.${certificate.subjectKey}`)}</Text>
-      <Text style={styles.certificateDate}>{formatDate(certificate.completedAt)}</Text>
+      {typeof progress === 'number' && <ProgressBar progress={progress} height={6} />}
     </Card>
   );
 }
 
-function QuickAction({ icon, label, onPress, width }) {
+function SettingsCard() {
+  const { t } = useLanguage();
   return (
-    <Card onPress={onPress} style={[styles.quickAction, { width }]} accessibilityRole="button">
-      <View style={styles.quickActionIcon}>
-        <Ionicons name={icon} size={21} color={colors.primary} />
-      </View>
-      <Text style={styles.quickActionLabel} numberOfLines={2}>
-        {label}
-      </Text>
+    <Card onPress={() => router.push('/settings')} style={styles.settingsCard} accessibilityRole="button">
+      <Row style={styles.summaryRow}>
+        <View style={styles.summaryIcon}>
+          <Ionicons name="settings-outline" size={22} color={colors.primary} />
+        </View>
+        <View style={styles.summaryInfo}>
+          <Text style={styles.summaryTitle}>{t('profile.settings')}</Text>
+          <Text style={styles.summarySecondary}>{t('profile.settingsSubtitle')}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.subtitle} />
+      </Row>
     </Card>
   );
 }
@@ -94,7 +82,6 @@ export default function ProfileScreen() {
   const { t } = useLanguage();
   const { width } = useWindowDimensions();
   const authUser = useAuthStore((state) => state.user);
-  const logout = useAuthStore((state) => state.logout);
   const isSubscribed = useAuthStore((state) => state.isSubscribed);
   const completedLectureIds = useProgressStore((state) => state.completedLectureIds);
   const completedQuizIds = useProgressStore((state) => state.completedQuizIds);
@@ -143,22 +130,6 @@ export default function ProfileScreen() {
   const columns = width >= 760 ? 4 : 2;
   const contentWidth = Math.min(width, 760) - spacing.lg * 2;
   const statWidth = (contentWidth - spacing.sm * (columns - 1)) / columns;
-  const actionWidth = width >= 760 ? (contentWidth - spacing.sm * 4) / 5 : (contentWidth - spacing.sm) / 2;
-
-  const handleLogout = () => {
-    Alert.alert(t('profile.logoutTitle'), t('profile.logoutMessage'), [
-      { text: t('profile.cancel'), style: 'cancel' },
-      {
-        text: t('profile.confirmLogout'),
-        style: 'destructive',
-        onPress: () => {
-          logout();
-          router.replace('/welcome');
-        },
-      },
-    ]);
-  };
-
   if (isLoading) {
     return (
       <Screen scroll contentContainerStyle={styles.scrollContent}>
@@ -187,13 +158,12 @@ export default function ProfileScreen() {
     { icon: 'videocam-outline', label: t('profile.lecturesWatched'), value: dashboard.stats.lecturesWatched },
   ];
 
-  const quickActions = [
-    { icon: 'create-outline', label: t('profile.editProfile'), route: '/edit-profile' },
-    { icon: 'notifications-outline', label: t('profile.notifications'), route: '/notifications' },
-    { icon: 'settings-outline', label: t('profile.settings'), route: '/settings' },
-    { icon: 'chatbubble-ellipses-outline', label: t('profile.support'), route: '/support' },
-    { icon: 'information-circle-outline', label: t('profile.about'), route: '/about' },
-  ];
+  const unlockedAchievements = dashboard.achievements.filter((achievement) => achievement.unlocked).length;
+  const achievementProgress = dashboard.achievements.length ? unlockedAchievements / dashboard.achievements.length : 0;
+  const latestCertificateDate = dashboard.certificates
+    .map((certificate) => certificate.completedAt)
+    .filter(Boolean)
+    .sort((a, b) => new Date(b) - new Date(a))[0];
 
   return (
     <Screen scroll contentContainerStyle={styles.scrollContent}>
@@ -261,40 +231,34 @@ export default function ProfileScreen() {
         </FadeSlideIn>
 
         <FadeSlideIn delay={190} style={styles.sectionGap}>
-          <SectionHeader title={t('profile.achievements')} actionLabel={t('profile.viewAll')} onActionPress={() => router.push('/achievements')} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalList}>
-            {dashboard.achievements.map((achievement) => (
-              <AchievementMiniCard key={achievement.id} achievement={achievement} />
-            ))}
-          </ScrollView>
+          <CompactSummaryCard
+            icon="trophy-outline"
+            title={t('profile.achievements')}
+            primary={t('profile.unlockedAchievements', { count: unlockedAchievements })}
+            secondary={t('profile.achievementSummary', { completed: unlockedAchievements, total: dashboard.achievements.length })}
+            progress={achievementProgress}
+            actionLabel={t('profile.viewAll')}
+            onPress={() => router.push('/achievements')}
+          />
         </FadeSlideIn>
 
         <FadeSlideIn delay={230} style={styles.sectionGap}>
-          <SectionHeader title={t('profile.certificates')} actionLabel={t('profile.viewAll')} onActionPress={() => router.push('/certificates')} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalList}>
-            {dashboard.certificates.map((certificate) => (
-              <CertificateMiniCard key={certificate.id} certificate={certificate} />
-            ))}
-          </ScrollView>
+          <CompactSummaryCard
+            icon="school-outline"
+            title={t('profile.certificates')}
+            primary={t('profile.totalCertificates', { count: dashboard.certificates.length })}
+            secondary={
+              latestCertificateDate
+                ? t('profile.latestCertificate', { date: formatDate(latestCertificateDate) })
+                : t('profile.noCertificatesYet')
+            }
+            actionLabel={t('profile.viewAll')}
+            onPress={() => router.push('/certificates')}
+          />
         </FadeSlideIn>
 
-        <FadeSlideIn delay={270} style={styles.sectionGap}>
-          <SectionHeader title={t('profile.quickActions')} />
-          <View style={styles.quickGrid}>
-            {quickActions.map((action) => (
-              <QuickAction
-                key={action.label}
-                icon={action.icon}
-                label={action.label}
-                width={actionWidth}
-                onPress={() => (action.route ? router.push(action.route) : Alert.alert(action.label, action.alert))}
-              />
-            ))}
-          </View>
-        </FadeSlideIn>
-
-        <FadeSlideIn delay={310} style={styles.sectionGapLast}>
-          <Button title={t('profile.logout')} variant="outline" onPress={handleLogout} />
+        <FadeSlideIn delay={270} style={styles.sectionGapLast}>
+          <SettingsCard />
         </FadeSlideIn>
       </View>
     </Screen>
@@ -327,21 +291,12 @@ const styles = StyleSheet.create({
   subscriptionMeta: { marginTop: 2, fontSize: typography.size.xs, color: colors.subtitle },
   subscriptionActions: { alignItems: 'center', gap: spacing.sm },
   flexButton: { flex: 1, minHeight: 46 },
-  horizontalList: { flexDirection: 'row', gap: spacing.md, paddingRight: spacing.xs },
-  achievementCard: { width: 160, gap: spacing.sm },
-  lockedCard: { opacity: 0.78 },
-  achievementIcon: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  achievementUnlocked: { backgroundColor: colors.successLight },
-  achievementLocked: { backgroundColor: colors.background },
-  achievementTitle: { minHeight: typography.lineHeight.sm * 2, fontSize: typography.size.sm, fontWeight: typography.weight.bold, color: colors.text },
-  certificateCard: { width: 190, gap: spacing.xs },
-  certificateTopRow: { alignItems: 'center', justifyContent: 'space-between' },
-  certificateIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight },
-  certificateTitle: { fontSize: typography.size.sm, fontWeight: typography.weight.bold, color: colors.text },
-  certificateSubject: { fontSize: typography.size.xs, color: colors.subtitle },
-  certificateDate: { fontSize: typography.size.xs, color: colors.placeholder },
-  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  quickAction: { minHeight: 96, alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
-  quickActionIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight },
-  quickActionLabel: { fontSize: typography.size.sm, fontWeight: typography.weight.semibold, color: colors.text, textAlign: 'center' },
+  summaryCard: { gap: spacing.md },
+  summaryRow: { alignItems: 'center', gap: spacing.sm },
+  summaryIcon: { width: 48, height: 48, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight },
+  summaryInfo: { flex: 1, gap: spacing.xxs },
+  summaryTitle: { fontSize: typography.size.base, fontWeight: typography.weight.bold, color: colors.text },
+  summaryPrimary: { fontSize: typography.size.sm, fontWeight: typography.weight.semibold, color: colors.text },
+  summarySecondary: { fontSize: typography.size.sm, color: colors.subtitle },
+  settingsCard: { minHeight: 92 },
 });

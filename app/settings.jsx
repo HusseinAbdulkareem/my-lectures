@@ -13,6 +13,7 @@ import Text from '../components/ui/Text';
 import FadeSlideIn from '../components/ui/FadeSlideIn';
 import { useLanguage } from '../hooks/useLanguage';
 import useAppStore from '../store/appStore';
+import useAuthStore from '../store/authStore';
 import { colors, radius, spacing, typography } from '../theme';
 
 function SettingItem({ icon, title, subtitle, badge, onPress, right }) {
@@ -53,8 +54,22 @@ export default function SettingsScreen() {
   const setVideoQuality = useAppStore((state) => state.setVideoQuality);
   const quizPreferences = useAppStore((state) => state.quizPreferences);
   const setQuizPreference = useAppStore((state) => state.setQuizPreference);
+  const logout = useAuthStore((state) => state.logout);
 
   const showPlaceholder = (title, message) => Alert.alert(title, message);
+  const handleLogout = () => {
+    Alert.alert(t('profile.logoutTitle'), t('profile.logoutMessage'), [
+      { text: t('profile.cancel'), style: 'cancel' },
+      {
+        text: t('profile.confirmLogout'),
+        style: 'destructive',
+        onPress: () => {
+          logout();
+          router.replace('/welcome');
+        },
+      },
+    ]);
+  };
 
   return (
     <Screen scroll contentContainerStyle={styles.scrollContent}>
@@ -69,6 +84,7 @@ export default function SettingsScreen() {
             title={t('settings.changePassword')}
             onPress={() => showPlaceholder(t('settings.changePassword'), t('settings.changePasswordSoon'))}
           />
+          <SettingItem icon="log-out-outline" title={t('profile.logout')} onPress={handleLogout} />
         </SettingsSection>
 
         <SettingsSection title={t('settings.application')} delay={70}>
