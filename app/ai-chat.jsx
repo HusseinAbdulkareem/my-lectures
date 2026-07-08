@@ -55,7 +55,7 @@ function MarkdownText({ text, style }) {
           return (
             <Row key={`${line}-${index}`} style={styles.markdownRow}>
               <Text style={[styles.markdownBullet, style]}>{isBullet ? '•' : line.trim().split('.')[0]}</Text>
-              <Text style={[styles.messageText, style]}>{isNumbered ? line.trim().replace(/^\d+\.\s*/, '') : cleanLine}</Text>
+              <Text style={[styles.messageBulletText, style]}>{isNumbered ? line.trim().replace(/^\d+\.\s*/, '') : cleanLine}</Text>
             </Row>
           );
         }
@@ -433,6 +433,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   messageText: {
+    fontSize: typography.size.base,
+    lineHeight: typography.lineHeight.base,
+  },
+  messageBulletText: {
     flex: 1,
     fontSize: typography.size.base,
     lineHeight: typography.lineHeight.base,
