@@ -1,9 +1,9 @@
 import { Button } from "@/components/ui/button";
 import { UserPlus } from "lucide-react";
-import { useUsers } from "@/features/users/hooks/useUsers";
-import UsersTable from "@/features/users/UsersTable";
-import AddUserModal from "@/features/users/AddUserModal";
-import DeleteUserModal from "@/features/users/DeleteUserModal";
+import { useUsers } from "./useUsers";
+import UsersTable from "@/features/users/components/UsersTable";
+import AddUserModal from "@/features/users/components/AddUserModal";
+import DeleteUserModal from "@/features/users/components/DeleteUserModal";
 
 export default function UsersPage() {
   const {
