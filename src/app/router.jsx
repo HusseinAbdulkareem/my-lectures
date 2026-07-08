@@ -1,10 +1,28 @@
 import { lazy } from "react";
-import Login from "@/pages/Login";
+import Login from "@/pages/Login/Login";
+import {
+  GraduationCap,
+  Layers,
+  BookOpen,
+  Stethoscope,
+  Video,
+  ClipboardList,
+  CreditCard,
+  Bell,
+} from "lucide-react";
 
 import UsersIcon from "@/assets/icons/users.svg?react";
 import BarChartIcon from "@/assets/icons/bar-chart.svg?react";
 
 const UsersPage = lazy(() => import("@/pages/UsersPage/UsersPage"));
+const StudentsPage = lazy(() => import("@/pages/StudentsPage/StudentsPage"));
+const StagesPage = lazy(() => import("@/pages/StagesPage/StagesPage"));
+const SubjectsPage = lazy(() => import("@/pages/SubjectsPage/SubjectsPage"));
+const DoctorsPage = lazy(() => import("@/pages/DoctorsPage/DoctorsPage"));
+const LecturesPage = lazy(() => import("@/pages/LecturesPage/LecturesPage"));
+const QuizzesPage = lazy(() => import("@/pages/QuizzesPage/QuizzesPage"));
+const SubscriptionsPage = lazy(() => import("@/pages/SubscriptionsPage/SubscriptionsPage"));
+const NotificationsPage = lazy(() => import("@/pages/NotificationsPage/NotificationsPage"));
 
 const HandleRoutes = () => {
   return [
@@ -15,6 +33,15 @@ const HandleRoutes = () => {
       icon: UsersIcon,
       name: "المستخدمون",
     },
+
+    { path: "/students", component: StudentsPage, icon: GraduationCap, name: "الطلاب" },
+    { path: "/stages", component: StagesPage, icon: Layers, name: "المراحل الدراسية" },
+    { path: "/subjects", component: SubjectsPage, icon: BookOpen, name: "المواد الدراسية" },
+    { path: "/doctors", component: DoctorsPage, icon: Stethoscope, name: "المدرسون" },
+    { path: "/lectures", component: LecturesPage, icon: Video, name: "المحاضرات" },
+    { path: "/quizzes", component: QuizzesPage, icon: ClipboardList, name: "الاختبارات" },
+    { path: "/subscriptions", component: SubscriptionsPage, icon: CreditCard, name: "الاشتراكات" },
+    { path: "/notifications", component: NotificationsPage, icon: Bell, name: "الإشعارات" },
 
     //   Dropdown
     {

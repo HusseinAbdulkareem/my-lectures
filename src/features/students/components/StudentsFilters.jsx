@@ -1,0 +1,42 @@
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const STAGES = ["الكل", "المرحلة الأولى", "المرحلة الثانية", "المرحلة الثالثة", "المرحلة الرابعة"];
+const STATUSES = ["الكل", "نشط", "موقوف"];
+
+export default function StudentsFilters({ stage, onStageChange, status, onStatusChange }) {
+  return (
+    <>
+      <Select value={stage} onValueChange={onStageChange}>
+        <SelectTrigger className="w-40">
+          <SelectValue placeholder="المرحلة" />
+        </SelectTrigger>
+        <SelectContent>
+          {STAGES.map((s) => (
+            <SelectItem key={s} value={s}>
+              {s}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select value={status} onValueChange={onStatusChange}>
+        <SelectTrigger className="w-36">
+          <SelectValue placeholder="الحالة" />
+        </SelectTrigger>
+        <SelectContent>
+          {STATUSES.map((s) => (
+            <SelectItem key={s} value={s}>
+              {s}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </>
+  );
+}

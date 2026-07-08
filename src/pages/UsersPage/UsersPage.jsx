@@ -1,16 +1,34 @@
-import { Button } from "@/components/ui/button";
 import { UserPlus } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
+import DataToolbar from "@/components/DataToolbar";
+import DataPagination from "@/components/DataPagination";
 import { useUsers } from "./useUsers";
 import UsersTable from "@/features/users/components/UsersTable";
+import UsersFilters from "@/features/users/components/UsersFilters";
 import AddUserModal from "@/features/users/components/AddUserModal";
+import EditUserModal from "@/features/users/components/EditUserModal";
 import DeleteUserModal from "@/features/users/components/DeleteUserModal";
 
 export default function UsersPage() {
   const {
     users,
+    totalCount,
+    isLoading,
+    search,
+    setSearch,
+    role,
+    setRole,
+    status,
+    setStatus,
+    page,
+    totalPages,
+    setPage,
     showAddModal,
     setShowAddModal,
     addUser,
+    editTarget,
+    setEditTarget,
+    updateUser,
     deleteTarget,
     confirmDelete,
     cancelDelete,
@@ -19,31 +37,48 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">المستخدمون</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            إجمالي: {users.length}
-          </p>
-        </div>
-        <Button onClick={() => setShowAddModal(true)}>
-          <UserPlus className="h-4 w-4 ml-2" />
-          إضافة مستخدم
-        </Button>
-      </div>
+      <PageHeader
+        title="المستخدمون"
+        count={totalCount}
+        actionLabel="إضافة مستخدم"
+        actionIcon={UserPlus}
+        onAction={() => setShowAddModal(true)}
+      />
 
-      {/*    البيانات + callback للحذف */}
-      <UsersTable users={users} onDelete={confirmDelete} />
+      <DataToolbar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="ابحث بالاسم أو البريد..."
+      >
+        <UsersFilters
+          role={role}
+          onRoleChange={setRole}
+          status={status}
+          onStatusChange={setStatus}
+        />
+      </DataToolbar>
 
-      {/* مودال الإضافة */}
+      <UsersTable
+        users={users}
+        isLoading={isLoading}
+        onEdit={setEditTarget}
+        onDelete={confirmDelete}
+      />
+
+      <DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />
+
       <AddUserModal
         open={showAddModal}
         onClose={() => setShowAddModal(false)}
         onAdd={addUser}
       />
 
-      {/* مودال  الحذف */}
+      <EditUserModal
+        user={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSave={updateUser}
+      />
+
       <DeleteUserModal
         user={deleteTarget}
         onConfirm={deleteUser}

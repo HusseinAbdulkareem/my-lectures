@@ -1,7 +1,7 @@
 // import React, { useContext } from "react";
 import Layout from "@/components/layout/Layout";
 // import { Context } from "@/hooks/Context";
-import Login from "@/pages/Login";
+import Login from "@/pages/Login/Login";
 // import { useContext } from "react";
 import { Route, Routes, Navigate } from "react-router-dom";
 
