@@ -15,7 +15,7 @@ import {
   SidebarMenuSubItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { NavUser } from "@/components/layout/nav-user";
 import HandleRoutes from "@/app/router";
@@ -23,6 +23,7 @@ import { TeamSwitcher } from "@/components/layout/team-switcher";
 
 export function AppSidebar({ ...props }) {
   const allRoutes = HandleRoutes();
+  const location = useLocation();
   const sidebarItems = allRoutes.filter(
     (route) => route.name && !route.hidden && (route.path || route.type === "header"),
   );
@@ -40,26 +41,29 @@ export function AppSidebar({ ...props }) {
   });
 
   return (
-    <Sidebar {...props} dir="ltr" className="border-r">
-      <SidebarHeader>
+    <Sidebar {...props} dir="rtl" className="border-l bg-sidebar">
+      <SidebarHeader className="border-b border-sidebar-border/70 p-3">
         <TeamSwitcher />
       </SidebarHeader>
 
-      {/* المحتوى */}
-      <SidebarContent>
+      <SidebarContent className="gap-1 px-2 py-3">
         {groups.map((group) => (
-          <SidebarGroup key={group.name}>
-            {group.name && <SidebarGroupLabel>{group.name}</SidebarGroupLabel>}
+          <SidebarGroup key={group.name} className="p-0">
+            {group.name && (
+              <SidebarGroupLabel className="h-7 px-3 text-[11px] font-bold uppercase tracking-normal text-sidebar-foreground/50">
+                {group.name}
+              </SidebarGroupLabel>
+            )}
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="gap-1">
                 {group.items.map((item) => {
                   if (item.type === "header") {
                     return (
                       <div
                         key={item.name}
-                        className="px-2 py-2 font-medium mr-  underline"
+                        className="px-3 py-2 font-medium"
                       >
-                        <h3 className="text-[12px]  text-muted-foreground">
+                        <h3 className="text-xs text-sidebar-foreground/60">
                           {item.name}
                         </h3>
                       </div>
@@ -80,17 +84,21 @@ export function AppSidebar({ ...props }) {
                             setOpenDropdown(isOpen ? null : item.path)
                           }
                           aria-expanded={isOpen}
+                          tooltip={item.name}
+                          className="h-10 justify-start rounded-lg px-3 text-right data-[active=true]:bg-primary data-[active=true]:text-primary-foreground"
                         >
-                          <div className="flex items-center gap-3 w-full">
-                            <Icon className="h-4 w-4" />
-                            <span className="font-medium">{item.name}</span>
+                          <div className="flex w-full items-center gap-3">
+                            <Icon className="size-4 shrink-0" />
+                            <span className="min-w-0 flex-1 truncate font-medium">
+                              {item.name}
+                            </span>
                             <ChevronDown
-                              className={`ml-auto transition-transform duration-200 ${isOpen ? "rotate-180" : "rotate-0"}`}
+                              className={`size-4 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : "rotate-0"}`}
                             />
                           </div>
                         </SidebarMenuButton>
                         {isOpen && (
-                          <SidebarMenuSub>
+                          <SidebarMenuSub className="mr-5 border-r border-l-0 pr-3">
                             {item.items.map((subItem) => (
                               <SidebarMenuSubItem key={subItem.url}>
                                 <SidebarMenuSubButton asChild>
@@ -113,10 +121,17 @@ export function AppSidebar({ ...props }) {
 
                   return (
                     <SidebarMenuItem key={item.path}>
-                      <SidebarMenuButton asChild isActive={isActive}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={isActive}
+                        tooltip={item.name}
+                        className="h-10 justify-start rounded-lg px-3 text-right data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:shadow-sm"
+                      >
                         <Link to={item.path} className="flex items-center gap-3">
-                          <Icon className="h-4 w-4" />
-                          <span className="font-medium">{item.name}</span>
+                          <Icon className="size-4 shrink-0" />
+                          <span className="min-w-0 truncate font-medium">
+                            {item.name}
+                          </span>
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -128,8 +143,7 @@ export function AppSidebar({ ...props }) {
         ))}
       </SidebarContent>
 
-      {/* معلومات المستخدم وتسجيل الخروج */}
-      <SidebarFooter>
+      <SidebarFooter className="border-t border-sidebar-border/70 p-3">
         <NavUser />
       </SidebarFooter>
       <SidebarRail />

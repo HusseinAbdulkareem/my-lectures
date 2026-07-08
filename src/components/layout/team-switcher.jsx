@@ -1,10 +1,5 @@
-import * as React from "react";
-import { ChevronsUpDown, Plus } from "lucide-react";
+import { GraduationCap } from "lucide-react";
 
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -15,22 +10,20 @@ export function TeamSwitcher() {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuButton
-              size="lg"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-            >
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                logo
-              </div>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">test</span>
-                <span className="truncate text-xs">teeer</span>
-              </div>
-            </SidebarMenuButton>
-          </DropdownMenuTrigger>
-        </DropdownMenu>
+        <SidebarMenuButton
+          size="lg"
+          className="h-14 cursor-default gap-3 rounded-lg bg-sidebar-accent/70 px-3 text-right hover:bg-sidebar-accent"
+        >
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
+            <GraduationCap className="size-5" />
+          </div>
+          <div className="grid min-w-0 flex-1 leading-tight">
+            <span className="truncate text-sm font-bold">منصة محاضراتي</span>
+            <span className="truncate text-xs text-sidebar-foreground/60">
+              لوحة التحكم
+            </span>
+          </div>
+        </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>
   );
