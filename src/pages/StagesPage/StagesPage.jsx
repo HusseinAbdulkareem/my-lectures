@@ -2,12 +2,13 @@ import { Plus } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import DataToolbar from "@/components/DataToolbar";
 import DataPagination from "@/components/DataPagination";
+import DataPanel from "@/components/DataPanel";
 import { useStages } from "./useStages";
 import StagesTable from "@/features/stages/components/StagesTable";
 import StagesFilters from "@/features/stages/components/StagesFilters";
 import AddStageModal from "@/features/stages/components/AddStageModal";
 import EditStageModal from "@/features/stages/components/EditStageModal";
-import DeleteStageModal from "@/features/stages/components/DeleteStageModal";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function StagesPage() {
   const {
@@ -43,22 +44,25 @@ export default function StagesPage() {
         onAction={() => setShowAddModal(true)}
       />
 
-      <DataToolbar
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="ابحث باسم المرحلة..."
+      <DataPanel
+        toolbar={
+          <DataToolbar
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="ابحث باسم المرحلة..."
+          >
+            <StagesFilters status={status} onStatusChange={setStatus} />
+          </DataToolbar>
+        }
+        pagination={<DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />}
       >
-        <StagesFilters status={status} onStatusChange={setStatus} />
-      </DataToolbar>
-
-      <StagesTable
-        stages={stages}
-        isLoading={isLoading}
-        onEdit={setEditTarget}
-        onDelete={confirmDelete}
-      />
-
-      <DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />
+        <StagesTable
+          stages={stages}
+          isLoading={isLoading}
+          onEdit={setEditTarget}
+          onDelete={confirmDelete}
+        />
+      </DataPanel>
 
       <AddStageModal
         open={showAddModal}
@@ -72,8 +76,17 @@ export default function StagesPage() {
         onSave={updateStage}
       />
 
-      <DeleteStageModal
-        stage={deleteTarget}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="تأكيد الحذف"
+        description={
+          <>
+            هل أنت متأكد من حذف المرحلة <span className="font-semibold text-foreground">{deleteTarget?.name}</span>؟
+            لا يمكن التراجع عن هذا الإجراء.
+          </>
+        }
+        confirmLabel="حذف"
+        variant="destructive"
         onConfirm={deleteStage}
         onCancel={cancelDelete}
       />

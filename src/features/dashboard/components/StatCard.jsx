@@ -51,7 +51,7 @@ export default function StatCard({ label, value, delta, direction, icon: Icon, t
         <div className="mt-3 flex items-center justify-between">
           <span
             className={`inline-flex items-center gap-1 text-xs font-medium ${
-              isUp ? "text-emerald-600 dark:text-emerald-500" : "text-destructive"
+              isUp ? "text-success" : "text-destructive"
             }`}
           >
             {isUp ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}

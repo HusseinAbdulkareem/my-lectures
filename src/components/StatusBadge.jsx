@@ -1,9 +1,9 @@
 import { Badge } from "@/components/ui/badge";
 
 const STATUS_VARIANTS = {
-  "نشط": "default",
-  "منشور": "default",
-  "مرسل": "default",
+  "نشط": "success",
+  "منشور": "success",
+  "مرسل": "success",
   "غير نشط": "secondary",
   "مسودة": "secondary",
   "مجدول": "secondary",

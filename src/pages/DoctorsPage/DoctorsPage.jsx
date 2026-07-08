@@ -2,12 +2,13 @@ import { UserPlus } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import DataToolbar from "@/components/DataToolbar";
 import DataPagination from "@/components/DataPagination";
+import DataPanel from "@/components/DataPanel";
 import { useDoctors } from "./useDoctors";
 import DoctorsTable from "@/features/doctors/components/DoctorsTable";
 import DoctorsFilters from "@/features/doctors/components/DoctorsFilters";
 import AddDoctorModal from "@/features/doctors/components/AddDoctorModal";
 import EditDoctorModal from "@/features/doctors/components/EditDoctorModal";
-import DeleteDoctorModal from "@/features/doctors/components/DeleteDoctorModal";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function DoctorsPage() {
   const {
@@ -45,27 +46,30 @@ export default function DoctorsPage() {
         onAction={() => setShowAddModal(true)}
       />
 
-      <DataToolbar
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="ابحث بالاسم أو البريد..."
+      <DataPanel
+        toolbar={
+          <DataToolbar
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="ابحث بالاسم أو البريد..."
+          >
+            <DoctorsFilters
+              specialization={specialization}
+              onSpecializationChange={setSpecialization}
+              status={status}
+              onStatusChange={setStatus}
+            />
+          </DataToolbar>
+        }
+        pagination={<DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />}
       >
-        <DoctorsFilters
-          specialization={specialization}
-          onSpecializationChange={setSpecialization}
-          status={status}
-          onStatusChange={setStatus}
+        <DoctorsTable
+          doctors={doctors}
+          isLoading={isLoading}
+          onEdit={setEditTarget}
+          onDelete={confirmDelete}
         />
-      </DataToolbar>
-
-      <DoctorsTable
-        doctors={doctors}
-        isLoading={isLoading}
-        onEdit={setEditTarget}
-        onDelete={confirmDelete}
-      />
-
-      <DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />
+      </DataPanel>
 
       <AddDoctorModal
         open={showAddModal}
@@ -79,8 +83,17 @@ export default function DoctorsPage() {
         onSave={updateDoctor}
       />
 
-      <DeleteDoctorModal
-        doctor={deleteTarget}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="تأكيد الحذف"
+        description={
+          <>
+            هل أنت متأكد من حذف المدرس <span className="font-semibold text-foreground">{deleteTarget?.name}</span>؟
+            لا يمكن التراجع عن هذا الإجراء.
+          </>
+        }
+        confirmLabel="حذف"
+        variant="destructive"
         onConfirm={deleteDoctor}
         onCancel={cancelDelete}
       />

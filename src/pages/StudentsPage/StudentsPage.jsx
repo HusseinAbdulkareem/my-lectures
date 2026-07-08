@@ -2,12 +2,13 @@ import { UserPlus } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import DataToolbar from "@/components/DataToolbar";
 import DataPagination from "@/components/DataPagination";
+import DataPanel from "@/components/DataPanel";
 import { useStudents } from "./useStudents";
 import StudentsTable from "@/features/students/components/StudentsTable";
 import StudentsFilters from "@/features/students/components/StudentsFilters";
 import AddStudentModal from "@/features/students/components/AddStudentModal";
 import EditStudentModal from "@/features/students/components/EditStudentModal";
-import DeleteStudentModal from "@/features/students/components/DeleteStudentModal";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function StudentsPage() {
   const {
@@ -45,27 +46,30 @@ export default function StudentsPage() {
         onAction={() => setShowAddModal(true)}
       />
 
-      <DataToolbar
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="ابحث بالاسم أو البريد..."
+      <DataPanel
+        toolbar={
+          <DataToolbar
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="ابحث بالاسم أو البريد..."
+          >
+            <StudentsFilters
+              stage={stage}
+              onStageChange={setStage}
+              status={status}
+              onStatusChange={setStatus}
+            />
+          </DataToolbar>
+        }
+        pagination={<DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />}
       >
-        <StudentsFilters
-          stage={stage}
-          onStageChange={setStage}
-          status={status}
-          onStatusChange={setStatus}
+        <StudentsTable
+          students={students}
+          isLoading={isLoading}
+          onEdit={setEditTarget}
+          onDelete={confirmDelete}
         />
-      </DataToolbar>
-
-      <StudentsTable
-        students={students}
-        isLoading={isLoading}
-        onEdit={setEditTarget}
-        onDelete={confirmDelete}
-      />
-
-      <DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />
+      </DataPanel>
 
       <AddStudentModal
         open={showAddModal}
@@ -79,8 +83,17 @@ export default function StudentsPage() {
         onSave={updateStudent}
       />
 
-      <DeleteStudentModal
-        student={deleteTarget}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="تأكيد الحذف"
+        description={
+          <>
+            هل أنت متأكد من حذف الطالب <span className="font-semibold text-foreground">{deleteTarget?.name}</span>؟
+            لا يمكن التراجع عن هذا الإجراء.
+          </>
+        }
+        confirmLabel="حذف"
+        variant="destructive"
         onConfirm={deleteStudent}
         onCancel={cancelDelete}
       />

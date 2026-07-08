@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   GraduationCap,
   Stethoscope,
@@ -100,7 +101,15 @@ const RECENT_ACTIVITY = [
 ];
 
 export function useDashboard() {
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIsLoading(false), 500);
+    return () => clearTimeout(timer);
+  }, []);
+
   return {
+    isLoading,
     stats: STATS,
     weeklyActivity: WEEKLY_ACTIVITY,
     subscriptionsTrend: SUBSCRIPTIONS_TREND,

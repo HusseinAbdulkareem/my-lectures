@@ -8,9 +8,11 @@ import RecentSubscriptionsWidget from "@/features/dashboard/components/RecentSub
 import LatestNotificationsWidget from "@/features/dashboard/components/LatestNotificationsWidget";
 import QuickActions from "@/features/dashboard/components/QuickActions";
 import RecentActivityWidget from "@/features/dashboard/components/RecentActivityWidget";
+import DashboardSkeleton from "@/features/dashboard/components/DashboardSkeleton";
 
 export default function Dashboard() {
   const {
+    isLoading,
     stats,
     weeklyActivity,
     subscriptionsTrend,
@@ -20,6 +22,15 @@ export default function Dashboard() {
     quickActions,
     recentActivity,
   } = useDashboard();
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <PageHeader title="الرئيسية" />
+        <DashboardSkeleton />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">

@@ -2,12 +2,13 @@ import { Plus } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import DataToolbar from "@/components/DataToolbar";
 import DataPagination from "@/components/DataPagination";
+import DataPanel from "@/components/DataPanel";
 import { useSubscriptions } from "./useSubscriptions";
 import SubscriptionsTable from "@/features/subscriptions/components/SubscriptionsTable";
 import SubscriptionsFilters from "@/features/subscriptions/components/SubscriptionsFilters";
 import AddSubscriptionModal from "@/features/subscriptions/components/AddSubscriptionModal";
 import EditSubscriptionModal from "@/features/subscriptions/components/EditSubscriptionModal";
-import DeleteSubscriptionModal from "@/features/subscriptions/components/DeleteSubscriptionModal";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function SubscriptionsPage() {
   const {
@@ -45,27 +46,30 @@ export default function SubscriptionsPage() {
         onAction={() => setShowAddModal(true)}
       />
 
-      <DataToolbar
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="ابحث باسم الطالب..."
+      <DataPanel
+        toolbar={
+          <DataToolbar
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="ابحث باسم الطالب..."
+          >
+            <SubscriptionsFilters
+              plan={plan}
+              onPlanChange={setPlan}
+              status={status}
+              onStatusChange={setStatus}
+            />
+          </DataToolbar>
+        }
+        pagination={<DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />}
       >
-        <SubscriptionsFilters
-          plan={plan}
-          onPlanChange={setPlan}
-          status={status}
-          onStatusChange={setStatus}
+        <SubscriptionsTable
+          subscriptions={subscriptions}
+          isLoading={isLoading}
+          onEdit={setEditTarget}
+          onDelete={confirmDelete}
         />
-      </DataToolbar>
-
-      <SubscriptionsTable
-        subscriptions={subscriptions}
-        isLoading={isLoading}
-        onEdit={setEditTarget}
-        onDelete={confirmDelete}
-      />
-
-      <DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />
+      </DataPanel>
 
       <AddSubscriptionModal
         open={showAddModal}
@@ -79,8 +83,17 @@ export default function SubscriptionsPage() {
         onSave={updateSubscription}
       />
 
-      <DeleteSubscriptionModal
-        subscription={deleteTarget}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="تأكيد الحذف"
+        description={
+          <>
+            هل أنت متأكد من حذف اشتراك <span className="font-semibold text-foreground">{deleteTarget?.studentName}</span>؟
+            لا يمكن التراجع عن هذا الإجراء.
+          </>
+        }
+        confirmLabel="حذف"
+        variant="destructive"
         onConfirm={deleteSubscription}
         onCancel={cancelDelete}
       />

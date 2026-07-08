@@ -8,9 +8,9 @@ export default function PageHeader({
   actionIcon: ActionIcon,
 }) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
         {typeof count === "number" && (
           <p className="text-sm text-muted-foreground mt-1">
             إجمالي: {count}

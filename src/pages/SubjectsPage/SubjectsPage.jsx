@@ -2,12 +2,13 @@ import { Plus } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import DataToolbar from "@/components/DataToolbar";
 import DataPagination from "@/components/DataPagination";
+import DataPanel from "@/components/DataPanel";
 import { useSubjects } from "./useSubjects";
 import SubjectsTable from "@/features/subjects/components/SubjectsTable";
 import SubjectsFilters from "@/features/subjects/components/SubjectsFilters";
 import AddSubjectModal from "@/features/subjects/components/AddSubjectModal";
 import EditSubjectModal from "@/features/subjects/components/EditSubjectModal";
-import DeleteSubjectModal from "@/features/subjects/components/DeleteSubjectModal";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function SubjectsPage() {
   const {
@@ -45,27 +46,30 @@ export default function SubjectsPage() {
         onAction={() => setShowAddModal(true)}
       />
 
-      <DataToolbar
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="ابحث باسم المادة..."
+      <DataPanel
+        toolbar={
+          <DataToolbar
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="ابحث باسم المادة..."
+          >
+            <SubjectsFilters
+              stage={stage}
+              onStageChange={setStage}
+              status={status}
+              onStatusChange={setStatus}
+            />
+          </DataToolbar>
+        }
+        pagination={<DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />}
       >
-        <SubjectsFilters
-          stage={stage}
-          onStageChange={setStage}
-          status={status}
-          onStatusChange={setStatus}
+        <SubjectsTable
+          subjects={subjects}
+          isLoading={isLoading}
+          onEdit={setEditTarget}
+          onDelete={confirmDelete}
         />
-      </DataToolbar>
-
-      <SubjectsTable
-        subjects={subjects}
-        isLoading={isLoading}
-        onEdit={setEditTarget}
-        onDelete={confirmDelete}
-      />
-
-      <DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />
+      </DataPanel>
 
       <AddSubjectModal
         open={showAddModal}
@@ -79,8 +83,17 @@ export default function SubjectsPage() {
         onSave={updateSubject}
       />
 
-      <DeleteSubjectModal
-        subject={deleteTarget}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="تأكيد الحذف"
+        description={
+          <>
+            هل أنت متأكد من حذف المادة <span className="font-semibold text-foreground">{deleteTarget?.name}</span>؟
+            لا يمكن التراجع عن هذا الإجراء.
+          </>
+        }
+        confirmLabel="حذف"
+        variant="destructive"
         onConfirm={deleteSubject}
         onCancel={cancelDelete}
       />

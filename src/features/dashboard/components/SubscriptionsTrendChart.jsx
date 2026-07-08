@@ -45,7 +45,7 @@ export default function SubscriptionsTrendChart({ data }) {
       <CardContent>
         <div className="mb-2 flex items-baseline gap-2">
           <span className="text-2xl font-semibold">{current.value.toLocaleString("en-US")}</span>
-          <span className={`text-xs font-medium ${isUp ? "text-emerald-600 dark:text-emerald-500" : "text-destructive"}`}>
+          <span className={`text-xs font-medium ${isUp ? "text-success" : "text-destructive"}`}>
             {isUp ? "+" : ""}
             {delta}% منذ الشهر الماضي
           </span>
