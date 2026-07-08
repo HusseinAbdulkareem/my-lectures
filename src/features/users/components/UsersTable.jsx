@@ -1,9 +1,19 @@
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Trash2 } from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import StatusBadge from "@/components/StatusBadge";
+import RowActionsMenu from "@/components/RowActionsMenu";
+import EmptyState from "@/components/ui-states/EmptyState";
+import TableSkeleton from "@/components/ui-states/TableSkeleton";
 
-export default function UsersTable({ users, onDelete }) {
+export default function UsersTable({ users, isLoading, onEdit, onDelete }) {
+  if (isLoading) return <TableSkeleton cols={6} rows={5} />;
+
   return (
     <Table>
       <TableHeader>
@@ -17,29 +27,27 @@ export default function UsersTable({ users, onDelete }) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {users.map((user) => (
-          <TableRow key={user.id}>
-            <TableCell>{user.id}</TableCell>
-            <TableCell className="font-medium">{user.name}</TableCell>
-            <TableCell className="text-muted-foreground">{user.email}</TableCell>
-            <TableCell>{user.role}</TableCell>
-            <TableCell>
-              <Badge variant={user.status === "نشط" ? "default" : "destructive"}>
-                {user.status}
-              </Badge>
-            </TableCell>
-            <TableCell>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-destructive hover:text-destructive"
-                onClick={() => onDelete(user)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </TableCell>
-          </TableRow>
-        ))}
+        {users.length === 0 ? (
+          <EmptyState />
+        ) : (
+          users.map((user) => (
+            <TableRow key={user.id}>
+              <TableCell>{user.id}</TableCell>
+              <TableCell className="font-medium">{user.name}</TableCell>
+              <TableCell className="text-muted-foreground">{user.email}</TableCell>
+              <TableCell>{user.role}</TableCell>
+              <TableCell>
+                <StatusBadge status={user.status} />
+              </TableCell>
+              <TableCell>
+                <RowActionsMenu
+                  onEdit={() => onEdit(user)}
+                  onDelete={() => onDelete(user)}
+                />
+              </TableCell>
+            </TableRow>
+          ))
+        )}
       </TableBody>
     </Table>
   );
