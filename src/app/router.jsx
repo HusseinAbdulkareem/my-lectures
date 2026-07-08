@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import Login from "@/pages/Login/Login";
 import {
+  LayoutDashboard,
   GraduationCap,
   Layers,
   BookOpen,
@@ -14,6 +15,7 @@ import {
 import UsersIcon from "@/assets/icons/users.svg?react";
 import BarChartIcon from "@/assets/icons/bar-chart.svg?react";
 
+const DashboardPage = lazy(() => import("@/pages/Dashboard/Dashboard"));
 const UsersPage = lazy(() => import("@/pages/UsersPage/UsersPage"));
 const StudentsPage = lazy(() => import("@/pages/StudentsPage/StudentsPage"));
 const StagesPage = lazy(() => import("@/pages/StagesPage/StagesPage"));
@@ -26,9 +28,16 @@ const NotificationsPage = lazy(() => import("@/pages/NotificationsPage/Notificat
 
 const HandleRoutes = () => {
   return [
-    //  صفحة المستخدمين
+    //  الصفحة الرئيسية
     {
       path: "/",
+      component: DashboardPage,
+      icon: LayoutDashboard,
+      name: "الرئيسية",
+    },
+
+    {
+      path: "/users",
       component: UsersPage,
       icon: UsersIcon,
       name: "المستخدمون",
