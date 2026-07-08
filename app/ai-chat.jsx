@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   useAnimatedStyle,
@@ -16,7 +16,6 @@ import EmptyState from '../components/layout/EmptyState';
 import Row from '../components/layout/Row';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
-import Button from '../components/ui/Button';
 import IconButton from '../components/ui/IconButton';
 import Text from '../components/ui/Text';
 import FadeSlideIn from '../components/ui/FadeSlideIn';
@@ -96,7 +95,7 @@ function TypingDots() {
   );
 }
 
-function MessageBubble({ message, onCopy, onRegenerate, copied }) {
+function MessageBubble({ message }) {
   const { t, isRTL } = useLanguage();
   const isUser = message.role === 'user';
   const entrance = useSharedValue(0);
@@ -128,19 +127,7 @@ function MessageBubble({ message, onCopy, onRegenerate, copied }) {
           </Row>
         )}
         <MarkdownText text={text} style={isUser ? styles.userMessageText : styles.aiMessageText} />
-        <Row style={styles.messageMetaRow}>
-          <Text style={[styles.messageTime, isUser && styles.userMessageTime]}>{formatTime(message.createdAt)}</Text>
-          {!isUser && (
-            <Row style={styles.messageActions}>
-              <Pressable onPress={() => onCopy(message)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('aiAssistant.chat.copy')}>
-                <Text style={styles.messageActionText}>{copied ? t('aiAssistant.chat.copied') : t('aiAssistant.chat.copy')}</Text>
-              </Pressable>
-              <Pressable onPress={() => onRegenerate(message)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('aiAssistant.chat.regenerate')}>
-                <Text style={styles.messageActionText}>{t('aiAssistant.chat.regenerate')}</Text>
-              </Pressable>
-            </Row>
-          )}
-        </Row>
+        <Text style={[styles.messageTime, isUser && styles.userMessageTime]}>{formatTime(message.createdAt)}</Text>
       </View>
     </Animated.View>
   );
@@ -152,12 +139,9 @@ export default function AiChatScreen() {
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
   const aiConversations = useProgressStore((state) => state.aiConversations);
-  const aiCopiedMessageId = useProgressStore((state) => state.aiCopiedMessageId);
   const initializeAiConversations = useProgressStore((state) => state.initializeAiConversations);
   const saveAiConversation = useProgressStore((state) => state.saveAiConversation);
   const appendAiMessage = useProgressStore((state) => state.appendAiMessage);
-  const replaceAiMessage = useProgressStore((state) => state.replaceAiMessage);
-  const markAiMessageCopied = useProgressStore((state) => state.markAiMessageCopied);
 
   const [isLoading, setIsLoading] = useState(Boolean(conversationId));
   const [activeConversationId, setActiveConversationId] = useState(conversationId ?? null);
@@ -237,20 +221,6 @@ export default function AiChatScreen() {
     setIsTyping(false);
   };
 
-  const handleCopy = (message) => {
-    const text = resolveMessageText(t, message);
-    globalThis.navigator?.clipboard?.writeText?.(text);
-    markAiMessageCopied(message.id);
-  };
-
-  const handleRegenerate = async (message) => {
-    if (!conversation || isTyping) return;
-    setIsTyping(true);
-    const response = await aiService.regenerateResponse(message);
-    replaceAiMessage(conversation.id, message.id, response);
-    setIsTyping(false);
-  };
-
   if (isLoading) {
     return (
       <Screen scroll contentContainerStyle={styles.scrollContent}>
@@ -266,23 +236,7 @@ export default function AiChatScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.container}>
           <View style={styles.headerPad}>
-            <Header
-              title={headerTitle}
-              showBack
-              right={
-                <Button
-                  title={t('aiAssistant.chat.newChat')}
-                  size="sm"
-                  variant="outline"
-                  fullWidth={false}
-                  onPress={() => {
-                    setActiveConversationId(null);
-                    setDraft('');
-                    router.replace('/ai-chat');
-                  }}
-                />
-              }
-            />
+            <Header title={headerTitle} showBack />
           </View>
 
           <ScrollView
@@ -300,15 +254,7 @@ export default function AiChatScreen() {
                 />
               </FadeSlideIn>
             ) : (
-              messages.map((message) => (
-                <MessageBubble
-                  key={message.id}
-                  message={message}
-                  copied={aiCopiedMessageId === message.id}
-                  onCopy={handleCopy}
-                  onRegenerate={handleRegenerate}
-                />
-              ))
+              messages.map((message) => <MessageBubble key={message.id} message={message} />)
             )}
 
             {isTyping && (
@@ -447,27 +393,13 @@ const styles = StyleSheet.create({
   aiMessageText: {
     color: colors.text,
   },
-  messageMetaRow: {
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
   messageTime: {
+    marginTop: spacing.xs,
     fontSize: typography.size.xs,
     color: colors.placeholder,
   },
   userMessageTime: {
     color: 'rgba(255,255,255,0.72)',
-  },
-  messageActions: {
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  messageActionText: {
-    fontSize: typography.size.xs,
-    fontWeight: typography.weight.semibold,
-    color: colors.primary,
   },
   typingCardWrapper: {
     alignSelf: 'flex-start',
