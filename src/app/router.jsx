@@ -10,6 +10,7 @@ import {
   ClipboardList,
   CreditCard,
   Bell,
+  Settings,
 } from "lucide-react";
 
 import UsersIcon from "@/assets/icons/users.svg?react";
@@ -25,6 +26,10 @@ const LecturesPage = lazy(() => import("@/pages/LecturesPage/LecturesPage"));
 const QuizzesPage = lazy(() => import("@/pages/QuizzesPage/QuizzesPage"));
 const SubscriptionsPage = lazy(() => import("@/pages/SubscriptionsPage/SubscriptionsPage"));
 const NotificationsPage = lazy(() => import("@/pages/NotificationsPage/NotificationsPage"));
+const SettingsPage = lazy(() => import("@/pages/SettingsPage/SettingsPage"));
+const AccessDenied = lazy(() => import("@/pages/AccessDenied/AccessDenied"));
+const Maintenance = lazy(() => import("@/pages/Maintenance/Maintenance"));
+const SessionExpired = lazy(() => import("@/pages/SessionExpired/SessionExpired"));
 
 const HandleRoutes = () => {
   return [
@@ -65,8 +70,13 @@ const HandleRoutes = () => {
       ],
     },
 
+    { path: "/settings", component: SettingsPage, icon: Settings, name: "الإعدادات" },
+
     // مخفي من السايد بار
-    { path: "/login", component: Login, icon: UsersIcon, name: "تسجيل الدخول" },
+    { path: "/login", component: Login, icon: UsersIcon, name: "تسجيل الدخول", hidden: true },
+    { path: "/403", component: AccessDenied, icon: UsersIcon, name: "غير مصرح", hidden: true },
+    { path: "/maintenance", component: Maintenance, icon: UsersIcon, name: "الصيانة", hidden: true },
+    { path: "/session-expired", component: SessionExpired, icon: UsersIcon, name: "انتهاء الجلسة", hidden: true },
   ];
 };
 

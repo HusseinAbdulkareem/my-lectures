@@ -24,7 +24,7 @@ import { TeamSwitcher } from "@/components/layout/team-switcher";
 export function AppSidebar({ ...props }) {
   const allRoutes = HandleRoutes();
   const sidebarItems = allRoutes.filter(
-    (route) => route.name && (route.path || route.type === "header"),
+    (route) => route.name && !route.hidden && (route.path || route.type === "header"),
   );
   const [openDropdown, setOpenDropdown] = React.useState(null);
 

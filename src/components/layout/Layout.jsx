@@ -1,8 +1,10 @@
-import { Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Suspense, lazy } from "react";
+import { Routes, Route } from "react-router-dom";
 import SideBar from "@/components/layout/SideBar";
 import HandleRoutes from "@/app/router";
 import PageSkeleton from "@/components/ui-states/PageSkeleton";
+
+const NotFound = lazy(() => import("@/pages/NotFound/NotFound"));
 
 function Layout() {
   const routes = HandleRoutes();
@@ -19,7 +21,7 @@ function Layout() {
                 element={<route.component />}
               />
             ))}
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
       </div>
