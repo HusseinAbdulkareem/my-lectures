@@ -25,7 +25,8 @@ export function AppSidebar({ ...props }) {
   const allRoutes = HandleRoutes();
   const location = useLocation();
   const sidebarItems = allRoutes.filter(
-    (route) => route.name && !route.hidden && (route.path || route.type === "header"),
+    (route) =>
+      route.name && !route.hidden && (route.path || route.type === "header"),
   );
   const [openDropdown, setOpenDropdown] = React.useState(null);
 
@@ -41,16 +42,20 @@ export function AppSidebar({ ...props }) {
   });
 
   return (
-    <Sidebar {...props} dir="rtl" className="border-l bg-sidebar">
-      <SidebarHeader className="border-b border-sidebar-border/70 p-3">
+    <Sidebar
+      {...props}
+      dir="rtl"
+      className="border-l border-sidebar-border bg-sidebar"
+    >
+      <SidebarHeader className="border-b border-sidebar-border p-4">
         <TeamSwitcher />
       </SidebarHeader>
 
-      <SidebarContent className="gap-1 px-2 py-3">
+      <SidebarContent className="gap-2 px-2 py-4">
         {groups.map((group) => (
           <SidebarGroup key={group.name} className="p-0">
             {group.name && (
-              <SidebarGroupLabel className="h-7 px-3 text-[11px] font-bold uppercase tracking-normal text-sidebar-foreground/50">
+              <SidebarGroupLabel className="h-8 px-3 text-xs font-semibold tracking-normal text-sidebar-foreground/60">
                 {group.name}
               </SidebarGroupLabel>
             )}
@@ -59,10 +64,7 @@ export function AppSidebar({ ...props }) {
                 {group.items.map((item) => {
                   if (item.type === "header") {
                     return (
-                      <div
-                        key={item.name}
-                        className="px-3 py-2 font-medium"
-                      >
+                      <div key={item.name} className="px-3 py-2 font-medium">
                         <h3 className="text-xs text-sidebar-foreground/60">
                           {item.name}
                         </h3>
@@ -85,7 +87,7 @@ export function AppSidebar({ ...props }) {
                           }
                           aria-expanded={isOpen}
                           tooltip={item.name}
-                          className="h-10 justify-start rounded-lg px-3 text-right data-[active=true]:bg-primary data-[active=true]:text-primary-foreground"
+                          className="h-10 justify-start rounded-md px-3 text-right text-sidebar-foreground data-[active=true]:bg-primary data-[active=true]:text-primary-foreground [&_svg]:text-divider data-[active=true]:[&_svg]:text-primary-foreground"
                         >
                           <div className="flex w-full items-center gap-3">
                             <Icon className="size-4 shrink-0" />
@@ -125,9 +127,12 @@ export function AppSidebar({ ...props }) {
                         asChild
                         isActive={isActive}
                         tooltip={item.name}
-                        className="h-10 justify-start rounded-lg px-3 text-right data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:shadow-sm"
+                        className="h-9 justify-start rounded-md px-3 text-right text-sidebar-foreground data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:shadow-sm [&_svg]:text-divider data-[active=true]:[&_svg]:text-primary-foreground"
                       >
-                        <Link to={item.path} className="flex items-center gap-3">
+                        <Link
+                          to={item.path}
+                          className="flex items-center gap-3"
+                        >
                           <Icon className="size-4 shrink-0" />
                           <span className="min-w-0 truncate font-medium">
                             {item.name}
@@ -143,7 +148,7 @@ export function AppSidebar({ ...props }) {
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border/70 p-3">
+      <SidebarFooter className="border-t border-sidebar-border p-4">
         <NavUser />
       </SidebarFooter>
       <SidebarRail />

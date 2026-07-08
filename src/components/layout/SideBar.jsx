@@ -6,8 +6,6 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { Moon, Sun } from "lucide-react";
-import { useTheme } from "@/components/layout/theme-provider.jsx";
 import { Separator } from "@/components/ui/separator";
 import {
   Breadcrumb,
@@ -21,8 +19,6 @@ import { useLocation } from "react-router-dom";
 import HandleRoutes from "@/app/router";
 
 export default function SideBar({ children }) {
-  const { theme, setTheme } = useTheme();
-
   const location = useLocation();
   const routes = HandleRoutes();
   const pathParts = location.pathname.split("/").filter(Boolean);
@@ -40,31 +36,8 @@ export default function SideBar({ children }) {
     <SidebarProvider>
       {/* <AppSidebar side="left" /> */}
       <SidebarInset>
-        <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center gap-2 border-b px-4 bg-background">
-          {/* Theme toggle  */}
-          <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
-            <button
-              className={`rounded-md p-2 transition-colors ${
-                theme === "light"
-                  ? "bg-background shadow-sm"
-                  : "hover:bg-background"
-              }`}
-              onClick={() => setTheme("light")}
-            >
-              <Sun className="h-4 w-4" />
-            </button>
-            <button
-              className={`rounded-md p-2 transition-colors ${
-                theme === "dark"
-                  ? "bg-background shadow-sm"
-                  : "hover:bg-background"
-              }`}
-              onClick={() => setTheme("dark")}
-            >
-              <Moon className="h-4 w-4" />
-            </button>
-          </div>
-          <SidebarTrigger className="-ml-1" />
+        <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center gap-2 border-b border-border bg-card px-4 shadow-sm">
+          <SidebarTrigger className="-ml-0" />
           <Separator
             orientation="vertical"
             className="mr-2 data-[orientation=vertical]:h-4"

@@ -4,13 +4,19 @@ const STATUS_VARIANTS = {
   "نشط": "success",
   "منشور": "success",
   "مرسل": "success",
+  Published: "success",
   "غير نشط": "secondary",
-  "مسودة": "secondary",
-  "مجدول": "secondary",
+  "مسودة": "warning",
+  Draft: "warning",
+  "مجدول": "info",
   "إجازة": "secondary",
   "موقوف": "destructive",
   "منتهي": "destructive",
   "ملغى": "destructive",
+  "محذوف": "destructive",
+  Deleted: "destructive",
+  "مؤرشف": "secondary",
+  Archived: "secondary",
 };
 
 export default function StatusBadge({ status }) {

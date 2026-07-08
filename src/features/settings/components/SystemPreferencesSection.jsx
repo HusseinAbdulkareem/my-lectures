@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Sun, Moon, Laptop } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,20 +10,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { useTheme } from "@/components/layout/theme-provider";
-
-const THEME_OPTIONS = [
-  { value: "light", label: "فاتح", icon: Sun },
-  { value: "dark", label: "داكن", icon: Moon },
-  { value: "system", label: "النظام", icon: Laptop },
-];
 
 const PAGE_SIZES = ["5", "10", "20", "50"];
 const DATE_FORMATS = ["yyyy-mm-dd", "dd-mm-yyyy"];
 const DENSITIES = ["مريحة", "مضغوطة"];
 
 export default function SystemPreferencesSection({ onRequestPreview, onRequestReset }) {
-  const { theme, setTheme } = useTheme();
   const [preferences, setPreferences] = useState({
     pageSize: PAGE_SIZES[1],
     dateFormat: DATE_FORMATS[0],
@@ -42,24 +33,6 @@ export default function SystemPreferencesSection({ onRequestPreview, onRequestRe
         <CardDescription>تخصيص شكل وسلوك لوحة التحكم</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <div className="space-y-2">
-          <Label>المظهر</Label>
-          <div className="flex gap-2">
-            {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
-              <Button
-                key={value}
-                type="button"
-                variant={theme === value ? "default" : "outline"}
-                size="sm"
-                onClick={() => setTheme(value)}
-              >
-                {Icon && <Icon className="h-4 w-4 ml-2" />}
-                {label}
-              </Button>
-            ))}
-          </div>
-        </div>
-
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="space-y-2">
             <Label>حجم الصفحة الافتراضي</Label>

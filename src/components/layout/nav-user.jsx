@@ -1,7 +1,6 @@
 "use client";
 
-import { ChevronsUpDown, LogOut, Settings } from "lucide-react";
-import { IoMdPerson } from "react-icons/io";
+import { ChevronsUpDown, LogOut, Settings, User } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -39,11 +38,11 @@ export function NavUser() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              className="h-14 gap-3 rounded-lg border border-sidebar-border/70 bg-background/70 px-3 text-right shadow-sm data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              className="h-14 gap-3 rounded-lg border border-sidebar-border bg-sidebar-accent px-3 text-right shadow-sm data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <Avatar className="size-9 rounded-md">
-                <AvatarFallback className="rounded-md bg-sidebar-accent text-sidebar-foreground">
-                  <IoMdPerson />
+                <AvatarFallback className="rounded-md bg-primary text-primary-foreground">
+                  <User className="h-4 w-4" />
                 </AvatarFallback>
               </Avatar>
               <div className="grid min-w-0 flex-1 text-sm leading-tight">
@@ -65,7 +64,7 @@ export function NavUser() {
               <div className="flex items-center gap-2 px-1 py-1.5 text-right text-sm">
                 <Avatar className="size-9 rounded-md">
                   <AvatarFallback className="rounded-md">
-                    <IoMdPerson />
+                    <User className="h-4 w-4" />
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid min-w-0 flex-1 text-sm leading-tight">

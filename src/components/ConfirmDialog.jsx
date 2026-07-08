@@ -14,22 +14,26 @@ export default function ConfirmDialog({
   return (
     <Dialog open={open} onOpenChange={onCancel}>
       <DialogContent className="max-w-sm" dir="rtl">
-        <DialogHeader>
+        <DialogHeader className="border-b border-border px-6 py-4 text-right">
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
 
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+        {description && (
+          <div className="px-6 py-4 text-sm leading-6 text-muted-foreground">
+            {description}
+          </div>
+        )}
 
-        <div className="flex gap-2 pt-2">
+        <div className="flex flex-col-reverse gap-2 border-t border-border p-4 sm:flex-row sm:justify-end">
+          <Button variant="outline" className="sm:min-w-24" onClick={onCancel}>
+            {cancelLabel}
+          </Button>
           <Button
             variant={variant === "destructive" ? "destructive" : "default"}
-            className="flex-1"
+            className="sm:min-w-24"
             onClick={onConfirm}
           >
             {confirmLabel}
-          </Button>
-          <Button variant="outline" className="flex-1" onClick={onCancel}>
-            {cancelLabel}
           </Button>
         </div>
       </DialogContent>
