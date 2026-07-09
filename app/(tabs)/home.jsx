@@ -255,8 +255,8 @@ export default function HomeScreen() {
               uri={displayUser.avatar}
               size={48}
             />
-            <View>
-              <Text style={styles.greeting}>
+            <View style={styles.appBarLeftText}>
+              <Text style={styles.greeting} numberOfLines={1}>
                 {t("home.greeting", { name: user?.name ?? t("home.guest") })}
               </Text>
               <Badge
@@ -650,6 +650,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
     flexShrink: 1,
+    minWidth: 0,
+  },
+  appBarLeftText: {
+    flexShrink: 1,
+    minWidth: 0,
   },
   appBarSkeletonText: {
     gap: spacing.xxs,
@@ -671,6 +676,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
+    flexShrink: 0,
   },
   bellBadge: {
     position: "absolute",

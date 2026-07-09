@@ -28,9 +28,17 @@ export default function Header({
           </Pressable>
         )}
 
-        <View>
-          {title && <Text style={styles.title}>{title}</Text>}
-          {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+        <View style={styles.titleGroup}>
+          {title && (
+            <Text style={styles.title} numberOfLines={1}>
+              {title}
+            </Text>
+          )}
+          {subtitle && (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          )}
         </View>
       </Row>
 
@@ -59,6 +67,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
+    flexShrink: 0,
+  },
+  titleGroup: {
+    flexShrink: 1,
+    minWidth: 0,
   },
   title: {
     fontSize: typography.size.lg,
@@ -73,5 +86,6 @@ const styles = StyleSheet.create({
   right: {
     alignItems: 'center',
     gap: spacing.xs,
+    flexShrink: 0,
   },
 });
