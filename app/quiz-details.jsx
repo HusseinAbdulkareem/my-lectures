@@ -113,10 +113,10 @@ export default function QuizDetailsScreen() {
         </FadeSlideIn>
 
         <FadeSlideIn delay={90} style={styles.sectionGap}>
-          <View style={styles.statsGrid}>
+          <Row style={styles.statsGrid}>
             <StatItem icon="time-outline" label={t('quiz.meta.duration', { count: quiz.durationMinutes })} value={t('quiz.meta.questions', { count: quiz.questionsCount })} />
             <StatItem icon="ribbon-outline" label={t('quiz.meta.passingScore', { score: Math.round(quiz.passingScore * 100) })} value={t('quiz.meta.attempts', { count: attempts })} />
-          </View>
+          </Row>
         </FadeSlideIn>
 
         <FadeSlideIn delay={130} style={styles.sectionGap}>
@@ -191,7 +191,6 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.85)',
   },
   statsGrid: {
-    flexDirection: 'row',
     gap: spacing.md,
   },
   statItem: {

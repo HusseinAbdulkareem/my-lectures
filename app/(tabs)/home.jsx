@@ -520,7 +520,7 @@ export default function HomeScreen() {
               </Text>
             </Row>
 
-            <View style={styles.leaderboardMetrics}>
+            <Row style={styles.leaderboardMetrics}>
               <View style={styles.leaderboardMetric}>
                 <Text style={styles.metricLabel}>
                   {t("home.leaderboard.yourRank")}
@@ -535,7 +535,7 @@ export default function HomeScreen() {
                 </Text>
                 <Text style={styles.metricValue}>{currentXp}</Text>
               </View>
-            </View>
+            </Row>
 
             {topStudent && (
               <View style={styles.topStudentPanel}>
@@ -881,7 +881,6 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   leaderboardMetrics: {
-    flexDirection: "row",
     gap: spacing.sm,
   },
   leaderboardMetric: {

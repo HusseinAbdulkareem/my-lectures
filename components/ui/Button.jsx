@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Text from './Text';
+import Row from '../layout/Row';
 import { colors, radius, spacing, typography } from '../../theme';
 
 const SIZES = {
@@ -25,7 +26,7 @@ export default function Button({
   const isDisabled = disabled || loading;
 
   const content = (
-    <View style={styles.content}>
+    <Row style={styles.content}>
       {loading ? (
         <ActivityIndicator
           color={variant === 'primary' ? colors.white : colors.primary}
@@ -49,7 +50,7 @@ export default function Button({
           </Text>
         </>
       )}
-    </View>
+    </Row>
   );
 
   if (variant === 'primary' && !isDisabled) {
@@ -113,7 +114,6 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   content: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,

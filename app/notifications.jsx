@@ -252,8 +252,10 @@ export default function NotificationsScreen() {
                   accessibilityLabel={t('notificationsPage.markAllRead')}
                   style={styles.markAllButton}
                 >
-                  <Ionicons name="checkmark-done-outline" size={18} color={colors.primary} />
-                  <Text style={styles.markAllText}>{t('notificationsPage.markAllRead')}</Text>
+                  <Row style={styles.markAllRow}>
+                    <Ionicons name="checkmark-done-outline" size={18} color={colors.primary} />
+                    <Text style={styles.markAllText}>{t('notificationsPage.markAllRead')}</Text>
+                  </Row>
                 </Pressable>
               )
             }
@@ -358,9 +360,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    flexDirection: 'row',
-    gap: spacing.xxs,
     backgroundColor: colors.primaryLight,
+  },
+  markAllRow: {
+    alignItems: 'center',
+    gap: spacing.xxs,
   },
   markAllText: {
     fontSize: typography.size.xs,

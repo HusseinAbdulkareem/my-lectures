@@ -27,6 +27,12 @@
       "expo-status-bar",
       "expo-secure-store"
     ],
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/ff55c7fa-37f0-47b1-aa6b-6e57a6734663"
+    },
     "extra": {
       "router": {},
       "eas": {
