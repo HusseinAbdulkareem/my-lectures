@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Image, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import Animated, {
@@ -49,14 +48,7 @@ export default function WelcomeScreen() {
       </View>
 
       <Animated.View style={[styles.content, contentStyle]}>
-        <LinearGradient
-          colors={[colors.primary, colors.secondary]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.logo}
-        >
-          <Ionicons name="medkit" size={36} color={colors.white} />
-        </LinearGradient>
+        <Image source={require('../assets/logo.png')} style={styles.logo} resizeMode="cover" />
 
         <View style={[styles.illustration, shadows.lg]}>
           <Ionicons name="school-outline" size={88} color={colors.primary} />

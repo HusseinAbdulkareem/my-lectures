@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
-import { StyleSheet } from 'react-native';
+import { Image, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import Animated, {
   Easing,
@@ -59,14 +58,7 @@ export default function SplashScreen() {
   return (
     <LinearGradient colors={[colors.white, colors.secondaryLight]} style={styles.container}>
       <Animated.View style={logoStyle}>
-        <LinearGradient
-          colors={[colors.primary, colors.secondary]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.logo}
-        >
-          <Ionicons name="medkit" size={40} color={colors.white} />
-        </LinearGradient>
+        <Image source={require('../assets/logo.png')} style={styles.logo} resizeMode="cover" />
       </Animated.View>
 
       <Animated.View style={textStyle}>
