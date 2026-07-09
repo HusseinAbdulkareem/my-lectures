@@ -1,6 +1,6 @@
 const { Router } = require("express");
 
-const Post = require("../models/Post");
+const Post = require("./post.model");
 
 const router = Router();
 

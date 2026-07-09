@@ -2,11 +2,11 @@
   "name": "backend",
   "version": "1.0.0",
   "description": "Node.js Express backend starter",
-  "main": "app.js",
+  "main": "src/server.js",
   "scripts": {
-    "dev": "nodemon app.js",
-    "start": "node app.js",
-    "check": "node --check app.js"
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "check": "node --check src/server.js"
   },
   "keywords": [],
   "author": "",
