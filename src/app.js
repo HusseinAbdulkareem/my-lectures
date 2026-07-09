@@ -1,21 +1,38 @@
 const express = require("express");
 const helmet = require("helmet");
 const morgan = require("morgan");
+const swaggerUi = require("swagger-ui-express");
 
+const swaggerSpec = require("./config/swagger");
+
+const authRoute = require("./modules/auth/auth.routes");
+const roleRoute = require("./modules/auth/role.routes");
+const userRoute = require("./modules/users/user.routes");
+const settingRoute = require("./modules/settings/setting.routes");
 const postRoute = require("./modules/posts/post.routes");
+
 const notFound = require("./middleware/notFound");
+const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
 
 app.use(express.json());
 app.use(helmet());
 app.use(morgan("common"));
-app.use("/api/posts", postRoute);
 
 app.get("/", (req, res) => {
   res.send("Hello, World");
 });
 
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
+app.use("/api/auth", authRoute);
+app.use("/api/roles", roleRoute);
+app.use("/api/users", userRoute);
+app.use("/api/settings", settingRoute);
+app.use("/api/posts", postRoute);
+
 app.use(notFound);
+app.use(errorHandler);
 
 module.exports = app;

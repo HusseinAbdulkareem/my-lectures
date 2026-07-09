@@ -1,3 +1,5 @@
-module.exports = (req, res) => {
-  return res.status(404).json("Route not found");
+const ApiError = require("../utils/ApiError");
+
+module.exports = (req, res, next) => {
+  next(ApiError.notFound(`Route not found: ${req.originalUrl}`));
 };

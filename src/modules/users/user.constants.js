@@ -1,0 +1,4 @@
+const SALT_ROUNDS = 10;
+const PASSWORD_MIN_LENGTH = 8;
+
+module.exports = { SALT_ROUNDS, PASSWORD_MIN_LENGTH };
