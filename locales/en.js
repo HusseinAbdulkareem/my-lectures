@@ -1,6 +1,6 @@
 export const en = {
   common: {
-    appName: 'MedAcademy',
+    appName: 'Aper',
     loading: 'Loading...',
     emptyStateTitle: 'Nothing here yet',
     progress: 'Progress',
@@ -64,7 +64,7 @@ export const en = {
   },
 
   welcome: {
-    title: 'Welcome to MedAcademy',
+    title: 'Welcome to Aper',
     continue: 'Continue',
     description: 'Organized lectures, smart quizzes, and an AI study companion — built for medical students in Kirkuk and beyond.',
     login: 'Login',
@@ -259,7 +259,7 @@ export const en = {
     },
     subscriptionDetails: {
       title: 'Subscription Details',
-      subtitle: 'Your current MedAcademy access',
+      subtitle: 'Your current Aper access',
       plan: 'Plan',
       benefits: 'Benefits',
       activateCode: 'Activate Code',
@@ -434,7 +434,7 @@ export const en = {
     home: {
       title: 'AI Assistant',
       subtitle: 'A focused medical study partner for explanations, recall, and exam preparation.',
-      heroEyebrow: 'MedAcademy AI',
+      heroEyebrow: 'Aper AI',
       startNewChat: 'Start New Chat',
       recentConversations: 'Recent Conversations',
       viewAllConversations: 'View All Conversations',
@@ -461,7 +461,7 @@ export const en = {
       send: 'Send',
       voice: 'Voice input placeholder',
       attach: 'Attach file placeholder',
-      typing: 'MedAcademy AI is typing',
+      typing: 'Aper AI is typing',
       typingIndicator: 'Typing indicator',
       streaming: 'Preparing a focused answer',
       inputLabel: 'Message input',
@@ -569,7 +569,7 @@ export const en = {
 
   settings: {
     title: 'Settings',
-    subtitle: 'Control your MedAcademy experience',
+    subtitle: 'Control your Aper experience',
     account: 'Account',
     application: 'Application',
     legal: 'Legal',
@@ -592,24 +592,24 @@ export const en = {
     subscriptionUpdates: 'Subscription',
     announcements: 'Announcements',
     privacyTitle: 'Privacy',
-    privacySubtitle: 'How MedAcademy handles your information',
+    privacySubtitle: 'How Aper handles your information',
     privacyBody:
       'This mock privacy policy explains that profile, progress, and notification preferences are stored locally for this prototype. No backend sync or third-party analytics are active in this demo.',
     termsTitle: 'Terms & Conditions',
     termsSubtitle: 'Prototype usage terms',
     termsBody:
-      'This MedAcademy prototype is provided for learning and demonstration. Content, subscriptions, and support are mock experiences and should not be treated as official academic records.',
+      'This Aper prototype is provided for learning and demonstration. Content, subscriptions, and support are mock experiences and should not be treated as official academic records.',
     supportTitle: 'Support',
     supportSubtitle: 'Get help with your learning experience',
     contactSupport: 'Contact Support',
     supportMessage: 'This is a mock support action.',
     aboutTitle: 'About',
-    aboutSubtitle: 'MedAcademy app information',
+    aboutSubtitle: 'Aper app information',
     appVersion: 'App Version',
     buildNumber: 'Build Number',
     notAvailable: 'Not Available',
     developer: 'Developer',
-    developerName: 'MedAcademy Team',
+    developerName: 'Aper Team',
     license: 'License',
     licenseValue: 'Prototype License',
   },

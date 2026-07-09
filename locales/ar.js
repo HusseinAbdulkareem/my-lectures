@@ -1,6 +1,6 @@
 export const ar = {
   common: {
-    appName: 'MedAcademy',
+    appName: 'Aper',
     loading: 'جارٍ التحميل...',
     emptyStateTitle: 'لا يوجد شيء هنا بعد',
     progress: 'التقدم',
@@ -64,7 +64,7 @@ export const ar = {
   },
 
   welcome: {
-    title: 'مرحبًا بك في ميد أكاديمي',
+    title: 'مرحبًا بك في Aper',
     continue: 'متابعة',
     description: 'محاضرات منظمة، واختبارات ذكية، ومرافق دراسة بالذكاء الاصطناعي — مصممة لطلاب الطب في كركوك وخارجها.',
     login: 'تسجيل الدخول',
@@ -259,7 +259,7 @@ export const ar = {
     },
     subscriptionDetails: {
       title: 'تفاصيل الاشتراك',
-      subtitle: 'وصولك الحالي في ميد أكاديمي',
+      subtitle: 'وصولك الحالي في Aper',
       plan: 'الخطة',
       benefits: 'المميزات',
       activateCode: 'تفعيل كود',
@@ -434,7 +434,7 @@ export const ar = {
     home: {
       title: 'المساعد الذكي',
       subtitle: 'رفيق دراسة طبي مركز للشرح، والاسترجاع، والتحضير للامتحانات.',
-      heroEyebrow: 'ذكاء ميد أكاديمي',
+      heroEyebrow: 'ذكاء Aper',
       startNewChat: 'بدء محادثة جديدة',
       recentConversations: 'المحادثات الأخيرة',
       viewAllConversations: 'عرض كل المحادثات',
@@ -461,7 +461,7 @@ export const ar = {
       send: 'إرسال',
       voice: 'إدخال صوتي تجريبي',
       attach: 'إرفاق ملف تجريبي',
-      typing: 'ذكاء ميد أكاديمي يكتب',
+      typing: 'ذكاء Aper يكتب',
       typingIndicator: 'مؤشر الكتابة',
       streaming: 'جاري تحضير إجابة مركزة',
       inputLabel: 'حقل الرسالة',
@@ -569,7 +569,7 @@ export const ar = {
 
   settings: {
     title: 'الإعدادات',
-    subtitle: 'تحكم بتجربة ميد أكاديمي',
+    subtitle: 'تحكم بتجربة Aper',
     account: 'الحساب',
     application: 'التطبيق',
     legal: 'القانوني',
@@ -592,24 +592,24 @@ export const ar = {
     subscriptionUpdates: 'الاشتراك',
     announcements: 'الإعلانات',
     privacyTitle: 'الخصوصية',
-    privacySubtitle: 'كيف يتعامل ميد أكاديمي مع معلوماتك',
+    privacySubtitle: 'كيف يتعامل Aper مع معلوماتك',
     privacyBody:
       'توضح سياسة الخصوصية التجريبية أن الملف الشخصي والتقدم وتفضيلات الإشعارات تخزن محليًا في هذا النموذج. لا يوجد مزامنة خلفية أو تحليلات خارجية في هذا العرض.',
     termsTitle: 'الشروط والأحكام',
     termsSubtitle: 'شروط استخدام النموذج التجريبي',
     termsBody:
-      'يقدم نموذج ميد أكاديمي لأغراض التعلم والعرض. المحتوى والاشتراكات والدعم تجريبية ولا تعد سجلات أكاديمية رسمية.',
+      'يقدم نموذج Aper لأغراض التعلم والعرض. المحتوى والاشتراكات والدعم تجريبية ولا تعد سجلات أكاديمية رسمية.',
     supportTitle: 'الدعم',
     supportSubtitle: 'احصل على مساعدة في تجربة التعلم',
     contactSupport: 'تواصل مع الدعم',
     supportMessage: 'هذا إجراء دعم تجريبي.',
     aboutTitle: 'حول التطبيق',
-    aboutSubtitle: 'معلومات تطبيق ميد أكاديمي',
+    aboutSubtitle: 'معلومات تطبيق Aper',
     appVersion: 'إصدار التطبيق',
     buildNumber: 'رقم البناء',
     notAvailable: 'غير متوفر',
     developer: 'المطور',
-    developerName: 'فريق ميد أكاديمي',
+    developerName: 'فريق Aper',
     license: 'الرخصة',
     licenseValue: 'رخصة نموذج تجريبي',
   },
