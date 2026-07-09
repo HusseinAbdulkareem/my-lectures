@@ -5,7 +5,7 @@
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",
     "axios": "^1.18.1",
-    "expo": "~57.0.2",
+    "expo": "~57.0.4",
     "expo-blur": "~57.0.0",
     "expo-constants": "~57.0.3",
     "expo-font": "~57.0.0",
@@ -30,5 +30,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "react-dom": "19.2.3"
+  }
 }
