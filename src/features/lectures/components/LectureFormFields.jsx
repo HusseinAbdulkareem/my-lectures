@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import LectureFileField from "./LectureFileField";
 import { lectureValidationRules } from "@/pages/LecturesPage/schema";
 
-export default function LectureFormFields({ register, control, watch, setValue, errors, stages, subjects, doctors, uploadFile, removeUpload }) {
+export default function LectureFormFields({ register, control, watch, setValue, errors, stages, subjects, doctors, getFiles, onUpload, onRemove, onPreview, uploadState }) {
   const select = (name, label, options, getLabel) => (
     <div className="space-y-2">
       <Label>{label}</Label>
@@ -24,6 +24,25 @@ export default function LectureFormFields({ register, control, watch, setValue, 
       />
       {errors[name] && <p className="text-xs text-destructive">{errors[name].message}</p>}
     </div>
+  );
+  const fileField = (name, label, accept, multiple = false) => (
+    <Controller
+      name={name}
+      control={control}
+      render={({ field }) => (
+        <LectureFileField
+          label={label}
+          files={getFiles(field.value, multiple)}
+          onUpload={(files) => onUpload({ field: name, files, value: field.value, multiple, onChange: field.onChange })}
+          onRemove={(item) => onRemove({ item, value: field.value, multiple, onChange: field.onChange })}
+          onPreview={onPreview}
+          isUploading={uploadState[name]?.isUploading || false}
+          progress={uploadState[name]?.progress || 0}
+          accept={accept}
+          multiple={multiple}
+        />
+      )}
+    />
   );
 
   return (
@@ -45,10 +64,10 @@ export default function LectureFormFields({ register, control, watch, setValue, 
         <div className="space-y-2"><Label>الترتيب</Label><Input type="number" {...register("order", lectureValidationRules.order)} /></div>
         <div className="space-y-2"><Label>المدة التقديرية (دقيقة)</Label><Input type="number" min="0" {...register("estimatedDuration", lectureValidationRules.estimatedDuration)} /></div>
       </div>
-      <Controller name="thumbnail" control={control} render={({ field }) => <LectureFileField label="الصورة المصغرة" value={field.value} onChange={field.onChange} uploadFile={uploadFile} removeUpload={removeUpload} accept="image/*" />} />
-      <Controller name="video" control={control} render={({ field }) => <LectureFileField label="الفيديو" value={field.value} onChange={field.onChange} uploadFile={uploadFile} removeUpload={removeUpload} accept="video/*" />} />
-      <Controller name="pdf" control={control} render={({ field }) => <LectureFileField label="ملف PDF" value={field.value} onChange={field.onChange} uploadFile={uploadFile} removeUpload={removeUpload} accept="application/pdf" />} />
-      <Controller name="attachments" control={control} render={({ field }) => <LectureFileField label="المرفقات" value={field.value} onChange={field.onChange} uploadFile={uploadFile} removeUpload={removeUpload} accept="image/*,video/*,application/pdf" multiple />} />
+      {fileField("thumbnail", "الصورة المصغرة", "image/*")}
+      {fileField("video", "الفيديو", "video/*")}
+      {fileField("pdf", "ملف PDF", "application/pdf")}
+      {fileField("attachments", "المرفقات", "image/*,video/*,application/pdf", true)}
       <div className="grid gap-3 sm:grid-cols-2">
         {[["isFree", "مجانية"], ["isPremium", "مميزة"], ["isPublished", "منشورة"], ["isVisible", "ظاهرة"], ["isActive", "نشطة"]].map(([name, label]) => (
           <div key={name} className="flex items-center justify-between rounded-md border border-border p-3"><Label>{label}</Label><Switch checked={watch(name)} onCheckedChange={(value) => setValue(name, value)} /></div>

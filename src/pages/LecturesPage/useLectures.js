@@ -7,7 +7,12 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 const PAGE_SIZE = 10;
 const ALL = "all";
 const BOOLEAN_FILTER = { all: undefined, true: true, false: false };
+const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL || "http://localhost:5050/api").replace(/\/api\/?$/, "");
 const buildSort = (sort) => (sort.direction === "desc" ? `-${sort.field}` : sort.field);
+const getAssetUrl = (file) => file?.url?.startsWith("http") ? file.url : `${API_ORIGIN}${file?.url || ""}`;
+const formatFileSize = (size = 0) => size >= 1024 * 1024
+  ? `${(size / (1024 * 1024)).toFixed(1)} MB`
+  : `${Math.max(1, Math.round(size / 1024))} KB`;
 
 export function useLectures() {
   const api = useAxios();
@@ -26,6 +31,7 @@ export function useLectures() {
   const [editTarget, setEditTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [previewTarget, setPreviewTarget] = useState(null);
+  const [uploadState, setUploadState] = useState({});
 
   const debouncedSearch = useDebouncedValue(search, 400);
   const queryParams = {
@@ -209,8 +215,70 @@ export function useLectures() {
     },
   });
 
+  const getFiles = (value, multiple = false) => (multiple ? value || [] : value ? [value] : []).map((file, index) => ({
+    id: `${file.key || file.url}-${index}`,
+    name: file.originalName || "ملف",
+    details: `${formatFileSize(file.size)} · ${file.mimeType || "-"} · ${file.provider || "-"}`,
+    isImage: file.mimeType?.startsWith("image/"),
+    previewUrl: getAssetUrl(file),
+    file,
+    index,
+  }));
+
+  const uploadFiles = async ({ field, files, value, multiple, onChange }) => {
+    if (!files.length) return;
+    setUploadState((previous) => ({ ...previous, [field]: { isUploading: true, progress: 0 } }));
+    try {
+      const uploaded = [];
+      for (const file of files) {
+        uploaded.push(await uploadFile({
+          file,
+          onProgress: (progress) => setUploadState((previous) => ({ ...previous, [field]: { isUploading: true, progress } })),
+        }));
+      }
+      if (multiple) onChange([...(value || []), ...uploaded]);
+      else {
+        if (value?._id) await removeUpload(value._id);
+        onChange(uploaded[0]);
+      }
+    } catch (uploadError) {
+      toast.error(uploadError.message || "فشل رفع الملف");
+    } finally {
+      setUploadState((previous) => ({ ...previous, [field]: { isUploading: false, progress: 0 } }));
+    }
+  };
+
+  const removeFile = async ({ item, value, multiple, onChange }) => {
+    try {
+      if (item.file._id) await removeUpload(item.file._id);
+      onChange(multiple ? value.filter((_, index) => index !== item.index) : null);
+    } catch (removeError) {
+      toast.error(removeError.message || "فشل حذف الملف");
+    }
+  };
+
+  const previewFile = (item) => window.open(item.previewUrl, "_blank", "noopener,noreferrer");
+
+  const lectureRows = (data?.data ?? []).map((lecture) => ({
+    ...lecture,
+    thumbnailPreviewUrl: lecture.thumbnail?.url ? getAssetUrl(lecture.thumbnail) : null,
+  }));
+
+  const previewLecture = previewTarget && {
+    ...previewTarget,
+    thumbnail: previewTarget.thumbnail && { ...previewTarget.thumbnail, previewUrl: getAssetUrl(previewTarget.thumbnail) },
+    video: previewTarget.video && { ...previewTarget.video, previewUrl: getAssetUrl(previewTarget.video) },
+    pdf: previewTarget.pdf && { ...previewTarget.pdf, name: previewTarget.pdf.originalName || "PDF", previewUrl: getAssetUrl(previewTarget.pdf) },
+    attachments: (previewTarget.attachments || []).map((file, index) => ({
+      ...file,
+      id: `${file.key || file.url}-${index}`,
+      name: file.originalName || "مرفق",
+      previewUrl: getAssetUrl(file),
+    })),
+  };
+
   return {
-    lectures: data?.data ?? [],
+    lectures: lectureRows,
     totalCount: data?.meta?.totalResults ?? 0,
     totalPages: data?.meta?.totalPages || 1,
     isLoading,
@@ -252,12 +320,15 @@ export function useLectures() {
     cancelDelete: () => setDeleteTarget(null),
     deleteLecture,
     isDeleting,
-    previewTarget,
+    previewTarget: previewLecture,
     setPreviewTarget,
     togglePublished: (lecture) => toggleLecture({ id: lecture._id, body: { isPublished: !lecture.isPublished } }),
     toggleVisible: (lecture) => toggleLecture({ id: lecture._id, body: { isVisible: !lecture.isVisible } }),
     toggleActive: (lecture) => toggleLecture({ id: lecture._id, body: { isActive: !lecture.isActive } }),
-    uploadFile,
-    removeUpload,
+    getFiles,
+    uploadFiles,
+    removeFile,
+    previewFile,
+    uploadState,
   };
 }

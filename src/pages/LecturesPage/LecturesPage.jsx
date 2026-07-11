@@ -63,8 +63,11 @@ export default function LecturesPage() {
     togglePublished,
     toggleVisible,
     toggleActive,
-    uploadFile,
-    removeUpload,
+    getFiles,
+    uploadFiles,
+    removeFile,
+    previewFile,
+    uploadState,
   } = useLectures();
 
   const { can } = usePermissions();
@@ -121,6 +124,7 @@ export default function LecturesPage() {
           onTogglePublished={togglePublished}
           onToggleVisible={toggleVisible}
           onToggleActive={toggleActive}
+          canManage={canManage}
         />
       </DataPanel>
 
@@ -132,8 +136,11 @@ export default function LecturesPage() {
         stages={stages}
         subjects={subjects}
         doctors={doctors}
-        uploadFile={uploadFile}
-        removeUpload={removeUpload}
+        getFiles={getFiles}
+        onUpload={uploadFiles}
+        onRemove={removeFile}
+        onPreview={previewFile}
+        uploadState={uploadState}
       />
 
       <EditLectureModal
@@ -145,8 +152,11 @@ export default function LecturesPage() {
         stages={stages}
         subjects={subjects}
         doctors={doctors}
-        uploadFile={uploadFile}
-        removeUpload={removeUpload}
+        getFiles={getFiles}
+        onUpload={uploadFiles}
+        onRemove={removeFile}
+        onPreview={previewFile}
+        uploadState={uploadState}
       />
 
       <ConfirmDialog
@@ -165,7 +175,7 @@ export default function LecturesPage() {
         isLoading={isDeleting}
       />
 
-      <PreviewLectureModal lecture={previewTarget} onClose={() => setPreviewTarget(null)} />
+      <PreviewLectureModal lecture={previewTarget} onClose={() => setPreviewTarget(null)} onPreviewFile={previewFile} />
     </div>
   );
 }
