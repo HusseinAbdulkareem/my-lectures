@@ -1,1 +1,214 @@
-module.exports = {};
+const Notification = require("./notification.model");
+const Student = require("../students/student.model");
+const ApiError = require("../../utils/ApiError");
+const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
+const { buildSortQuery } = require("../../utils/sort");
+const { buildSearchQuery } = require("../../utils/search");
+const { paginate } = require("../../utils/queryBuilder");
+const { getNotificationProvider } = require("./providers");
+const { PERMISSIONS } = require("../auth/role.constants");
+const { TARGET_AUDIENCE_TYPES, SEARCHABLE_FIELDS } = require("./notification.constants");
+
+const isManager = (requester) => requester.permissions.includes(PERMISSIONS.MANAGE_CONTENT);
+
+// Notifications that are published and currently inside their optional
+// schedule/expiration window. Scheduling a future notification therefore
+// works today without a cron job — it simply won't match this filter until
+// its scheduledPublishDate has passed.
+const buildVisibilityFilter = () => {
+  const now = new Date();
+
+  return {
+    isDeleted: false,
+    isActive: true,
+    isVisible: true,
+    isPublished: true,
+    $and: [
+      { $or: [{ scheduledPublishDate: null }, { scheduledPublishDate: { $exists: false } }, { scheduledPublishDate: { $lte: now } }] },
+      { $or: [{ expirationDate: null }, { expirationDate: { $exists: false } }, { expirationDate: { $gt: now } }] },
+    ],
+  };
+};
+
+// Subscription-targeted notifications are excluded from the general feed:
+// this system has no user-subscription ownership tracking yet (subscription
+// payments/App Store purchases are explicitly future work), so there's no
+// way to verify a caller actually holds that plan.
+const buildAudienceFilter = async (requester) => {
+  const orConditions = [{ "targetAudience.type": TARGET_AUDIENCE_TYPES.ALL }];
+
+  if (requester.role === "student") {
+    orConditions.push({ "targetAudience.type": TARGET_AUDIENCE_TYPES.STUDENTS });
+
+    const studentProfile = await Student.findOne({
+      user: requester.id,
+      isActive: true,
+      isDeleted: false,
+    });
+
+    if (studentProfile) {
+      orConditions.push({
+        "targetAudience.type": TARGET_AUDIENCE_TYPES.SPECIFIC_STAGE,
+        "targetAudience.stage": studentProfile.stage,
+      });
+    }
+  }
+
+  if (requester.role === "doctor") {
+    orConditions.push({ "targetAudience.type": TARGET_AUDIENCE_TYPES.DOCTORS });
+  }
+
+  orConditions.push({
+    "targetAudience.type": TARGET_AUDIENCE_TYPES.SPECIFIC_USERS,
+    "targetAudience.users": requester.id,
+  });
+
+  return { $or: orConditions };
+};
+
+const buildManagerFilter = (query) => {
+  const filter = { isDeleted: false };
+
+  if (query.type !== undefined) {
+    filter.type = query.type;
+  }
+
+  if (query.isPublished !== undefined) {
+    filter.isPublished = query.isPublished;
+  }
+
+  if (query.isActive !== undefined) {
+    filter.isActive = query.isActive;
+  }
+
+  if (query.isVisible !== undefined) {
+    filter.isVisible = query.isVisible;
+  }
+
+  return filter;
+};
+
+const listNotifications = async (query, requester) => {
+  const { page, limit, skip } = getPaginationParams(query);
+  const sort = buildSortQuery(query.sort, "-createdAt");
+
+  let filter;
+
+  if (isManager(requester)) {
+    filter = buildManagerFilter(query);
+  } else {
+    const audienceFilter = await buildAudienceFilter(requester);
+    filter = { ...buildVisibilityFilter(), ...audienceFilter };
+  }
+
+  Object.assign(filter, buildSearchQuery(query.search, SEARCHABLE_FIELDS));
+
+  const { results, totalResults } = await paginate(Notification, { filter, sort, skip, limit });
+
+  return { results, meta: buildPaginationMeta(page, limit, totalResults) };
+};
+
+const getNotificationById = async (id, requester) => {
+  const baseFilter = { _id: id, isDeleted: false };
+
+  if (isManager(requester)) {
+    const notification = await Notification.findOne(baseFilter);
+
+    if (!notification) {
+      throw ApiError.notFound("Notification not found");
+    }
+
+    return notification;
+  }
+
+  const audienceFilter = await buildAudienceFilter(requester);
+  const notification = await Notification.findOne({
+    ...baseFilter,
+    ...buildVisibilityFilter(),
+    ...audienceFilter,
+  });
+
+  if (!notification) {
+    throw ApiError.notFound("Notification not found");
+  }
+
+  return notification;
+};
+
+const isEffectiveNow = (notification) => {
+  if (!notification.isPublished) {
+    return false;
+  }
+
+  const now = new Date();
+
+  if (notification.scheduledPublishDate && notification.scheduledPublishDate > now) {
+    return false;
+  }
+
+  if (notification.expirationDate && notification.expirationDate <= now) {
+    return false;
+  }
+
+  return true;
+};
+
+// Best-effort push dispatch. Delivery must never fail the API request —
+// today this just logs via the noop provider; swapping in FCM/OneSignal
+// later only means changing NOTIFICATION_PROVIDER, not this call site.
+const dispatchIfEffective = async (notification) => {
+  if (!isEffectiveNow(notification)) {
+    return;
+  }
+
+  try {
+    const provider = getNotificationProvider();
+    await provider.send(notification, notification.targetAudience.users || []);
+  } catch (err) {
+    console.error("Notification delivery failed:", err.message);
+  }
+};
+
+const createNotification = async (data, userId) => {
+  const notification = await Notification.create({ ...data, createdBy: userId, updatedBy: userId });
+
+  await dispatchIfEffective(notification);
+
+  return notification;
+};
+
+const updateNotification = async (id, data, userId) => {
+  const notification = await Notification.findOneAndUpdate(
+    { _id: id, isDeleted: false },
+    { ...data, updatedBy: userId },
+    { returnDocument: "after", runValidators: true }
+  );
+
+  if (!notification) {
+    throw ApiError.notFound("Notification not found");
+  }
+
+  return notification;
+};
+
+const deleteNotification = async (id, userId) => {
+  const notification = await Notification.findOneAndUpdate(
+    { _id: id, isDeleted: false },
+    { isDeleted: true, deletedAt: new Date(), updatedBy: userId },
+    { returnDocument: "after" }
+  );
+
+  if (!notification) {
+    throw ApiError.notFound("Notification not found");
+  }
+
+  return notification;
+};
+
+module.exports = {
+  listNotifications,
+  getNotificationById,
+  createNotification,
+  updateNotification,
+  deleteNotification,
+};

@@ -31,6 +31,7 @@ const envSchema = Joi.object({
   ADMIN_EMAIL: Joi.string().email().default("admin@my-lectures.com"),
   ADMIN_PASSWORD: Joi.string().min(8).default("Admin@12345"),
   STORAGE_PROVIDER: Joi.string().valid("local").default("local"),
+  NOTIFICATION_PROVIDER: Joi.string().valid("noop").default("noop"),
 }).unknown(true);
 
 const { value: env, error } = envSchema.validate(process.env);

@@ -20,6 +20,9 @@ const uploadRoute = require("./modules/uploads/upload.routes");
 const quizRoute = require("./modules/quizzes/quiz.routes");
 const questionRoute = require("./modules/questions/question.routes");
 const attemptRoute = require("./modules/attempts/attempt.routes");
+const notificationRoute = require("./modules/notifications/notification.routes");
+const subscriptionRoute = require("./modules/subscriptions/subscription.routes");
+const mobileRoute = require("./modules/mobile/mobile.routes");
 const postRoute = require("./modules/posts/post.routes");
 
 const notFound = require("./middleware/notFound");
@@ -52,6 +55,9 @@ app.use("/api/uploads", uploadRoute);
 app.use("/api/quizzes", quizRoute);
 app.use("/api/questions", questionRoute);
 app.use("/api/attempts", attemptRoute);
+app.use("/api/notifications", notificationRoute);
+app.use("/api/subscriptions", subscriptionRoute);
+app.use("/api/mobile", mobileRoute);
 app.use("/api/posts", postRoute);
 
 app.use(notFound);
