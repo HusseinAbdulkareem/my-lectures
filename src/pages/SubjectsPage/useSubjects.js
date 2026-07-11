@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useAxios, request } from "@/lib/axios";
+import { useAxios } from "@/lib/axios";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 const PAGE_SIZE = 10;
@@ -41,7 +41,11 @@ export function useSubjects() {
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["subjects", queryParams],
-    queryFn: () => request(api, { method: "get", url: "/subjects", params: queryParams }),
+    queryFn: async () => {
+      const { data } = await api.get("/subjects", { params: queryParams });
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     placeholderData: (prev) => prev,
   });
   const setStage = (value) => {
@@ -62,7 +66,11 @@ export function useSubjects() {
   };
 
   const { mutate: addSubject, isPending: isAdding } = useMutation({
-    mutationFn: (data) => request(api, { method: "post", url: "/subjects", data }),
+    mutationFn: async (body) => {
+      const { data } = await api.post("/subjects", body);
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     onSuccess: () => {
       toast.success("تم إضافة المادة بنجاح");
       setShowAddModal(false);
@@ -72,7 +80,11 @@ export function useSubjects() {
   });
 
   const { mutate: updateSubject, isPending: isUpdating } = useMutation({
-    mutationFn: (data) => request(api, { method: "patch", url: `/subjects/${editTarget._id}`, data }),
+    mutationFn: async (body) => {
+      const { data } = await api.patch(`/subjects/${editTarget._id}`, body);
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     onSuccess: () => {
       toast.success("تم تحديث المادة بنجاح");
       setEditTarget(null);
@@ -82,7 +94,11 @@ export function useSubjects() {
   });
 
   const { mutate: deleteSubject, isPending: isDeleting } = useMutation({
-    mutationFn: () => request(api, { method: "delete", url: `/subjects/${deleteTarget._id}` }),
+    mutationFn: async () => {
+      const { data } = await api.delete(`/subjects/${deleteTarget._id}`);
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     onSuccess: () => {
       toast.success("تم حذف المادة بنجاح");
       setDeleteTarget(null);
@@ -92,7 +108,11 @@ export function useSubjects() {
   });
 
   const { mutate: toggleSubject } = useMutation({
-    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/subjects/${id}`, data }),
+    mutationFn: async ({ id, data: body }) => {
+      const { data } = await api.patch(`/subjects/${id}`, body);
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     onMutate: async ({ id, data }) => {
       await queryClient.cancelQueries({ queryKey: ["subjects"] });
       const previous = queryClient.getQueriesData({ queryKey: ["subjects"] });

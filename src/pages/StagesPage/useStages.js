@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useAxios, request } from "@/lib/axios";
+import { useAxios } from "@/lib/axios";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 const PAGE_SIZE = 10;
@@ -39,7 +39,11 @@ export function useStages() {
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["stages", queryParams],
-    queryFn: () => request(api, { method: "get", url: "/stages", params: queryParams }),
+    queryFn: async () => {
+      const { data } = await api.get("/stages", { params: queryParams });
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     placeholderData: (prev) => prev,
   });
   const setStatus = (value) => {
@@ -56,7 +60,11 @@ export function useStages() {
   };
 
   const { mutate: addStage, isPending: isAdding } = useMutation({
-    mutationFn: (data) => request(api, { method: "post", url: "/stages", data }),
+    mutationFn: async (body) => {
+      const { data } = await api.post("/stages", body);
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     onSuccess: () => {
       toast.success("تم إضافة المرحلة بنجاح");
       setShowAddModal(false);
@@ -66,7 +74,11 @@ export function useStages() {
   });
 
   const { mutate: updateStage, isPending: isUpdating } = useMutation({
-    mutationFn: (data) => request(api, { method: "patch", url: `/stages/${editTarget._id}`, data }),
+    mutationFn: async (body) => {
+      const { data } = await api.patch(`/stages/${editTarget._id}`, body);
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     onSuccess: () => {
       toast.success("تم تحديث المرحلة بنجاح");
       setEditTarget(null);
@@ -76,7 +88,11 @@ export function useStages() {
   });
 
   const { mutate: deleteStage, isPending: isDeleting } = useMutation({
-    mutationFn: () => request(api, { method: "delete", url: `/stages/${deleteTarget._id}` }),
+    mutationFn: async () => {
+      const { data } = await api.delete(`/stages/${deleteTarget._id}`);
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     onSuccess: () => {
       toast.success("تم حذف المرحلة بنجاح");
       setDeleteTarget(null);
@@ -86,7 +102,11 @@ export function useStages() {
   });
 
   const { mutate: toggleStage } = useMutation({
-    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/stages/${id}`, data }),
+    mutationFn: async ({ id, data: body }) => {
+      const { data } = await api.patch(`/stages/${id}`, body);
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     onMutate: async ({ id, data }) => {
       await queryClient.cancelQueries({ queryKey: ["stages"] });
       const previous = queryClient.getQueriesData({ queryKey: ["stages"] });

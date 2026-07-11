@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useAxios, request } from "@/lib/axios";
+import { useAxios } from "@/lib/axios";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 const PAGE_SIZE = 10;
@@ -41,7 +41,11 @@ export function useStudents() {
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["students", queryParams],
-    queryFn: () => request(api, { method: "get", url: "/students", params: queryParams }),
+    queryFn: async () => {
+      const { data } = await api.get("/students", { params: queryParams });
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     placeholderData: (prev) => prev,
   });
   const setStage = (value) => {
@@ -65,21 +69,20 @@ export function useStudents() {
     mutationFn: async ({ accountName, email, password, ...studentData }) => {
       let account;
       try {
-        account = await request(api, {
-          method: "post",
-          url: "/auth/register",
-          data: { name: accountName, email, password },
-        });
+        const { data } = await api.post("/auth/register", { name: accountName, email, password });
+        if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+        account = { data: data.data, meta: data.meta };
       } catch (err) {
         throw new Error(`فشل إنشاء حساب الدخول: ${err.message}`);
       }
 
       try {
-        return await request(api, {
-          method: "post",
-          url: "/students",
-          data: { ...studentData, user: account.data.user._id },
+        const { data } = await api.post("/students", {
+          ...studentData,
+          user: account.data.user._id,
         });
+        if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+        return { data: data.data, meta: data.meta };
       } catch (err) {
         throw new Error(
           `تم إنشاء الحساب، لكن فشل إنشاء الملف الأكاديمي: ${err.message}`,
@@ -95,7 +98,11 @@ export function useStudents() {
   });
 
   const { mutate: updateStudent, isPending: isUpdating } = useMutation({
-    mutationFn: (data) => request(api, { method: "patch", url: `/students/${editTarget._id}`, data }),
+    mutationFn: async (body) => {
+      const { data } = await api.patch(`/students/${editTarget._id}`, body);
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     onSuccess: () => {
       toast.success("تم تحديث بيانات الطالب بنجاح");
       setEditTarget(null);
@@ -105,7 +112,11 @@ export function useStudents() {
   });
 
   const { mutate: deleteStudent, isPending: isDeleting } = useMutation({
-    mutationFn: () => request(api, { method: "delete", url: `/students/${deleteTarget._id}` }),
+    mutationFn: async () => {
+      const { data } = await api.delete(`/students/${deleteTarget._id}`);
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     onSuccess: () => {
       toast.success("تم حذف الطالب بنجاح");
       setDeleteTarget(null);
@@ -115,7 +126,11 @@ export function useStudents() {
   });
 
   const { mutate: toggleStudent } = useMutation({
-    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/students/${id}`, data }),
+    mutationFn: async ({ id, data: body }) => {
+      const { data } = await api.patch(`/students/${id}`, body);
+      if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "حدث خطأ غير متوقع");
+      return { data: data.data, meta: data.meta };
+    },
     onMutate: async ({ id, data }) => {
       await queryClient.cancelQueries({ queryKey: ["students"] });
       const previous = queryClient.getQueriesData({ queryKey: ["students"] });
