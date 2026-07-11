@@ -1,3 +1,5 @@
+const path = require("path");
+
 const express = require("express");
 const helmet = require("helmet");
 const morgan = require("morgan");
@@ -13,6 +15,8 @@ const stageRoute = require("./modules/stages/stage.routes");
 const subjectRoute = require("./modules/subjects/subject.routes");
 const doctorRoute = require("./modules/doctors/doctor.routes");
 const studentRoute = require("./modules/students/student.routes");
+const lectureRoute = require("./modules/lectures/lecture.routes");
+const uploadRoute = require("./modules/uploads/upload.routes");
 const postRoute = require("./modules/posts/post.routes");
 
 const notFound = require("./middleware/notFound");
@@ -30,6 +34,8 @@ app.get("/", (req, res) => {
 
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
+app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
+
 app.use("/api/auth", authRoute);
 app.use("/api/roles", roleRoute);
 app.use("/api/users", userRoute);
@@ -38,6 +44,8 @@ app.use("/api/stages", stageRoute);
 app.use("/api/subjects", subjectRoute);
 app.use("/api/doctors", doctorRoute);
 app.use("/api/students", studentRoute);
+app.use("/api/lectures", lectureRoute);
+app.use("/api/uploads", uploadRoute);
 app.use("/api/posts", postRoute);
 
 app.use(notFound);

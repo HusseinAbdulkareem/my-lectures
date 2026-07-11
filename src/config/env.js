@@ -30,6 +30,7 @@ const envSchema = Joi.object({
   JWT_REFRESH_EXPIRES_DAYS: Joi.number().default(30),
   ADMIN_EMAIL: Joi.string().email().default("admin@my-lectures.com"),
   ADMIN_PASSWORD: Joi.string().min(8).default("Admin@12345"),
+  STORAGE_PROVIDER: Joi.string().valid("local").default("local"),
 }).unknown(true);
 
 const { value: env, error } = envSchema.validate(process.env);
