@@ -1,99 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useForm } from "react-hook-form";
 import FormDialog from "@/components/FormDialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import TableSkeleton from "@/components/ui-states/TableSkeleton";
+import LectureFormFields from "./LectureFormFields";
+import { getLectureFormValues, getLecturePayload, lectureDefaultValues } from "@/pages/LecturesPage/schema";
 
-const SUBJECTS = ["الرياضيات", "الفيزياء", "الكيمياء", "الأحياء", "البرمجة"];
-const DOCTORS = ["د. أحمد سالم", "د. منى طارق", "د. كريم عادل", "د. هبة نبيل"];
-const STATUSES = ["منشور", "مسودة"];
-
-export default function EditLectureModal({ lecture, onClose, onSave }) {
-  const [form, setForm] = useState({
-    title: "",
-    subject: SUBJECTS[0],
-    doctor: DOCTORS[0],
-    date: "",
-    status: STATUSES[0],
-  });
+export default function EditLectureModal({ lecture, isLoadingLecture, onClose, onSave, isSubmitting, stages, subjects, doctors, uploadFile, removeUpload }) {
+  const { register, handleSubmit, control, watch, setValue, reset, formState: { errors } } = useForm({ defaultValues: lectureDefaultValues });
 
   useEffect(() => {
-    if (lecture) {
-      setForm({
-        title: lecture.title,
-        subject: lecture.subject,
-        doctor: lecture.doctor,
-        date: lecture.date,
-        status: lecture.status,
-      });
-    }
-  }, [lecture]);
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!form.title || !form.date) return;
-    onSave(form);
-  };
+    if (lecture) reset(getLectureFormValues(lecture));
+  }, [lecture, reset]);
 
   return (
-    <FormDialog
-      open={!!lecture}
-      onOpenChange={onClose}
-      title="تعديل المحاضرة"
-      onSubmit={handleSubmit}
-      submitLabel="حفظ التعديلات"
-    >
-      <div className="space-y-2">
-        <Label>عنوان المحاضرة</Label>
-        <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-      </div>
-
-      <div className="space-y-2">
-        <Label>المادة</Label>
-        <Select value={form.subject} onValueChange={(v) => setForm({ ...form, subject: v })}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {SUBJECTS.map((s) => (
-              <SelectItem key={s} value={s}>{s}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="space-y-2">
-        <Label>المدرس</Label>
-        <Select value={form.doctor} onValueChange={(v) => setForm({ ...form, doctor: v })}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {DOCTORS.map((d) => (
-              <SelectItem key={d} value={d}>{d}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="space-y-2">
-        <Label>التاريخ</Label>
-        <Input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
-      </div>
-
-      <div className="space-y-2">
-        <Label>الحالة</Label>
-        <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {STATUSES.map((s) => (
-              <SelectItem key={s} value={s}>{s}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+    <FormDialog open={!!lecture} onOpenChange={onClose} title="تعديل المحاضرة" onSubmit={handleSubmit((values) => onSave(getLecturePayload(values)))} submitLabel="حفظ التعديلات" isSubmitting={isSubmitting || isLoadingLecture}>
+      {isLoadingLecture ? <TableSkeleton cols={1} rows={6} /> : <LectureFormFields register={register} control={control} watch={watch} setValue={setValue} errors={errors} stages={stages} subjects={subjects} doctors={doctors} uploadFile={uploadFile} removeUpload={removeUpload} />}
     </FormDialog>
   );
 }
