@@ -1,54 +1,10 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Eye } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import StatusBadge from "@/components/StatusBadge";
 import RowActionsMenu from "@/components/RowActionsMenu";
+import SortableHead from "@/components/SortableHead";
 import EmptyState from "@/components/ui-states/EmptyState";
 import TableSkeleton from "@/components/ui-states/TableSkeleton";
-
-export default function NotificationsTable({ notifications, isLoading, onEdit, onDelete }) {
-  if (isLoading) return <TableSkeleton cols={5} rows={5} />;
-
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="text-right">#</TableHead>
-          <TableHead className="text-right">العنوان</TableHead>
-          <TableHead className="text-right">الفئة المستهدفة</TableHead>
-          <TableHead className="text-right">التاريخ</TableHead>
-          <TableHead className="text-right">الحالة</TableHead>
-          <TableHead className="text-right">إجراء</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {notifications.length === 0 ? (
-          <EmptyState />
-        ) : (
-          notifications.map((notification) => (
-            <TableRow key={notification.id}>
-              <TableCell>{notification.id}</TableCell>
-              <TableCell className="font-medium">{notification.title}</TableCell>
-              <TableCell>{notification.audience}</TableCell>
-              <TableCell className="text-muted-foreground">{notification.date}</TableCell>
-              <TableCell>
-                <StatusBadge status={notification.status} />
-              </TableCell>
-              <TableCell>
-                <RowActionsMenu
-                  onEdit={() => onEdit(notification)}
-                  onDelete={() => onDelete(notification)}
-                />
-              </TableCell>
-            </TableRow>
-          ))
-        )}
-      </TableBody>
-    </Table>
-  );
-}
+export default function NotificationsTable({ notifications, isLoading, sort, onSort, onDetails, onEdit, onDelete, onTogglePublished, onToggleVisible, onToggleActive, canManage, audienceLabels }) { if (isLoading) return <TableSkeleton cols={8} rows={5} />; return <Table><TableHeader><TableRow><SortableHead field="title.ar" sort={sort} onSort={onSort}>العنوان</SortableHead><TableHead className="text-right">الجمهور</TableHead><TableHead className="text-right">الجدولة</TableHead><TableHead className="text-right">النشر</TableHead><TableHead className="text-right">الظهور</TableHead><TableHead className="text-right">الحالة</TableHead><SortableHead field="createdAt" sort={sort} onSort={onSort}>تاريخ الإنشاء</SortableHead><TableHead className="text-right">الإجراءات</TableHead></TableRow></TableHeader><TableBody>{notifications.length === 0 ? <EmptyState /> : notifications.map((item) => <TableRow key={item._id}><TableCell className="font-medium"><div>{item.title?.ar}</div><div className="text-xs text-muted-foreground">{item.title?.en}</div></TableCell><TableCell>{audienceLabels[item.targetAudience?.type] || "-"}</TableCell><TableCell>{item.scheduledPublishDate ? new Date(item.scheduledPublishDate).toLocaleString("ar-EG") : "فوري"}</TableCell><TableCell><div className="flex items-center gap-2"><Switch checked={item.isPublished} onCheckedChange={() => onTogglePublished(item)} disabled={!canManage} /><StatusBadge status={item.isPublished ? "منشور" : "مسودة"} /></div></TableCell><TableCell><Switch checked={item.isVisible} onCheckedChange={() => onToggleVisible(item)} disabled={!canManage} /></TableCell><TableCell><Switch checked={item.isActive} onCheckedChange={() => onToggleActive(item)} disabled={!canManage} /></TableCell><TableCell>{item.createdAt ? new Date(item.createdAt).toLocaleDateString("ar-EG") : "-"}</TableCell><TableCell><div className="flex items-center"><Button variant="ghost" size="icon" onClick={() => onDetails(item)}><Eye className="h-4 w-4" /></Button><RowActionsMenu onEdit={() => onEdit(item)} onDelete={() => onDelete(item)} canEdit={canManage} canDelete={canManage} /></div></TableCell></TableRow>)}</TableBody></Table>; }

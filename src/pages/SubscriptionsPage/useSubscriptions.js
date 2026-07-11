@@ -1,98 +1,63 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useAxios } from "@/lib/axios";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { usePermissions } from "@/hooks/usePermissions";
+import { PERMISSIONS } from "@/lib/permissions";
 
-const INITIAL_SUBSCRIPTIONS = [
-  { id: 1, studentName: "يوسف عبد الله", plan: "مميزة", startDate: "2026-01-01", endDate: "2026-07-01", status: "نشط" },
-  { id: 2, studentName: "نور حسين", plan: "أساسية", startDate: "2025-12-01", endDate: "2026-06-01", status: "منتهي" },
-  { id: 3, studentName: "زيد كمال", plan: "احترافية", startDate: "2026-02-15", endDate: "2026-08-15", status: "نشط" },
-  { id: 4, studentName: "ريم صالح", plan: "أساسية", startDate: "2026-03-01", endDate: "2026-09-01", status: "ملغى" },
-  { id: 5, studentName: "حسام فؤاد", plan: "مميزة", startDate: "2026-04-10", endDate: "2026-10-10", status: "نشط" },
-];
-
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
+const ALL = "all";
+const BOOLEAN_FILTER = { all: undefined, true: true, false: false };
+const buildSort = (sort) => sort.direction === "desc" ? `-${sort.field}` : sort.field;
 
 export function useSubscriptions() {
-  const [subscriptions, setSubscriptions] = useState(INITIAL_SUBSCRIPTIONS);
-  const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [plan, setPlan] = useState("الكل");
-  const [status, setStatus] = useState("الكل");
+  const api = useAxios();
+  const queryClient = useQueryClient();
+  const { can } = usePermissions();
+  const [search, setSearchRaw] = useState("");
+  const [recommended, setRecommendedRaw] = useState(ALL);
+  const [visible, setVisibleRaw] = useState(ALL);
+  const [status, setStatusRaw] = useState(ALL);
+  const [sort, setSort] = useState({ field: "displayOrder", direction: "asc" });
   const [page, setPage] = useState(1);
-
   const [showAddModal, setShowAddModal] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
+  const [detailTarget, setDetailTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 500);
-    return () => clearTimeout(timer);
-  }, []);
+  const debouncedSearch = useDebouncedValue(search, 400);
+  const queryParams = { page, limit: PAGE_SIZE, search: debouncedSearch || undefined, isRecommended: BOOLEAN_FILTER[recommended], isVisible: BOOLEAN_FILTER[visible], isActive: BOOLEAN_FILTER[status], sort: buildSort(sort) };
+  const canManage = can(PERMISSIONS.MANAGE_CONTENT);
+  const setSearch = (value) => { setSearchRaw(value); setPage(1); };
+  const setRecommended = (value) => { setRecommendedRaw(value); setPage(1); };
+  const setVisible = (value) => { setVisibleRaw(value); setPage(1); };
+  const setStatus = (value) => { setStatusRaw(value); setPage(1); };
+  const setSortField = (field) => { setSort((previous) => previous.field === field ? { field, direction: previous.direction === "asc" ? "desc" : "asc" } : { field, direction: "asc" }); setPage(1); };
 
-  const filteredSubscriptions = useMemo(() => {
-    return subscriptions.filter((subscription) => {
-      const matchesSearch = subscription.studentName.includes(search);
-      const matchesPlan = plan === "الكل" || subscription.plan === plan;
-      const matchesStatus = status === "الكل" || subscription.status === status;
-      return matchesSearch && matchesPlan && matchesStatus;
-    });
-  }, [subscriptions, search, plan, status]);
+  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: ["subscriptions", queryParams], queryFn: async () => { const { data } = await api.get("/subscriptions", { params: queryParams }); if (!data?.success) throw new Error(data?.errors?.[0] || data?.message || "تعذر تحميل الاشتراكات"); return { data: data.data, meta: data.meta }; }, placeholderData: (previous) => previous });
+  const selectedId = editTarget?._id || detailTarget?._id;
+  const { data: subscriptionDetails, isLoading: isLoadingSubscription } = useQuery({ queryKey: ["subscriptions", selectedId], queryFn: async () => { const { data } = await api.get(`/subscriptions/${selectedId}`); if (!data?.success) throw new Error(data?.message || "تعذر تحميل الاشتراك"); return data.data; }, enabled: !!selectedId });
 
-  const totalPages = Math.max(1, Math.ceil(filteredSubscriptions.length / PAGE_SIZE));
-  const paginatedSubscriptions = filteredSubscriptions.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
-  const changeSearch = (value) => {
-    setSearch(value);
-    setPage(1);
-  };
-  const changePlan = (value) => {
-    setPlan(value);
-    setPage(1);
-  };
-  const changeStatus = (value) => {
-    setStatus(value);
-    setPage(1);
-  };
-
-  const addSubscription = (form) => {
-    setSubscriptions((prev) => [{ id: Date.now(), status: "نشط", ...form }, ...prev]);
-    setShowAddModal(false);
-  };
-
-  const updateSubscription = (form) => {
-    setSubscriptions((prev) =>
-      prev.map((s) => (s.id === editTarget.id ? { ...s, ...form } : s)),
-    );
-    setEditTarget(null);
-  };
-
-  const confirmDelete = (subscription) => setDeleteTarget(subscription);
-  const cancelDelete = () => setDeleteTarget(null);
-  const deleteSubscription = () => {
-    setSubscriptions((prev) => prev.filter((s) => s.id !== deleteTarget.id));
-    setDeleteTarget(null);
-  };
+  const { mutate: addSubscription, isPending: isAdding } = useMutation({ mutationFn: async (body) => { const { data } = await api.post("/subscriptions", body); if (!data?.success) throw new Error(data?.errors?.[0] || data?.message); return data.data; }, onSuccess: () => { toast.success("تمت إضافة الاشتراك بنجاح"); setShowAddModal(false); queryClient.invalidateQueries({ queryKey: ["subscriptions"] }); }, onError: (mutationError) => toast.error(mutationError.message) });
+  const { mutate: updateSubscription, isPending: isUpdating } = useMutation({ mutationFn: async (body) => { const { data } = await api.patch(`/subscriptions/${editTarget._id}`, body); if (!data?.success) throw new Error(data?.errors?.[0] || data?.message); return data.data; }, onSuccess: () => { toast.success("تم تحديث الاشتراك بنجاح"); setEditTarget(null); queryClient.invalidateQueries({ queryKey: ["subscriptions"] }); }, onError: (mutationError) => toast.error(mutationError.message) });
+  const { mutate: deleteSubscription, isPending: isDeleting } = useMutation({ mutationFn: async () => { const { data } = await api.delete(`/subscriptions/${deleteTarget._id}`); if (!data?.success) throw new Error(data?.message); }, onSuccess: () => { toast.success("تم حذف الاشتراك بنجاح"); setDeleteTarget(null); queryClient.invalidateQueries({ queryKey: ["subscriptions"] }); }, onError: (mutationError) => toast.error(mutationError.message) });
+  const { mutate: toggleSubscription } = useMutation({ mutationFn: async ({ id, body }) => { const { data } = await api.patch(`/subscriptions/${id}`, body); if (!data?.success) throw new Error(data?.message); return data.data; }, onMutate: async ({ id, body }) => { await queryClient.cancelQueries({ queryKey: ["subscriptions"] }); const previous = queryClient.getQueriesData({ queryKey: ["subscriptions"] }); queryClient.setQueriesData({ queryKey: ["subscriptions"] }, (old) => old?.data ? { ...old, data: old.data.map((item) => item._id === id ? { ...item, ...body } : item) } : old); return { previous }; }, onError: (mutationError, _variables, context) => { context?.previous?.forEach(([key, value]) => queryClient.setQueryData(key, value)); toast.error(mutationError.message); }, onSettled: () => queryClient.invalidateQueries({ queryKey: ["subscriptions"] }) });
+  const { mutateAsync: uploadSubscriptionImage } = useMutation({ mutationFn: async (file) => { const body = new FormData(); body.append("file", file); const { data } = await api.post("/uploads", body, { headers: { "Content-Type": "multipart/form-data" } }); if (!data?.success) throw new Error(data?.message || "فشل رفع الصورة"); return data.data; } });
+  const toggleVisible = (subscription) => toggleSubscription({ id: subscription._id, body: { isVisible: !subscription.isVisible } });
+  const toggleActive = (subscription) => toggleSubscription({ id: subscription._id, body: { isActive: !subscription.isActive } });
+  const uploadImage = async (file, onChange) => { if (!file) return; setIsUploadingImage(true); try { onChange(await uploadSubscriptionImage(file)); } catch (uploadError) { toast.error(uploadError.message); } finally { setIsUploadingImage(false); } };
+  const getImageLabel = (image) => image?.originalName || "صورة مرفوعة";
 
   return {
-    subscriptions: paginatedSubscriptions,
-    totalCount: filteredSubscriptions.length,
-    isLoading,
-    search,
-    setSearch: changeSearch,
-    plan,
-    setPlan: changePlan,
-    status,
-    setStatus: changeStatus,
-    page,
-    totalPages,
-    setPage,
-    showAddModal,
-    setShowAddModal,
-    addSubscription,
-    editTarget,
-    setEditTarget,
-    updateSubscription,
-    deleteTarget,
-    confirmDelete,
-    cancelDelete,
-    deleteSubscription,
+    canManage, subscriptions: data?.data ?? [], totalCount: data?.meta?.totalResults ?? 0, totalPages: data?.meta?.totalPages || 1, isLoading, isError, error, refetch,
+    search, setSearch, recommended, setRecommended, visible, setVisible, status, setStatus, sort, setSortField, page, setPage,
+    showAddModal, setShowAddModal, addSubscription, isAdding,
+    editTarget: editTarget && (subscriptionDetails || editTarget), setEditTarget, isLoadingSubscription, updateSubscription, isUpdating,
+    detailTarget: detailTarget && (subscriptionDetails || detailTarget), setDetailTarget,
+    deleteTarget, confirmDelete: setDeleteTarget, cancelDelete: () => setDeleteTarget(null), deleteSubscription, isDeleting,
+    toggleVisible, toggleActive,
+    uploadImage, getImageLabel, isUploadingImage,
   };
 }

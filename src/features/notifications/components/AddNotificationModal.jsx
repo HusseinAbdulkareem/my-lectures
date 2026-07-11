@@ -1,54 +1,6 @@
-import { useState } from "react";
+import { useEffect } from "react";
+import { useForm } from "react-hook-form";
 import FormDialog from "@/components/FormDialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-
-const AUDIENCES = ["جميع المستخدمين", "الطلاب", "المدرسون"];
-
-export default function AddNotificationModal({ open, onClose, onAdd }) {
-  const [form, setForm] = useState({ title: "", audience: AUDIENCES[0], date: "" });
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!form.title || !form.date) return;
-    onAdd(form);
-    setForm({ title: "", audience: AUDIENCES[0], date: "" });
-  };
-
-  return (
-    <FormDialog open={open} onOpenChange={onClose} title="إضافة إشعار جديد" onSubmit={handleSubmit} submitLabel="إضافة">
-      <div className="space-y-2">
-        <Label>عنوان الإشعار</Label>
-        <Input
-          placeholder="أدخل عنوان الإشعار"
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label>الفئة المستهدفة</Label>
-        <Select value={form.audience} onValueChange={(v) => setForm({ ...form, audience: v })}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {AUDIENCES.map((a) => (
-              <SelectItem key={a} value={a}>{a}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="space-y-2">
-        <Label>تاريخ الإرسال</Label>
-        <Input
-          type="date"
-          value={form.date}
-          onChange={(e) => setForm({ ...form, date: e.target.value })}
-        />
-      </div>
-    </FormDialog>
-  );
-}
+import NotificationFormFields from "./NotificationFormFields";
+import { getNotificationPayload, notificationDefaultValues } from "@/pages/NotificationsPage/schema";
+export default function AddNotificationModal({ open, onClose, onAdd, isSubmitting, stages, subscriptions, users, onUploadImage, getImageLabel, isUploadingImage }) { const form = useForm({ defaultValues: notificationDefaultValues }); useEffect(() => { if (open) form.reset(notificationDefaultValues); }, [open, form]); return <FormDialog open={open} onOpenChange={onClose} title="إضافة إشعار جديد" onSubmit={form.handleSubmit((values) => onAdd(getNotificationPayload(values)))} submitLabel="إضافة" isSubmitting={isSubmitting}><NotificationFormFields register={form.register} control={form.control} watch={form.watch} setValue={form.setValue} errors={form.formState.errors} stages={stages} subscriptions={subscriptions} users={users} onUploadImage={onUploadImage} getImageLabel={getImageLabel} isUploadingImage={isUploadingImage} /></FormDialog>; }

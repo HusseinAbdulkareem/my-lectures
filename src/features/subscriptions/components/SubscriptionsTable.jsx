@@ -1,56 +1,10 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import StatusBadge from "@/components/StatusBadge";
+import { Eye } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 import RowActionsMenu from "@/components/RowActionsMenu";
+import SortableHead from "@/components/SortableHead";
 import EmptyState from "@/components/ui-states/EmptyState";
 import TableSkeleton from "@/components/ui-states/TableSkeleton";
-
-export default function SubscriptionsTable({ subscriptions, isLoading, onEdit, onDelete }) {
-  if (isLoading) return <TableSkeleton cols={6} rows={5} />;
-
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="text-right">#</TableHead>
-          <TableHead className="text-right">الطالب</TableHead>
-          <TableHead className="text-right">الباقة</TableHead>
-          <TableHead className="text-right">تاريخ البدء</TableHead>
-          <TableHead className="text-right">تاريخ الانتهاء</TableHead>
-          <TableHead className="text-right">الحالة</TableHead>
-          <TableHead className="text-right">إجراء</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {subscriptions.length === 0 ? (
-          <EmptyState />
-        ) : (
-          subscriptions.map((subscription) => (
-            <TableRow key={subscription.id}>
-              <TableCell>{subscription.id}</TableCell>
-              <TableCell className="font-medium">{subscription.studentName}</TableCell>
-              <TableCell>{subscription.plan}</TableCell>
-              <TableCell className="text-muted-foreground">{subscription.startDate}</TableCell>
-              <TableCell className="text-muted-foreground">{subscription.endDate}</TableCell>
-              <TableCell>
-                <StatusBadge status={subscription.status} />
-              </TableCell>
-              <TableCell>
-                <RowActionsMenu
-                  onEdit={() => onEdit(subscription)}
-                  onDelete={() => onDelete(subscription)}
-                />
-              </TableCell>
-            </TableRow>
-          ))
-        )}
-      </TableBody>
-    </Table>
-  );
-}
+export default function SubscriptionsTable({ subscriptions, isLoading, sort, onSort, onDetails, onEdit, onDelete, onToggleVisible, onToggleActive, canManage }) { if (isLoading) return <TableSkeleton cols={8} rows={5} />; return <Table><TableHeader><TableRow><SortableHead field="name.ar" sort={sort} onSort={onSort}>الاشتراك</SortableHead><SortableHead field="price" sort={sort} onSort={onSort}>السعر</SortableHead><SortableHead field="durationInDays" sort={sort} onSort={onSort}>المدة</SortableHead><TableHead className="text-right">المميزات</TableHead><SortableHead field="displayOrder" sort={sort} onSort={onSort}>الترتيب</SortableHead><TableHead className="text-right">الظهور</TableHead><TableHead className="text-right">الحالة</TableHead><TableHead className="text-right">الإجراءات</TableHead></TableRow></TableHeader><TableBody>{subscriptions.length === 0 ? <EmptyState /> : subscriptions.map((item) => <TableRow key={item._id}><TableCell className="font-medium"><div>{item.name?.ar}</div><div className="text-xs text-muted-foreground">{item.name?.en}</div>{item.isRecommended && <Badge variant="success">موصى به</Badge>}</TableCell><TableCell>{item.price} {item.currency}</TableCell><TableCell>{item.durationInDays} يوم</TableCell><TableCell>{item.features?.length || 0}</TableCell><TableCell>{item.displayOrder}</TableCell><TableCell><Switch checked={item.isVisible} onCheckedChange={() => onToggleVisible(item)} disabled={!canManage} /></TableCell><TableCell><Switch checked={item.isActive} onCheckedChange={() => onToggleActive(item)} disabled={!canManage} /></TableCell><TableCell><div className="flex items-center"><Button variant="ghost" size="icon" onClick={() => onDetails(item)}><Eye className="h-4 w-4" /></Button><RowActionsMenu onEdit={() => onEdit(item)} onDelete={() => onDelete(item)} canEdit={canManage} canDelete={canManage} /></div></TableCell></TableRow>)}</TableBody></Table>; }

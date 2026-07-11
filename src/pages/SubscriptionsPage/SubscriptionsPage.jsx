@@ -3,100 +3,26 @@ import PageHeader from "@/components/PageHeader";
 import DataToolbar from "@/components/DataToolbar";
 import DataPagination from "@/components/DataPagination";
 import DataPanel from "@/components/DataPanel";
-import { useSubscriptions } from "./useSubscriptions";
+import Error from "@/components/ui-states/Error";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import SubscriptionsTable from "@/features/subscriptions/components/SubscriptionsTable";
 import SubscriptionsFilters from "@/features/subscriptions/components/SubscriptionsFilters";
 import AddSubscriptionModal from "@/features/subscriptions/components/AddSubscriptionModal";
 import EditSubscriptionModal from "@/features/subscriptions/components/EditSubscriptionModal";
-import ConfirmDialog from "@/components/ConfirmDialog";
+import SubscriptionDetailsModal from "@/features/subscriptions/components/SubscriptionDetailsModal";
+import { useSubscriptions } from "./useSubscriptions";
 
 export default function SubscriptionsPage() {
-  const {
-    subscriptions,
-    totalCount,
-    isLoading,
-    search,
-    setSearch,
-    plan,
-    setPlan,
-    status,
-    setStatus,
-    page,
-    totalPages,
-    setPage,
-    showAddModal,
-    setShowAddModal,
-    addSubscription,
-    editTarget,
-    setEditTarget,
-    updateSubscription,
-    deleteTarget,
-    confirmDelete,
-    cancelDelete,
-    deleteSubscription,
-  } = useSubscriptions();
-
-  return (
-    <div className="space-y-4">
-      <PageHeader
-        title="الاشتراكات"
-        count={totalCount}
-        actionLabel="إضافة اشتراك"
-        actionIcon={Plus}
-        onAction={() => setShowAddModal(true)}
-      />
-
-      <DataPanel
-        toolbar={
-          <DataToolbar
-            searchValue={search}
-            onSearchChange={setSearch}
-            searchPlaceholder="ابحث باسم الطالب..."
-          >
-            <SubscriptionsFilters
-              plan={plan}
-              onPlanChange={setPlan}
-              status={status}
-              onStatusChange={setStatus}
-            />
-          </DataToolbar>
-        }
-        pagination={<DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />}
-      >
-        <SubscriptionsTable
-          subscriptions={subscriptions}
-          isLoading={isLoading}
-          onEdit={setEditTarget}
-          onDelete={confirmDelete}
-        />
-      </DataPanel>
-
-      <AddSubscriptionModal
-        open={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        onAdd={addSubscription}
-      />
-
-      <EditSubscriptionModal
-        subscription={editTarget}
-        onClose={() => setEditTarget(null)}
-        onSave={updateSubscription}
-      />
-
-      <ConfirmDialog
-        open={!!deleteTarget}
-        title="تأكيد الحذف"
-        description={
-          <>
-            هل أنت متأكد من حذف اشتراك <span className="font-semibold text-foreground">{deleteTarget?.studentName}</span>؟
-            لا يمكن التراجع عن هذا الإجراء.
-          </>
-        }
-        confirmLabel="حذف"
-        variant="destructive"
-        onConfirm={deleteSubscription}
-        onCancel={cancelDelete}
-      />
-    </div>
-  );
+  const page = useSubscriptions();
+  if (page.isError) return <Error message={page.error?.message} onRetry={page.refetch} />;
+  return <div className="space-y-4">
+    <PageHeader title="الاشتراكات" count={page.totalCount} actionLabel={page.canManage ? "إضافة اشتراك" : undefined} actionIcon={Plus} onAction={() => page.setShowAddModal(true)} />
+    <DataPanel toolbar={<DataToolbar searchValue={page.search} onSearchChange={page.setSearch} searchPlaceholder="ابحث باسم الاشتراك..."><SubscriptionsFilters recommended={page.recommended} onRecommendedChange={page.setRecommended} visible={page.visible} onVisibleChange={page.setVisible} status={page.status} onStatusChange={page.setStatus} /></DataToolbar>} pagination={<DataPagination page={page.page} totalPages={page.totalPages} onPageChange={page.setPage} />}>
+      <SubscriptionsTable subscriptions={page.subscriptions} isLoading={page.isLoading} sort={page.sort} onSort={page.setSortField} onDetails={page.setDetailTarget} onEdit={page.setEditTarget} onDelete={page.confirmDelete} onToggleVisible={page.toggleVisible} onToggleActive={page.toggleActive} canManage={page.canManage} />
+    </DataPanel>
+    <AddSubscriptionModal open={page.showAddModal} onClose={() => page.setShowAddModal(false)} onAdd={page.addSubscription} isSubmitting={page.isAdding} onUploadImage={page.uploadImage} getImageLabel={page.getImageLabel} isUploadingImage={page.isUploadingImage} />
+    <EditSubscriptionModal subscription={page.editTarget} onClose={() => page.setEditTarget(null)} onSave={page.updateSubscription} isLoading={page.isLoadingSubscription} isSubmitting={page.isUpdating} onUploadImage={page.uploadImage} getImageLabel={page.getImageLabel} isUploadingImage={page.isUploadingImage} />
+    <SubscriptionDetailsModal subscription={page.detailTarget} isLoading={page.isLoadingSubscription} onClose={() => page.setDetailTarget(null)} />
+    <ConfirmDialog open={!!page.deleteTarget} title="تأكيد الحذف" description={<>هل أنت متأكد من حذف الاشتراك <span className="font-semibold text-foreground">{page.deleteTarget?.name?.ar}</span>؟</>} confirmLabel="حذف" variant="destructive" onConfirm={page.deleteSubscription} onCancel={page.cancelDelete} isLoading={page.isDeleting} />
+  </div>;
 }
