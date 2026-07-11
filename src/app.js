@@ -23,6 +23,7 @@ const attemptRoute = require("./modules/attempts/attempt.routes");
 const notificationRoute = require("./modules/notifications/notification.routes");
 const subscriptionRoute = require("./modules/subscriptions/subscription.routes");
 const mobileRoute = require("./modules/mobile/mobile.routes");
+const dashboardRoute = require("./modules/dashboard/dashboard.routes");
 const postRoute = require("./modules/posts/post.routes");
 
 const notFound = require("./middleware/notFound");
@@ -58,6 +59,7 @@ app.use("/api/attempts", attemptRoute);
 app.use("/api/notifications", notificationRoute);
 app.use("/api/subscriptions", subscriptionRoute);
 app.use("/api/mobile", mobileRoute);
+app.use("/api/dashboard", dashboardRoute);
 app.use("/api/posts", postRoute);
 
 app.use(notFound);
