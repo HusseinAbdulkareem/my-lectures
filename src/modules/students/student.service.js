@@ -1,10 +1,29 @@
 const Student = require("./student.model");
+const User = require("../users/user.model");
 const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { SEARCHABLE_FIELDS } = require("./student.constants");
+
+const assertLinkableStudentUser = async (userId) => {
+  const user = await User.findById(userId).populate("role");
+
+  if (!user) {
+    throw ApiError.badRequest("Linked user account not found");
+  }
+
+  if (!user.role || user.role.name !== "student") {
+    throw ApiError.badRequest("Only accounts with the student role can be linked to a student profile");
+  }
+
+  const existing = await Student.findOne({ user: userId, isDeleted: false });
+
+  if (existing) {
+    throw ApiError.conflict("This user is already linked to a student profile");
+  }
+};
 
 const buildFilter = (query) => {
   const filter = { isDeleted: false };
@@ -53,6 +72,8 @@ const getStudentById = async (id) => {
 };
 
 const createStudent = async (data, userId) => {
+  await assertLinkableStudentUser(data.user);
+
   return Student.create({ ...data, createdBy: userId, updatedBy: userId });
 };
 

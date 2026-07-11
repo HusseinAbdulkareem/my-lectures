@@ -54,8 +54,14 @@ const router = Router();
  *         application/json:
  *           schema:
  *             type: object
- *             required: [name, stage]
+ *             required: [user, name, stage]
  *             properties:
+ *               user:
+ *                 type: string
+ *                 description: >
+ *                   ID of the User account this profile belongs to. Must have the
+ *                   "student" role and must not already be linked to another
+ *                   student profile.
  *               name:
  *                 type: object
  *                 properties:
@@ -72,8 +78,12 @@ const router = Router();
  *     responses:
  *       201:
  *         description: Student created successfully
+ *       400:
+ *         description: Linked user not found, or the user does not have the student role
  *       403:
  *         description: Forbidden
+ *       409:
+ *         description: This user is already linked to a student profile
  */
 router.get(
   "/",

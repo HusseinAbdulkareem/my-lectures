@@ -1,0 +1,243 @@
+const Attempt = require("./attempt.model");
+const Quiz = require("../quizzes/quiz.model");
+const Question = require("../questions/question.model");
+const Student = require("../students/student.model");
+const ApiError = require("../../utils/ApiError");
+const { PERMISSIONS } = require("../auth/role.constants");
+const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
+const { buildSortQuery } = require("../../utils/sort");
+const { paginate } = require("../../utils/queryBuilder");
+
+const STUDENT_POPULATE = { path: "student", populate: { path: "user", select: "name email" } };
+
+const isManager = (requester) => requester.permissions.includes(PERMISSIONS.MANAGE_CONTENT);
+
+const getOwnStudentProfile = async (userId) => {
+  const student = await Student.findOne({ user: userId, isActive: true, isDeleted: false });
+
+  if (!student) {
+    throw ApiError.notFound("No student profile is linked to your account");
+  }
+
+  return student;
+};
+
+const startAttempt = async (quizId, userId) => {
+  const quiz = await Quiz.findOne({ _id: quizId, isDeleted: false });
+
+  if (!quiz) {
+    throw ApiError.notFound("Quiz not found");
+  }
+
+  if (!quiz.isPublished) {
+    throw ApiError.badRequest("This quiz is not published yet");
+  }
+
+  const now = new Date();
+
+  if (quiz.startDate && now < quiz.startDate) {
+    throw ApiError.badRequest("This quiz has not started yet");
+  }
+
+  if (quiz.endDate && now > quiz.endDate) {
+    throw ApiError.badRequest("This quiz has already ended");
+  }
+
+  const studentProfile = await getOwnStudentProfile(userId);
+
+  const previousAttempts = await Attempt.countDocuments({ quiz: quizId, student: studentProfile._id });
+
+  if (quiz.maxAttempts && previousAttempts >= quiz.maxAttempts) {
+    throw ApiError.badRequest("Maximum number of attempts reached for this quiz");
+  }
+
+  return Attempt.create({
+    student: studentProfile._id,
+    quiz: quizId,
+    attemptNumber: previousAttempts + 1,
+    startedAt: now,
+    createdBy: userId,
+    updatedBy: userId,
+  });
+};
+
+const submitAttempt = async (attemptId, userId, submittedAnswers) => {
+  const attempt = await Attempt.findOne({ _id: attemptId, isDeleted: false });
+
+  if (!attempt) {
+    throw ApiError.notFound("Attempt not found");
+  }
+
+  const studentProfile = await getOwnStudentProfile(userId);
+
+  if (attempt.student.toString() !== studentProfile._id.toString()) {
+    throw ApiError.forbidden("You do not have access to this attempt");
+  }
+
+  if (attempt.finishedAt) {
+    throw ApiError.badRequest("This attempt has already been submitted");
+  }
+
+  const quiz = await Quiz.findById(attempt.quiz);
+  const questions = await Question.find({ quiz: attempt.quiz, isDeleted: false });
+  const questionMap = new Map(questions.map((question) => [question._id.toString(), question]));
+
+  let score = 0;
+
+  const gradedAnswers = submittedAnswers.map(({ question, selectedAnswer }) => {
+    const questionDoc = questionMap.get(question);
+
+    if (!questionDoc) {
+      throw ApiError.badRequest(`Question ${question} does not belong to this quiz`);
+    }
+
+    const answerSub = selectedAnswer ? questionDoc.answers.id(selectedAnswer) : null;
+    const isCorrect = Boolean(answerSub && answerSub.isCorrect);
+    const marksAwarded = isCorrect ? questionDoc.marks : 0;
+
+    score += marksAwarded;
+
+    return { question, selectedAnswer: selectedAnswer || null, isCorrect, marksAwarded };
+  });
+
+  const totalMarks = quiz.totalMarks > 0 ? quiz.totalMarks : questions.reduce((sum, q) => sum + q.marks, 0);
+  const percentage = totalMarks > 0 ? (score / totalMarks) * 100 : 0;
+  const passed = percentage >= (quiz.passingScore || 0);
+
+  attempt.answers = gradedAnswers;
+  attempt.score = score;
+  attempt.percentage = percentage;
+  attempt.passed = passed;
+  attempt.finishedAt = new Date();
+  attempt.duration = Math.round((attempt.finishedAt - attempt.startedAt) / 1000);
+  attempt.updatedBy = userId;
+
+  await attempt.save();
+
+  return attempt;
+};
+
+const buildAnswerDetail = (attemptAnswer, questionMap, revealCorrectAnswers) => {
+  const question = questionMap.get(attemptAnswer.question.toString());
+
+  const detail = {
+    question: question ? { _id: question._id, text: question.text, marks: question.marks } : attemptAnswer.question,
+    selectedAnswer: attemptAnswer.selectedAnswer,
+    isCorrect: attemptAnswer.isCorrect,
+    marksAwarded: attemptAnswer.marksAwarded,
+  };
+
+  if (revealCorrectAnswers && question) {
+    const correct = question.answers.find((answer) => answer.isCorrect);
+    detail.correctAnswer = correct ? { _id: correct._id, text: correct.text } : null;
+  }
+
+  return detail;
+};
+
+// Single source of truth for what a caller is allowed to see about an attempt —
+// reused by both the submit response and GET /attempts/:id.
+const getAttemptResult = async (attemptId, requester) => {
+  const attempt = await Attempt.findOne({ _id: attemptId, isDeleted: false })
+    .populate("quiz")
+    .populate(STUDENT_POPULATE);
+
+  if (!attempt) {
+    throw ApiError.notFound("Attempt not found");
+  }
+
+  const manager = isManager(requester);
+  const owner =
+    !manager &&
+    attempt.student &&
+    attempt.student.user &&
+    attempt.student.user._id.toString() === requester.id;
+
+  if (!manager && !owner) {
+    throw ApiError.forbidden("You do not have access to this attempt");
+  }
+
+  const quiz = attempt.quiz;
+  const student = attempt.student;
+
+  if (!attempt.finishedAt) {
+    return {
+      _id: attempt._id,
+      quiz: quiz._id,
+      student,
+      attemptNumber: attempt.attemptNumber,
+      startedAt: attempt.startedAt,
+      status: "in-progress",
+    };
+  }
+
+  if (!manager && !quiz.showResultImmediately) {
+    return {
+      _id: attempt._id,
+      quiz: quiz._id,
+      student,
+      attemptNumber: attempt.attemptNumber,
+      finishedAt: attempt.finishedAt,
+      status: "submitted",
+    };
+  }
+
+  const questions = await Question.find({ _id: { $in: attempt.answers.map((a) => a.question) } });
+  const questionMap = new Map(questions.map((question) => [question._id.toString(), question]));
+
+  const revealCorrectAnswers = manager || quiz.showCorrectAnswers;
+
+  return {
+    _id: attempt._id,
+    quiz: quiz._id,
+    student,
+    attemptNumber: attempt.attemptNumber,
+    score: attempt.score,
+    percentage: attempt.percentage,
+    passed: attempt.passed,
+    startedAt: attempt.startedAt,
+    finishedAt: attempt.finishedAt,
+    duration: attempt.duration,
+    answers: attempt.answers.map((answer) => buildAnswerDetail(answer, questionMap, revealCorrectAnswers)),
+  };
+};
+
+const listAttempts = async (query, requester) => {
+  const { page, limit, skip } = getPaginationParams(query);
+  const sort = buildSortQuery(query.sort, "-startedAt");
+  const filter = { isDeleted: false };
+
+  if (isManager(requester)) {
+    if (query.student !== undefined) {
+      filter.student = query.student;
+    }
+  } else {
+    const studentProfile = await Student.findOne({ user: requester.id, isActive: true, isDeleted: false });
+
+    if (!studentProfile) {
+      return { results: [], meta: buildPaginationMeta(page, limit, 0) };
+    }
+
+    filter.student = studentProfile._id;
+  }
+
+  if (query.quiz !== undefined) {
+    filter.quiz = query.quiz;
+  }
+
+  if (query.passed !== undefined) {
+    filter.passed = query.passed;
+  }
+
+  const { results, totalResults } = await paginate(Attempt, {
+    filter,
+    sort,
+    skip,
+    limit,
+    populate: ["quiz", STUDENT_POPULATE],
+  });
+
+  return { results, meta: buildPaginationMeta(page, limit, totalResults) };
+};
+
+module.exports = { startAttempt, submitAttempt, getAttemptResult, listAttempts };

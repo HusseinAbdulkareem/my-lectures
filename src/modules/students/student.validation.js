@@ -6,6 +6,7 @@ const id = Joi.string().hex().length(24);
 
 const create = {
   body: Joi.object({
+    user: id.required(),
     name: bilingualJoiSchema(true).required(),
     description: bilingualJoiSchema(false),
     stage: id.required(),

@@ -17,6 +17,9 @@ const doctorRoute = require("./modules/doctors/doctor.routes");
 const studentRoute = require("./modules/students/student.routes");
 const lectureRoute = require("./modules/lectures/lecture.routes");
 const uploadRoute = require("./modules/uploads/upload.routes");
+const quizRoute = require("./modules/quizzes/quiz.routes");
+const questionRoute = require("./modules/questions/question.routes");
+const attemptRoute = require("./modules/attempts/attempt.routes");
 const postRoute = require("./modules/posts/post.routes");
 
 const notFound = require("./middleware/notFound");
@@ -46,6 +49,9 @@ app.use("/api/doctors", doctorRoute);
 app.use("/api/students", studentRoute);
 app.use("/api/lectures", lectureRoute);
 app.use("/api/uploads", uploadRoute);
+app.use("/api/quizzes", quizRoute);
+app.use("/api/questions", questionRoute);
+app.use("/api/attempts", attemptRoute);
 app.use("/api/posts", postRoute);
 
 app.use(notFound);
