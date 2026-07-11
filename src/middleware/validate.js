@@ -26,7 +26,12 @@ const validate = (schema) => (req, res, next) => {
     return next(ApiError.badRequest("Validation error", errors));
   }
 
-  Object.assign(req, value);
+  // req.query is a getter-only accessor in Express 5, so it can't be reassigned
+  // via Object.assign(req, value) — mutate each namespace's object in place instead.
+  validKeys.forEach((key) => {
+    Object.assign(req[key], value[key]);
+  });
+
   next();
 };
 

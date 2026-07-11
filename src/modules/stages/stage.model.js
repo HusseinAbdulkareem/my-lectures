@@ -1,5 +1,17 @@
 const mongoose = require("mongoose");
 
-const Schema = new mongoose.Schema({});
+const { bilingualField } = require("../../utils/bilingualField");
+const auditPlugin = require("../../utils/auditPlugin");
 
-module.exports = mongoose.model("Stage", Schema);
+const stageSchema = new mongoose.Schema({
+  name: bilingualField(true),
+  description: bilingualField(false),
+  order: {
+    type: Number,
+    default: 0,
+  },
+});
+
+stageSchema.plugin(auditPlugin);
+
+module.exports = mongoose.model("Stage", stageSchema);

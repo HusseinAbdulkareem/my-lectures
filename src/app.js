@@ -9,6 +9,10 @@ const authRoute = require("./modules/auth/auth.routes");
 const roleRoute = require("./modules/auth/role.routes");
 const userRoute = require("./modules/users/user.routes");
 const settingRoute = require("./modules/settings/setting.routes");
+const stageRoute = require("./modules/stages/stage.routes");
+const subjectRoute = require("./modules/subjects/subject.routes");
+const doctorRoute = require("./modules/doctors/doctor.routes");
+const studentRoute = require("./modules/students/student.routes");
 const postRoute = require("./modules/posts/post.routes");
 
 const notFound = require("./middleware/notFound");
@@ -30,6 +34,10 @@ app.use("/api/auth", authRoute);
 app.use("/api/roles", roleRoute);
 app.use("/api/users", userRoute);
 app.use("/api/settings", settingRoute);
+app.use("/api/stages", stageRoute);
+app.use("/api/subjects", subjectRoute);
+app.use("/api/doctors", doctorRoute);
+app.use("/api/students", studentRoute);
 app.use("/api/posts", postRoute);
 
 app.use(notFound);
