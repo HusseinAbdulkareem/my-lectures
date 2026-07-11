@@ -24,9 +24,8 @@ import React from "react";
 
 export function NavUser() {
   const { isMobile } = useSidebar();
-  const { setUserToken, removeToken } = React.useContext(Context);
+  const { userToken, setUserToken, removeToken } = React.useContext(Context);
   const handleLogout = () => {
-    console.log("تسجيل الخروج");
     removeToken();
     setUserToken(null);
   };
@@ -46,9 +45,9 @@ export function NavUser() {
                 </AvatarFallback>
               </Avatar>
               <div className="grid min-w-0 flex-1 text-sm leading-tight">
-                <span className="truncate font-semibold">مدير النظام</span>
+                <span className="truncate font-semibold">{userToken?.name || "مستخدم"}</span>
                 <span className="truncate text-xs text-sidebar-foreground/60">
-                  admin@lectures
+                  {userToken?.email || ""}
                 </span>
               </div>
               <ChevronsUpDown className="size-4 text-sidebar-foreground/50" />
@@ -68,9 +67,9 @@ export function NavUser() {
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid min-w-0 flex-1 text-sm leading-tight">
-                  <span className="truncate font-semibold">مدير النظام</span>
+                  <span className="truncate font-semibold">{userToken?.name || "مستخدم"}</span>
                   <span className="truncate text-xs text-muted-foreground">
-                    صلاحيات كاملة
+                    {userToken?.role?.name || ""}
                   </span>
                 </div>
               </div>

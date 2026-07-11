@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useLogin } from "./useLogin";
 
 export default function Login() {
-  const { form, updateField, submit } = useLogin();
+  const { form, updateField, submit, isSubmitting, error } = useLogin();
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4" dir="rtl">
@@ -36,7 +36,11 @@ export default function Login() {
               />
             </div>
 
-            <Button type="submit" className="w-full">تسجيل الدخول</Button>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? "جاري تسجيل الدخول..." : "تسجيل الدخول"}
+            </Button>
           </form>
         </CardContent>
       </Card>

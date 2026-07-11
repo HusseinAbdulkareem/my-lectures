@@ -1,17 +1,14 @@
-// import React, { useContext } from "react";
+import { useContext, lazy } from "react";
 import Layout from "@/components/layout/Layout";
-// import { Context } from "@/hooks/Context";
+import { Context } from "@/hooks/Context";
 import Login from "@/pages/Login/Login";
-// import { useContext } from "react";
 import { Route, Routes, Navigate } from "react-router-dom";
 
-function App() {
-  // const { token } = useContext(Context);
-  const token = true;
+const SessionExpired = lazy(() => import("@/pages/SessionExpired/SessionExpired"));
 
-  if (!token) {
-    return <Login />;
-  }
+function App() {
+  const { token } = useContext(Context);
+
   return (
     <Routes>
       {token ? (
@@ -19,6 +16,7 @@ function App() {
       ) : (
         <>
           <Route path="/login" element={<Login />} />
+          <Route path="/session-expired" element={<SessionExpired />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </>
       )}

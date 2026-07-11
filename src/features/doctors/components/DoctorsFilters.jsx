@@ -5,26 +5,29 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useSubjectOptions } from "@/hooks/useSubjectOptions";
 
-const SPECIALIZATIONS = ["الكل", "الرياضيات", "الفيزياء", "الكيمياء", "الأحياء", "البرمجة"];
-const STATUSES = ["الكل", "نشط", "إجازة", "غير نشط"];
+const STATUSES = ["الكل", "نشط", "غير نشط"];
 
 export default function DoctorsFilters({
-  specialization,
-  onSpecializationChange,
+  subject,
+  onSubjectChange,
   status,
   onStatusChange,
 }) {
+  const { subjects } = useSubjectOptions();
+
   return (
     <>
-      <Select value={specialization} onValueChange={onSpecializationChange}>
+      <Select value={subject} onValueChange={onSubjectChange}>
         <SelectTrigger className="w-40">
-          <SelectValue placeholder="التخصص" />
+          <SelectValue placeholder="المادة" />
         </SelectTrigger>
         <SelectContent>
-          {SPECIALIZATIONS.map((s) => (
-            <SelectItem key={s} value={s}>
-              {s}
+          <SelectItem value="الكل">الكل</SelectItem>
+          {subjects.map((s) => (
+            <SelectItem key={s._id} value={s._id}>
+              {s.name?.ar}
             </SelectItem>
           ))}
         </SelectContent>

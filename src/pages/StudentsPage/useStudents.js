@@ -1,100 +1,171 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useAxios, request } from "@/lib/axios";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
-const INITIAL_STUDENTS = [
-  { id: 1, name: "يوسف عبد الله", email: "yousef.a@example.com", phone: "0790000001", stage: "المرحلة الأولى", status: "نشط" },
-  { id: 2, name: "نور حسين", email: "nour.h@example.com", phone: "0790000002", stage: "المرحلة الثانية", status: "نشط" },
-  { id: 3, name: "زيد كمال", email: "zaid.k@example.com", phone: "0790000003", stage: "المرحلة الثالثة", status: "موقوف" },
-  { id: 4, name: "ريم صالح", email: "reem.s@example.com", phone: "0790000004", stage: "المرحلة الأولى", status: "نشط" },
-  { id: 5, name: "حسام فؤاد", email: "hossam.f@example.com", phone: "0790000005", stage: "المرحلة الرابعة", status: "نشط" },
-  { id: 6, name: "دانة عمر", email: "dana.o@example.com", phone: "0790000006", stage: "المرحلة الثانية", status: "موقوف" },
-];
+const PAGE_SIZE = 10;
+const STATUS_TO_ACTIVE = { "الكل": undefined, "نشط": true, "غير نشط": false };
 
-const PAGE_SIZE = 5;
+const buildSort = (sort) => (sort.direction === "desc" ? `-${sort.field}` : sort.field);
+
+const listStudents = (api, params) => request(api, { method: "get", url: "/students", params });
+const createStudent = (api, data) => request(api, { method: "post", url: "/students", data });
+const updateStudent = (api, id, data) => request(api, { method: "patch", url: `/students/${id}`, data });
+const deleteStudent = (api, id) => request(api, { method: "delete", url: `/students/${id}` });
+const registerStudentAccount = (api, data) => request(api, { method: "post", url: "/auth/register", data });
 
 export function useStudents() {
-  const [students, setStudents] = useState(INITIAL_STUDENTS);
-  const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [stage, setStage] = useState("الكل");
-  const [status, setStatus] = useState("الكل");
+  const api = useAxios();
+  const queryClient = useQueryClient();
+
+  const [search, setSearchRaw] = useState("");
+  const [stage, setStageRaw] = useState("الكل");
+  const [status, setStatusRaw] = useState("الكل");
+  const [sort, setSort] = useState({ field: "createdAt", direction: "desc" });
   const [page, setPage] = useState(1);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 500);
-    return () => clearTimeout(timer);
-  }, []);
+  const debouncedSearch = useDebouncedValue(search, 400);
 
-  const filteredStudents = useMemo(() => {
-    return students.filter((student) => {
-      const matchesSearch =
-        student.name.includes(search) || student.email.includes(search);
-      const matchesStage = stage === "الكل" || student.stage === stage;
-      const matchesStatus = status === "الكل" || student.status === status;
-      return matchesSearch && matchesStage && matchesStatus;
-    });
-  }, [students, search, stage, status]);
+  const queryParams = {
+    page,
+    limit: PAGE_SIZE,
+    search: debouncedSearch || undefined,
+    stage: stage === "الكل" ? undefined : stage,
+    isActive: STATUS_TO_ACTIVE[status],
+    sort: buildSort(sort),
+  };
 
-  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
-  const paginatedStudents = filteredStudents.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const query = useQuery({
+    queryKey: ["students", queryParams],
+    queryFn: () => listStudents(api, queryParams),
+    placeholderData: (prev) => prev,
+  });
 
-  const changeSearch = (value) => {
-    setSearch(value);
+  const setSearch = (value) => {
+    setSearchRaw(value);
     setPage(1);
   };
-  const changeStage = (value) => {
-    setStage(value);
+  const setStage = (value) => {
+    setStageRaw(value);
     setPage(1);
   };
-  const changeStatus = (value) => {
-    setStatus(value);
+  const setStatus = (value) => {
+    setStatusRaw(value);
     setPage(1);
   };
-
-  const addStudent = (form) => {
-    setStudents((prev) => [{ id: Date.now(), status: "نشط", ...form }, ...prev]);
-    setShowAddModal(false);
-  };
-
-  const updateStudent = (form) => {
-    setStudents((prev) =>
-      prev.map((s) => (s.id === editTarget.id ? { ...s, ...form } : s)),
+  const setSortField = (field) => {
+    setSort((prev) =>
+      prev.field === field
+        ? { field, direction: prev.direction === "asc" ? "desc" : "asc" }
+        : { field, direction: "asc" },
     );
-    setEditTarget(null);
+    setPage(1);
   };
 
-  const confirmDelete = (student) => setDeleteTarget(student);
-  const cancelDelete = () => setDeleteTarget(null);
-  const deleteStudent = () => {
-    setStudents((prev) => prev.filter((s) => s.id !== deleteTarget.id));
-    setDeleteTarget(null);
-  };
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["students"] });
+
+  const createMutation = useMutation({
+    mutationFn: async ({ accountName, email, password, ...studentData }) => {
+      let account;
+      try {
+        account = await registerStudentAccount(api, { name: accountName, email, password });
+      } catch (err) {
+        throw new Error(`فشل إنشاء حساب الدخول: ${err.message}`);
+      }
+
+      try {
+        return await createStudent(api, { ...studentData, user: account.data.user._id });
+      } catch (err) {
+        throw new Error(
+          `تم إنشاء الحساب، لكن فشل إنشاء الملف الأكاديمي: ${err.message}`,
+        );
+      }
+    },
+    onSuccess: () => {
+      toast.success("تم إضافة الطالب بنجاح");
+      setShowAddModal(false);
+      invalidate();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }) => updateStudent(api, id, data),
+    onSuccess: () => {
+      toast.success("تم تحديث بيانات الطالب بنجاح");
+      setEditTarget(null);
+      invalidate();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => deleteStudent(api, id),
+    onSuccess: () => {
+      toast.success("تم حذف الطالب بنجاح");
+      setDeleteTarget(null);
+      invalidate();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, data }) => updateStudent(api, id, data),
+    onMutate: async ({ id, data }) => {
+      await queryClient.cancelQueries({ queryKey: ["students"] });
+      const previous = queryClient.getQueriesData({ queryKey: ["students"] });
+
+      queryClient.setQueriesData({ queryKey: ["students"] }, (old) => {
+        if (!old?.data) return old;
+        return { ...old, data: old.data.map((s) => (s._id === id ? { ...s, ...data } : s)) };
+      });
+
+      return { previous };
+    },
+    onError: (err, _vars, context) => {
+      context?.previous?.forEach(([key, value]) => queryClient.setQueryData(key, value));
+      toast.error(err.message);
+    },
+    onSettled: invalidate,
+  });
 
   return {
-    students: paginatedStudents,
-    totalCount: filteredStudents.length,
-    isLoading,
+    students: query.data?.data ?? [],
+    totalCount: query.data?.meta?.totalResults ?? 0,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error,
+    refetch: query.refetch,
     search,
-    setSearch: changeSearch,
+    setSearch,
     stage,
-    setStage: changeStage,
+    setStage,
     status,
-    setStatus: changeStatus,
+    setStatus,
+    sort,
+    setSortField,
     page,
-    totalPages,
+    totalPages: query.data?.meta?.totalPages || 1,
     setPage,
     showAddModal,
     setShowAddModal,
-    addStudent,
+    addStudent: (form) => createMutation.mutate(form),
+    isAdding: createMutation.isPending,
     editTarget,
     setEditTarget,
-    updateStudent,
+    updateStudent: (form) => updateMutation.mutate({ id: editTarget._id, data: form }),
+    isUpdating: updateMutation.isPending,
     deleteTarget,
-    confirmDelete,
-    cancelDelete,
-    deleteStudent,
+    confirmDelete: (student) => setDeleteTarget(student),
+    cancelDelete: () => setDeleteTarget(null),
+    deleteStudent: () => deleteMutation.mutate(deleteTarget._id),
+    isDeleting: deleteMutation.isPending,
+    toggleActive: (student) => toggleMutation.mutate({ id: student._id, data: { isActive: !student.isActive } }),
+    toggleVisible: (student) => toggleMutation.mutate({ id: student._id, data: { isVisible: !student.isVisible } }),
   };
 }

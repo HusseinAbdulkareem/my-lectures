@@ -5,11 +5,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useStageOptions } from "@/hooks/useStageOptions";
 
-const STAGES = ["الكل", "المرحلة الأولى", "المرحلة الثانية", "المرحلة الثالثة", "المرحلة الرابعة"];
 const STATUSES = ["الكل", "نشط", "غير نشط"];
 
 export default function SubjectsFilters({ stage, onStageChange, status, onStatusChange }) {
+  const { stages } = useStageOptions();
+
   return (
     <>
       <Select value={stage} onValueChange={onStageChange}>
@@ -17,9 +19,10 @@ export default function SubjectsFilters({ stage, onStageChange, status, onStatus
           <SelectValue placeholder="المرحلة" />
         </SelectTrigger>
         <SelectContent>
-          {STAGES.map((s) => (
-            <SelectItem key={s} value={s}>
-              {s}
+          <SelectItem value="الكل">الكل</SelectItem>
+          {stages.map((s) => (
+            <SelectItem key={s._id} value={s._id}>
+              {s.name?.ar}
             </SelectItem>
           ))}
         </SelectContent>

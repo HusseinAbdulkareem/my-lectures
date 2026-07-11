@@ -17,6 +17,8 @@ const STATUS_VARIANTS = {
   Deleted: "destructive",
   "مؤرشف": "secondary",
   Archived: "secondary",
+  "ظاهر": "success",
+  "مخفي": "secondary",
 };
 
 export default function StatusBadge({ status }) {

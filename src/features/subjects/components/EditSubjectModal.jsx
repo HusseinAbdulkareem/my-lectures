@@ -1,81 +1,101 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useForm, Controller } from "react-hook-form";
 import FormDialog from "@/components/FormDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useStageOptions } from "@/hooks/useStageOptions";
+import { subjectDefaultValues, subjectValidationRules } from "@/pages/SubjectsPage/schema";
 
-const STAGES = ["المرحلة الأولى", "المرحلة الثانية", "المرحلة الثالثة", "المرحلة الرابعة"];
-const DOCTORS = ["د. أحمد سالم", "د. منى طارق", "د. كريم عادل", "د. هبة نبيل"];
-const STATUSES = ["نشط", "غير نشط"];
-
-export default function EditSubjectModal({ subject, onClose, onSave }) {
-  const [form, setForm] = useState({ name: "", stage: STAGES[0], doctor: DOCTORS[0], status: STATUSES[0] });
+export default function EditSubjectModal({ subject, onClose, onSave, isSubmitting }) {
+  const { stages } = useStageOptions();
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setValue,
+    reset,
+    control,
+    formState: { errors },
+  } = useForm({ defaultValues: subjectDefaultValues });
 
   useEffect(() => {
     if (subject) {
-      setForm({ name: subject.name, stage: subject.stage, doctor: subject.doctor, status: subject.status });
+      reset({
+        name: { ar: subject.name?.ar || "", en: subject.name?.en || "" },
+        description: { ar: subject.description?.ar || "", en: subject.description?.en || "" },
+        stage: subject.stage?._id || subject.stage || "",
+        isActive: subject.isActive,
+        isVisible: subject.isVisible,
+      });
     }
-  }, [subject]);
+  }, [subject, reset]);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!form.name) return;
-    onSave(form);
-  };
+  const onSubmit = (values) => onSave(values);
 
   return (
     <FormDialog
       open={!!subject}
       onOpenChange={onClose}
       title="تعديل المادة الدراسية"
-      onSubmit={handleSubmit}
+      onSubmit={handleSubmit(onSubmit)}
       submitLabel="حفظ التعديلات"
+      isSubmitting={isSubmitting}
     >
       <div className="space-y-2">
-        <Label>اسم المادة</Label>
-        <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <Label>اسم المادة (عربي)</Label>
+        <Input {...register("name.ar", subjectValidationRules["name.ar"])} />
+        {errors.name?.ar && <p className="text-xs text-destructive">{errors.name.ar.message}</p>}
+      </div>
+
+      <div className="space-y-2">
+        <Label>اسم المادة (إنجليزي)</Label>
+        <Input {...register("name.en", subjectValidationRules["name.en"])} />
+        {errors.name?.en && <p className="text-xs text-destructive">{errors.name.en.message}</p>}
+      </div>
+
+      <div className="space-y-2">
+        <Label>الوصف (عربي)</Label>
+        <Textarea {...register("description.ar")} />
+      </div>
+
+      <div className="space-y-2">
+        <Label>الوصف (إنجليزي)</Label>
+        <Textarea {...register("description.en")} />
       </div>
 
       <div className="space-y-2">
         <Label>المرحلة</Label>
-        <Select value={form.stage} onValueChange={(v) => setForm({ ...form, stage: v })}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {STAGES.map((s) => (
-              <SelectItem key={s} value={s}>{s}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Controller
+          name="stage"
+          control={control}
+          rules={subjectValidationRules.stage}
+          render={({ field }) => (
+            <Select value={field.value} onValueChange={field.onChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="اختر المرحلة" />
+              </SelectTrigger>
+              <SelectContent>
+                {stages.map((s) => (
+                  <SelectItem key={s._id} value={s._id}>{s.name?.ar}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+        {errors.stage && <p className="text-xs text-destructive">{errors.stage.message}</p>}
       </div>
 
-      <div className="space-y-2">
-        <Label>المدرس</Label>
-        <Select value={form.doctor} onValueChange={(v) => setForm({ ...form, doctor: v })}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {DOCTORS.map((d) => (
-              <SelectItem key={d} value={d}>{d}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex items-center justify-between">
+        <Label>نشط</Label>
+        <Switch checked={watch("isActive")} onCheckedChange={(v) => setValue("isActive", v)} />
       </div>
 
-      <div className="space-y-2">
-        <Label>الحالة</Label>
-        <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {STATUSES.map((s) => (
-              <SelectItem key={s} value={s}>{s}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex items-center justify-between">
+        <Label>ظاهر</Label>
+        <Switch checked={watch("isVisible")} onCheckedChange={(v) => setValue("isVisible", v)} />
       </div>
     </FormDialog>
   );

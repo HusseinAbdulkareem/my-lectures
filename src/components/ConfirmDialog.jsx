@@ -8,6 +8,7 @@ export default function ConfirmDialog({
   confirmLabel = "تأكيد",
   cancelLabel = "إلغاء",
   variant = "default",
+  isLoading = false,
   onConfirm,
   onCancel,
 }) {
@@ -25,15 +26,16 @@ export default function ConfirmDialog({
         )}
 
         <div className="flex flex-col-reverse gap-2 border-t border-border p-4 sm:flex-row sm:justify-end">
-          <Button variant="outline" className="sm:min-w-24" onClick={onCancel}>
+          <Button variant="outline" className="sm:min-w-24" onClick={onCancel} disabled={isLoading}>
             {cancelLabel}
           </Button>
           <Button
             variant={variant === "destructive" ? "destructive" : "default"}
             className="sm:min-w-24"
             onClick={onConfirm}
+            disabled={isLoading}
           >
-            {confirmLabel}
+            {isLoading ? "جاري الحذف..." : confirmLabel}
           </Button>
         </div>
       </DialogContent>

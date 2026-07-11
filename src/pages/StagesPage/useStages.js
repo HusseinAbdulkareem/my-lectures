@@ -1,92 +1,147 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useAxios, request } from "@/lib/axios";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
-const INITIAL_STAGES = [
-  { id: 1, name: "المرحلة الأولى", subjectsCount: 6, studentsCount: 120, status: "نشط" },
-  { id: 2, name: "المرحلة الثانية", subjectsCount: 7, studentsCount: 98, status: "نشط" },
-  { id: 3, name: "المرحلة الثالثة", subjectsCount: 8, studentsCount: 76, status: "نشط" },
-  { id: 4, name: "المرحلة الرابعة", subjectsCount: 5, studentsCount: 54, status: "غير نشط" },
-];
+const PAGE_SIZE = 10;
+const STATUS_TO_ACTIVE = { "الكل": undefined, "نشط": true, "غير نشط": false };
 
-const PAGE_SIZE = 5;
+const buildSort = (sort) => (sort.direction === "desc" ? `-${sort.field}` : sort.field);
+
+const listStages = (api, params) => request(api, { method: "get", url: "/stages", params });
+const createStage = (api, data) => request(api, { method: "post", url: "/stages", data });
+const updateStage = (api, id, data) => request(api, { method: "patch", url: `/stages/${id}`, data });
+const deleteStage = (api, id) => request(api, { method: "delete", url: `/stages/${id}` });
 
 export function useStages() {
-  const [stages, setStages] = useState(INITIAL_STAGES);
-  const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("الكل");
+  const api = useAxios();
+  const queryClient = useQueryClient();
+
+  const [search, setSearchRaw] = useState("");
+  const [status, setStatusRaw] = useState("الكل");
+  const [sort, setSort] = useState({ field: "order", direction: "asc" });
   const [page, setPage] = useState(1);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 500);
-    return () => clearTimeout(timer);
-  }, []);
+  const debouncedSearch = useDebouncedValue(search, 400);
 
-  const filteredStages = useMemo(() => {
-    return stages.filter((stage) => {
-      const matchesSearch = stage.name.includes(search);
-      const matchesStatus = status === "الكل" || stage.status === status;
-      return matchesSearch && matchesStatus;
-    });
-  }, [stages, search, status]);
+  const queryParams = {
+    page,
+    limit: PAGE_SIZE,
+    search: debouncedSearch || undefined,
+    isActive: STATUS_TO_ACTIVE[status],
+    sort: buildSort(sort),
+  };
 
-  const totalPages = Math.max(1, Math.ceil(filteredStages.length / PAGE_SIZE));
-  const paginatedStages = filteredStages.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const query = useQuery({
+    queryKey: ["stages", queryParams],
+    queryFn: () => listStages(api, queryParams),
+    placeholderData: (prev) => prev,
+  });
 
-  const changeSearch = (value) => {
-    setSearch(value);
+  const setSearch = (value) => {
+    setSearchRaw(value);
     setPage(1);
   };
-  const changeStatus = (value) => {
-    setStatus(value);
+  const setStatus = (value) => {
+    setStatusRaw(value);
     setPage(1);
   };
-
-  const addStage = (form) => {
-    setStages((prev) => [
-      { id: Date.now(), subjectsCount: 0, studentsCount: 0, status: "نشط", ...form },
-      ...prev,
-    ]);
-    setShowAddModal(false);
-  };
-
-  const updateStage = (form) => {
-    setStages((prev) =>
-      prev.map((s) => (s.id === editTarget.id ? { ...s, ...form } : s)),
+  const setSortField = (field) => {
+    setSort((prev) =>
+      prev.field === field
+        ? { field, direction: prev.direction === "asc" ? "desc" : "asc" }
+        : { field, direction: "asc" },
     );
-    setEditTarget(null);
+    setPage(1);
   };
 
-  const confirmDelete = (stage) => setDeleteTarget(stage);
-  const cancelDelete = () => setDeleteTarget(null);
-  const deleteStage = () => {
-    setStages((prev) => prev.filter((s) => s.id !== deleteTarget.id));
-    setDeleteTarget(null);
-  };
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["stages"] });
+
+  const createMutation = useMutation({
+    mutationFn: (data) => createStage(api, data),
+    onSuccess: () => {
+      toast.success("تم إضافة المرحلة بنجاح");
+      setShowAddModal(false);
+      invalidate();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }) => updateStage(api, id, data),
+    onSuccess: () => {
+      toast.success("تم تحديث المرحلة بنجاح");
+      setEditTarget(null);
+      invalidate();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => deleteStage(api, id),
+    onSuccess: () => {
+      toast.success("تم حذف المرحلة بنجاح");
+      setDeleteTarget(null);
+      invalidate();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, data }) => updateStage(api, id, data),
+    onMutate: async ({ id, data }) => {
+      await queryClient.cancelQueries({ queryKey: ["stages"] });
+      const previous = queryClient.getQueriesData({ queryKey: ["stages"] });
+
+      queryClient.setQueriesData({ queryKey: ["stages"] }, (old) => {
+        if (!old?.data) return old;
+        return { ...old, data: old.data.map((s) => (s._id === id ? { ...s, ...data } : s)) };
+      });
+
+      return { previous };
+    },
+    onError: (err, _vars, context) => {
+      context?.previous?.forEach(([key, value]) => queryClient.setQueryData(key, value));
+      toast.error(err.message);
+    },
+    onSettled: invalidate,
+  });
 
   return {
-    stages: paginatedStages,
-    totalCount: filteredStages.length,
-    isLoading,
+    stages: query.data?.data ?? [],
+    totalCount: query.data?.meta?.totalResults ?? 0,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error,
+    refetch: query.refetch,
     search,
-    setSearch: changeSearch,
+    setSearch,
     status,
-    setStatus: changeStatus,
+    setStatus,
+    sort,
+    setSortField,
     page,
-    totalPages,
+    totalPages: query.data?.meta?.totalPages || 1,
     setPage,
     showAddModal,
     setShowAddModal,
-    addStage,
+    addStage: (form) => createMutation.mutate(form),
+    isAdding: createMutation.isPending,
     editTarget,
     setEditTarget,
-    updateStage,
+    updateStage: (form) => updateMutation.mutate({ id: editTarget._id, data: form }),
+    isUpdating: updateMutation.isPending,
     deleteTarget,
-    confirmDelete,
-    cancelDelete,
-    deleteStage,
+    confirmDelete: (stage) => setDeleteTarget(stage),
+    cancelDelete: () => setDeleteTarget(null),
+    deleteStage: () => deleteMutation.mutate(deleteTarget._id),
+    isDeleting: deleteMutation.isPending,
+    toggleActive: (stage) => toggleMutation.mutate({ id: stage._id, data: { isActive: !stage.isActive } }),
+    toggleVisible: (stage) => toggleMutation.mutate({ id: stage._id, data: { isVisible: !stage.isVisible } }),
   };
 }

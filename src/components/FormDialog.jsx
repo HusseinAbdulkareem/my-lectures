@@ -8,6 +8,7 @@ export default function FormDialog({
   onSubmit,
   submitLabel = "حفظ",
   cancelLabel = "إلغاء",
+  isSubmitting = false,
   children,
 }) {
   return (
@@ -26,11 +27,12 @@ export default function FormDialog({
               variant="outline"
               className="sm:min-w-24"
               onClick={() => onOpenChange(false)}
+              disabled={isSubmitting}
             >
               {cancelLabel}
             </Button>
-            <Button type="submit" className="sm:min-w-24">
-              {submitLabel}
+            <Button type="submit" className="sm:min-w-24" disabled={isSubmitting}>
+              {isSubmitting ? "جاري الحفظ..." : submitLabel}
             </Button>
           </div>
         </form>
