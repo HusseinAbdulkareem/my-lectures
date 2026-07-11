@@ -11,10 +11,14 @@ import {
   CreditCard,
   Bell,
   Settings,
+  Upload,
+  CircleHelp,
+  History,
 } from "lucide-react";
 
 import UsersIcon from "@/assets/icons/users.svg?react";
 import BarChartIcon from "@/assets/icons/bar-chart.svg?react";
+import { DASHBOARD_ROLES } from "@/lib/permissions";
 
 const DashboardPage = lazy(() => import("@/pages/Dashboard/Dashboard"));
 const UsersPage = lazy(() => import("@/pages/UsersPage/UsersPage"));
@@ -46,6 +50,7 @@ const HandleRoutes = () => {
       icon: LayoutDashboard,
       name: "الرئيسية",
       group: "الرئيسية",
+      module: "dashboard",
     },
 
     // الشؤون الأكاديمية
@@ -55,6 +60,7 @@ const HandleRoutes = () => {
       icon: Layers,
       name: "المراحل الدراسية",
       group: "الأكاديمية",
+      module: "stages",
     },
     {
       path: "/subjects",
@@ -62,6 +68,7 @@ const HandleRoutes = () => {
       icon: BookOpen,
       name: "المواد الدراسية",
       group: "الأكاديمية",
+      module: "subjects",
     },
     {
       path: "/lectures",
@@ -69,6 +76,15 @@ const HandleRoutes = () => {
       icon: Video,
       name: "المحاضرات",
       group: "الأكاديمية",
+      module: "lectures",
+    },
+    {
+      path: "/uploads",
+      component: LecturesPage,
+      icon: Upload,
+      name: "الملفات المرفوعة",
+      group: "الأكاديمية",
+      module: "uploads",
     },
     {
       path: "/quizzes",
@@ -76,6 +92,27 @@ const HandleRoutes = () => {
       icon: ClipboardList,
       name: "الاختبارات",
       group: "الأكاديمية",
+      module: "quizzes",
+    },
+    {
+      path: "/questions",
+      component: QuizzesPage,
+      icon: CircleHelp,
+      name: "الأسئلة",
+      group: "الأكاديمية",
+      module: "questions",
+      sidebarRoles: [DASHBOARD_ROLES.DOCTOR],
+      initialView: "quizzes",
+    },
+    {
+      path: "/attempts",
+      component: QuizzesPage,
+      icon: History,
+      name: "المحاولات",
+      group: "الأكاديمية",
+      module: "attempts",
+      sidebarRoles: [DASHBOARD_ROLES.DOCTOR],
+      initialView: "attempts",
     },
 
     // الأشخاص
@@ -85,6 +122,7 @@ const HandleRoutes = () => {
       icon: GraduationCap,
       name: "الطلاب",
       group: "الأشخاص",
+      module: "students",
     },
     {
       path: "/doctors",
@@ -92,6 +130,7 @@ const HandleRoutes = () => {
       icon: Stethoscope,
       name: "المدرسون",
       group: "الأشخاص",
+      module: "doctors",
     },
     {
       path: "/users",
@@ -99,6 +138,8 @@ const HandleRoutes = () => {
       icon: UsersIcon,
       name: "المستخدمون",
       group: "الأشخاص",
+      module: "users",
+      sidebarRoles: [],
     },
 
     // الإدارة
@@ -108,6 +149,7 @@ const HandleRoutes = () => {
       icon: CreditCard,
       name: "الاشتراكات",
       group: "الإدارة",
+      module: "subscriptions",
     },
     {
       path: "/notifications",
@@ -115,6 +157,7 @@ const HandleRoutes = () => {
       icon: Bell,
       name: "الإشعارات",
       group: "الإدارة",
+      module: "notifications",
     },
 
     // النظام
@@ -124,6 +167,7 @@ const HandleRoutes = () => {
       icon: Settings,
       name: "الإعدادات",
       group: "النظام",
+      module: "settings",
     },
 
     // مخفي من السايد بار

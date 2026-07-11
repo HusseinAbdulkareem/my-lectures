@@ -21,10 +21,12 @@ import {
 } from "@/components/ui/sidebar";
 import { Context } from "@/hooks/Context";
 import React from "react";
+import { canAccessModule } from "@/lib/permissions";
 
 export function NavUser() {
   const { isMobile } = useSidebar();
   const { userToken, setUserToken, removeToken } = React.useContext(Context);
+  const canAccessSettings = canAccessModule(userToken, "settings");
   const handleLogout = () => {
     removeToken();
     setUserToken(null);
@@ -76,14 +78,17 @@ export function NavUser() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
 
-            <DropdownMenuItem asChild>
-              <Link to="/settings">
-                <Settings />
-                الإعدادات
-              </Link>
-            </DropdownMenuItem>
-
-            <DropdownMenuSeparator />
+            {canAccessSettings && (
+              <>
+                <DropdownMenuItem asChild>
+                  <Link to="/settings">
+                    <Settings />
+                    الإعدادات
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
 
             <DropdownMenuItem onClick={handleLogout}>
               <LogOut />

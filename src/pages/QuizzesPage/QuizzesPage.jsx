@@ -17,8 +17,8 @@ import AttemptsTable from "@/features/quizzes/components/AttemptsTable";
 import AttemptDetailsModal from "@/features/quizzes/components/AttemptDetailsModal";
 import { useQuizzes } from "./useQuizzes";
 
-export default function QuizzesPage() {
-  const page = useQuizzes();
+export default function QuizzesPage({ initialView }) {
+  const page = useQuizzes(initialView);
   if (page.view === "quizzes" && page.isError) return <Error message={page.error?.message} onRetry={page.refetch} />;
   if (page.view === "attempts" && page.isAttemptsError) return <Error message={page.attemptsError?.message} onRetry={page.refetchAttempts} />;
 

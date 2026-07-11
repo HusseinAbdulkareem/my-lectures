@@ -11,12 +11,12 @@ const ALL = "all";
 const BOOLEAN_FILTER = { all: undefined, true: true, false: false };
 const buildSort = (sort) => (sort.direction === "desc" ? `-${sort.field}` : sort.field);
 
-export function useQuizzes() {
+export function useQuizzes(initialView = "quizzes") {
   const api = useAxios();
   const queryClient = useQueryClient();
   const { can } = usePermissions();
 
-  const [view, setView] = useState("quizzes");
+  const [view, setView] = useState(initialView);
   const [search, setSearchRaw] = useState("");
   const [stage, setStageRaw] = useState(ALL);
   const [subject, setSubjectRaw] = useState(ALL);
