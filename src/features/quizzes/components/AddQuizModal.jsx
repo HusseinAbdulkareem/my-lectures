@@ -1,69 +1,11 @@
-import { useState } from "react";
+import { useEffect } from "react";
+import { useForm } from "react-hook-form";
 import FormDialog from "@/components/FormDialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import QuizFormFields from "./QuizFormFields";
+import { getQuizPayload, quizDefaultValues } from "@/pages/QuizzesPage/schema";
 
-const SUBJECTS = ["الرياضيات", "الفيزياء", "الكيمياء", "الأحياء", "البرمجة"];
-
-export default function AddQuizModal({ open, onClose, onAdd }) {
-  const [form, setForm] = useState({ title: "", subject: SUBJECTS[0], questionsCount: "", duration: "" });
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!form.title) return;
-    onAdd({
-      ...form,
-      questionsCount: Number(form.questionsCount) || 0,
-      duration: Number(form.duration) || 0,
-    });
-    setForm({ title: "", subject: SUBJECTS[0], questionsCount: "", duration: "" });
-  };
-
-  return (
-    <FormDialog open={open} onOpenChange={onClose} title="إضافة اختبار جديد" onSubmit={handleSubmit} submitLabel="إضافة">
-      <div className="space-y-2">
-        <Label>عنوان الاختبار</Label>
-        <Input
-          placeholder="أدخل عنوان الاختبار"
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label>المادة</Label>
-        <Select value={form.subject} onValueChange={(v) => setForm({ ...form, subject: v })}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {SUBJECTS.map((s) => (
-              <SelectItem key={s} value={s}>{s}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="space-y-2">
-        <Label>عدد الأسئلة</Label>
-        <Input
-          type="number"
-          min="0"
-          value={form.questionsCount}
-          onChange={(e) => setForm({ ...form, questionsCount: e.target.value })}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label>المدة (دقيقة)</Label>
-        <Input
-          type="number"
-          min="0"
-          value={form.duration}
-          onChange={(e) => setForm({ ...form, duration: e.target.value })}
-        />
-      </div>
-    </FormDialog>
-  );
+export default function AddQuizModal({ open, onClose, onAdd, isSubmitting, stages, subjects, lectures }) {
+  const { register, handleSubmit, control, watch, setValue, reset, formState: { errors } } = useForm({ defaultValues: quizDefaultValues });
+  useEffect(() => { if (open) reset(quizDefaultValues); }, [open, reset]);
+  return <FormDialog open={open} onOpenChange={onClose} title="إضافة اختبار جديد" onSubmit={handleSubmit((values) => onAdd(getQuizPayload(values)))} submitLabel="إضافة" isSubmitting={isSubmitting}><QuizFormFields register={register} control={control} watch={watch} setValue={setValue} errors={errors} stages={stages} subjects={subjects} lectures={lectures} /></FormDialog>;
 }
