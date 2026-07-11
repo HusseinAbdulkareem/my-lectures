@@ -32,16 +32,16 @@ export function useStages() {
     sort: buildSort(sort),
   };
 
-  const query = useQuery({
-    queryKey: ["stages", queryParams],
-    queryFn: () => request(api, { method: "get", url: "/stages", params: queryParams }),
-    placeholderData: (prev) => prev,
-  });
-
   const setSearch = (value) => {
     setSearchRaw(value);
     setPage(1);
   };
+
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ["stages", queryParams],
+    queryFn: () => request(api, { method: "get", url: "/stages", params: queryParams }),
+    placeholderData: (prev) => prev,
+  });
   const setStatus = (value) => {
     setStatusRaw(value);
     setPage(1);
@@ -55,39 +55,37 @@ export function useStages() {
     setPage(1);
   };
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["stages"] });
-
-  const createMutation = useMutation({
+  const { mutate: addStage, isPending: isAdding } = useMutation({
     mutationFn: (data) => request(api, { method: "post", url: "/stages", data }),
     onSuccess: () => {
       toast.success("تم إضافة المرحلة بنجاح");
       setShowAddModal(false);
-      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["stages"] });
     },
     onError: (err) => toast.error(err.message),
   });
 
-  const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/stages/${id}`, data }),
+  const { mutate: updateStage, isPending: isUpdating } = useMutation({
+    mutationFn: (data) => request(api, { method: "patch", url: `/stages/${editTarget._id}`, data }),
     onSuccess: () => {
       toast.success("تم تحديث المرحلة بنجاح");
       setEditTarget(null);
-      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["stages"] });
     },
     onError: (err) => toast.error(err.message),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (id) => request(api, { method: "delete", url: `/stages/${id}` }),
+  const { mutate: deleteStage, isPending: isDeleting } = useMutation({
+    mutationFn: () => request(api, { method: "delete", url: `/stages/${deleteTarget._id}` }),
     onSuccess: () => {
       toast.success("تم حذف المرحلة بنجاح");
       setDeleteTarget(null);
-      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["stages"] });
     },
     onError: (err) => toast.error(err.message),
   });
 
-  const toggleMutation = useMutation({
+  const { mutate: toggleStage } = useMutation({
     mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/stages/${id}`, data }),
     onMutate: async ({ id, data }) => {
       await queryClient.cancelQueries({ queryKey: ["stages"] });
@@ -104,16 +102,16 @@ export function useStages() {
       context?.previous?.forEach(([key, value]) => queryClient.setQueryData(key, value));
       toast.error(err.message);
     },
-    onSettled: invalidate,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["stages"] }),
   });
 
   return {
-    stages: query.data?.data ?? [],
-    totalCount: query.data?.meta?.totalResults ?? 0,
-    isLoading: query.isLoading,
-    isError: query.isError,
-    error: query.error,
-    refetch: query.refetch,
+    stages: data?.data ?? [],
+    totalCount: data?.meta?.totalResults ?? 0,
+    isLoading,
+    isError,
+    error,
+    refetch,
     search,
     setSearch,
     status,
@@ -121,22 +119,22 @@ export function useStages() {
     sort,
     setSortField,
     page,
-    totalPages: query.data?.meta?.totalPages || 1,
+    totalPages: data?.meta?.totalPages || 1,
     setPage,
     showAddModal,
     setShowAddModal,
-    addStage: (form) => createMutation.mutate(form),
-    isAdding: createMutation.isPending,
+    addStage,
+    isAdding,
     editTarget,
     setEditTarget,
-    updateStage: (form) => updateMutation.mutate({ id: editTarget._id, data: form }),
-    isUpdating: updateMutation.isPending,
+    updateStage,
+    isUpdating,
     deleteTarget,
-    confirmDelete: (stage) => setDeleteTarget(stage),
+    confirmDelete: setDeleteTarget,
     cancelDelete: () => setDeleteTarget(null),
-    deleteStage: () => deleteMutation.mutate(deleteTarget._id),
-    isDeleting: deleteMutation.isPending,
-    toggleActive: (stage) => toggleMutation.mutate({ id: stage._id, data: { isActive: !stage.isActive } }),
-    toggleVisible: (stage) => toggleMutation.mutate({ id: stage._id, data: { isVisible: !stage.isVisible } }),
+    deleteStage,
+    isDeleting,
+    toggleActive: (stage) => toggleStage({ id: stage._id, data: { isActive: !stage.isActive } }),
+    toggleVisible: (stage) => toggleStage({ id: stage._id, data: { isVisible: !stage.isVisible } }),
   };
 }

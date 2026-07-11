@@ -34,16 +34,16 @@ export function useSubjects() {
     sort: buildSort(sort),
   };
 
-  const query = useQuery({
-    queryKey: ["subjects", queryParams],
-    queryFn: () => request(api, { method: "get", url: "/subjects", params: queryParams }),
-    placeholderData: (prev) => prev,
-  });
-
   const setSearch = (value) => {
     setSearchRaw(value);
     setPage(1);
   };
+
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ["subjects", queryParams],
+    queryFn: () => request(api, { method: "get", url: "/subjects", params: queryParams }),
+    placeholderData: (prev) => prev,
+  });
   const setStage = (value) => {
     setStageRaw(value);
     setPage(1);
@@ -61,39 +61,37 @@ export function useSubjects() {
     setPage(1);
   };
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["subjects"] });
-
-  const createMutation = useMutation({
+  const { mutate: addSubject, isPending: isAdding } = useMutation({
     mutationFn: (data) => request(api, { method: "post", url: "/subjects", data }),
     onSuccess: () => {
       toast.success("تم إضافة المادة بنجاح");
       setShowAddModal(false);
-      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["subjects"] });
     },
     onError: (err) => toast.error(err.message),
   });
 
-  const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/subjects/${id}`, data }),
+  const { mutate: updateSubject, isPending: isUpdating } = useMutation({
+    mutationFn: (data) => request(api, { method: "patch", url: `/subjects/${editTarget._id}`, data }),
     onSuccess: () => {
       toast.success("تم تحديث المادة بنجاح");
       setEditTarget(null);
-      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["subjects"] });
     },
     onError: (err) => toast.error(err.message),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (id) => request(api, { method: "delete", url: `/subjects/${id}` }),
+  const { mutate: deleteSubject, isPending: isDeleting } = useMutation({
+    mutationFn: () => request(api, { method: "delete", url: `/subjects/${deleteTarget._id}` }),
     onSuccess: () => {
       toast.success("تم حذف المادة بنجاح");
       setDeleteTarget(null);
-      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["subjects"] });
     },
     onError: (err) => toast.error(err.message),
   });
 
-  const toggleMutation = useMutation({
+  const { mutate: toggleSubject } = useMutation({
     mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/subjects/${id}`, data }),
     onMutate: async ({ id, data }) => {
       await queryClient.cancelQueries({ queryKey: ["subjects"] });
@@ -110,16 +108,16 @@ export function useSubjects() {
       context?.previous?.forEach(([key, value]) => queryClient.setQueryData(key, value));
       toast.error(err.message);
     },
-    onSettled: invalidate,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["subjects"] }),
   });
 
   return {
-    subjects: query.data?.data ?? [],
-    totalCount: query.data?.meta?.totalResults ?? 0,
-    isLoading: query.isLoading,
-    isError: query.isError,
-    error: query.error,
-    refetch: query.refetch,
+    subjects: data?.data ?? [],
+    totalCount: data?.meta?.totalResults ?? 0,
+    isLoading,
+    isError,
+    error,
+    refetch,
     search,
     setSearch,
     stage,
@@ -129,22 +127,22 @@ export function useSubjects() {
     sort,
     setSortField,
     page,
-    totalPages: query.data?.meta?.totalPages || 1,
+    totalPages: data?.meta?.totalPages || 1,
     setPage,
     showAddModal,
     setShowAddModal,
-    addSubject: (form) => createMutation.mutate(form),
-    isAdding: createMutation.isPending,
+    addSubject,
+    isAdding,
     editTarget,
     setEditTarget,
-    updateSubject: (form) => updateMutation.mutate({ id: editTarget._id, data: form }),
-    isUpdating: updateMutation.isPending,
+    updateSubject,
+    isUpdating,
     deleteTarget,
-    confirmDelete: (subject) => setDeleteTarget(subject),
+    confirmDelete: setDeleteTarget,
     cancelDelete: () => setDeleteTarget(null),
-    deleteSubject: () => deleteMutation.mutate(deleteTarget._id),
-    isDeleting: deleteMutation.isPending,
-    toggleActive: (subject) => toggleMutation.mutate({ id: subject._id, data: { isActive: !subject.isActive } }),
-    toggleVisible: (subject) => toggleMutation.mutate({ id: subject._id, data: { isVisible: !subject.isVisible } }),
+    deleteSubject,
+    isDeleting,
+    toggleActive: (subject) => toggleSubject({ id: subject._id, data: { isActive: !subject.isActive } }),
+    toggleVisible: (subject) => toggleSubject({ id: subject._id, data: { isVisible: !subject.isVisible } }),
   };
 }

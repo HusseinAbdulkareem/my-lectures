@@ -34,16 +34,16 @@ export function useDoctors() {
     sort: buildSort(sort),
   };
 
-  const query = useQuery({
-    queryKey: ["doctors", queryParams],
-    queryFn: () => request(api, { method: "get", url: "/doctors", params: queryParams }),
-    placeholderData: (prev) => prev,
-  });
-
   const setSearch = (value) => {
     setSearchRaw(value);
     setPage(1);
   };
+
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ["doctors", queryParams],
+    queryFn: () => request(api, { method: "get", url: "/doctors", params: queryParams }),
+    placeholderData: (prev) => prev,
+  });
   const setSubject = (value) => {
     setSubjectRaw(value);
     setPage(1);
@@ -61,39 +61,37 @@ export function useDoctors() {
     setPage(1);
   };
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["doctors"] });
-
-  const createMutation = useMutation({
+  const { mutate: addDoctor, isPending: isAdding } = useMutation({
     mutationFn: (data) => request(api, { method: "post", url: "/doctors", data }),
     onSuccess: () => {
       toast.success("تم إضافة المدرس بنجاح");
       setShowAddModal(false);
-      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["doctors"] });
     },
     onError: (err) => toast.error(err.message),
   });
 
-  const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/doctors/${id}`, data }),
+  const { mutate: updateDoctor, isPending: isUpdating } = useMutation({
+    mutationFn: (data) => request(api, { method: "patch", url: `/doctors/${editTarget._id}`, data }),
     onSuccess: () => {
       toast.success("تم تحديث بيانات المدرس بنجاح");
       setEditTarget(null);
-      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["doctors"] });
     },
     onError: (err) => toast.error(err.message),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (id) => request(api, { method: "delete", url: `/doctors/${id}` }),
+  const { mutate: deleteDoctor, isPending: isDeleting } = useMutation({
+    mutationFn: () => request(api, { method: "delete", url: `/doctors/${deleteTarget._id}` }),
     onSuccess: () => {
       toast.success("تم حذف المدرس بنجاح");
       setDeleteTarget(null);
-      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["doctors"] });
     },
     onError: (err) => toast.error(err.message),
   });
 
-  const toggleMutation = useMutation({
+  const { mutate: toggleDoctor } = useMutation({
     mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/doctors/${id}`, data }),
     onMutate: async ({ id, data }) => {
       await queryClient.cancelQueries({ queryKey: ["doctors"] });
@@ -110,16 +108,16 @@ export function useDoctors() {
       context?.previous?.forEach(([key, value]) => queryClient.setQueryData(key, value));
       toast.error(err.message);
     },
-    onSettled: invalidate,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["doctors"] }),
   });
 
   return {
-    doctors: query.data?.data ?? [],
-    totalCount: query.data?.meta?.totalResults ?? 0,
-    isLoading: query.isLoading,
-    isError: query.isError,
-    error: query.error,
-    refetch: query.refetch,
+    doctors: data?.data ?? [],
+    totalCount: data?.meta?.totalResults ?? 0,
+    isLoading,
+    isError,
+    error,
+    refetch,
     search,
     setSearch,
     subject,
@@ -129,22 +127,22 @@ export function useDoctors() {
     sort,
     setSortField,
     page,
-    totalPages: query.data?.meta?.totalPages || 1,
+    totalPages: data?.meta?.totalPages || 1,
     setPage,
     showAddModal,
     setShowAddModal,
-    addDoctor: (form) => createMutation.mutate(form),
-    isAdding: createMutation.isPending,
+    addDoctor,
+    isAdding,
     editTarget,
     setEditTarget,
-    updateDoctor: (form) => updateMutation.mutate({ id: editTarget._id, data: form }),
-    isUpdating: updateMutation.isPending,
+    updateDoctor,
+    isUpdating,
     deleteTarget,
-    confirmDelete: (doctor) => setDeleteTarget(doctor),
+    confirmDelete: setDeleteTarget,
     cancelDelete: () => setDeleteTarget(null),
-    deleteDoctor: () => deleteMutation.mutate(deleteTarget._id),
-    isDeleting: deleteMutation.isPending,
-    toggleActive: (doctor) => toggleMutation.mutate({ id: doctor._id, data: { isActive: !doctor.isActive } }),
-    toggleVisible: (doctor) => toggleMutation.mutate({ id: doctor._id, data: { isVisible: !doctor.isVisible } }),
+    deleteDoctor,
+    isDeleting,
+    toggleActive: (doctor) => toggleDoctor({ id: doctor._id, data: { isActive: !doctor.isActive } }),
+    toggleVisible: (doctor) => toggleDoctor({ id: doctor._id, data: { isVisible: !doctor.isVisible } }),
   };
 }
