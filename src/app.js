@@ -1,6 +1,7 @@
 const path = require("path");
 
 const express = require("express");
+const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const swaggerUi = require("swagger-ui-express");
@@ -31,6 +32,38 @@ const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
 
+const configuredOrigins = (process.env.CORS_ORIGIN || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const isAllowedOrigin = (origin) => {
+  if (!origin || configuredOrigins.includes(origin)) {
+    return true;
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    try {
+      const url = new URL(origin);
+      return url.protocol === "http:" && url.hostname === "localhost" && Boolean(url.port);
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+};
+
+const corsOptions = {
+  origin(origin, callback) {
+    callback(null, isAllowedOrigin(origin));
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+};
+
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use(helmet());
 app.use(morgan("common"));
