@@ -1,12 +1,49 @@
 import axios from "axios";
 
 const AUTH_EXEMPT_PATHS = ["/auth/login", "/auth/register", "/auth/refresh"];
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5050/api";
+
+export const AUTH_TOKENS_UPDATED_EVENT = "dashboard:auth-tokens-updated";
+export const SESSION_EXPIRED_EVENT = "dashboard:session-expired";
+
+let refreshPromise = null;
+let sessionExpirationStarted = false;
+
+const expireSession = () => {
+  if (sessionExpirationStarted) return;
+  sessionExpirationStarted = true;
+  localStorage.removeItem("token");
+  localStorage.removeItem("refreshToken");
+  localStorage.removeItem("user");
+  window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+
+  if (window.location.pathname !== "/session-expired") {
+    window.location.href = "/session-expired";
+  }
+};
+
+const refreshAccessToken = async () => {
+  const refreshToken = localStorage.getItem("refreshToken");
+  if (!refreshToken) throw new Error("Missing refresh token");
+
+  const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
+  if (!data?.success) throw new Error(data?.message || "Token refresh failed");
+
+  const auth = data.data;
+  localStorage.setItem("token", auth.accessToken);
+  localStorage.setItem("refreshToken", auth.refreshToken);
+  localStorage.setItem("user", JSON.stringify(auth.user));
+  window.dispatchEvent(new CustomEvent(AUTH_TOKENS_UPDATED_EVENT, { detail: auth }));
+  sessionExpirationStarted = false;
+
+  return auth.accessToken;
+};
 
 export const useAxios = () => {
   const token = localStorage.getItem("token");
 
   const api = axios.create({
-    baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:5050/api",
+    baseURL: API_BASE_URL,
 
     headers: {
       "Content-Type": "application/json",
@@ -34,21 +71,45 @@ export const useAxios = () => {
   );
 
   api.interceptors.response.use(
-    (response) => {
+    async (response) => {
       const isExempt = AUTH_EXEMPT_PATHS.some((path) => response.config.url?.includes(path));
-      if (response.status === 401 && !isExempt) {
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-        if (window.location.pathname !== "/session-expired") {
-          window.location.href = "/session-expired";
-        }
+      if (response.status !== 401 || isExempt) return response;
+
+      const originalRequest = response.config;
+      if (originalRequest._retry) {
+        throw new Error(response.data?.message || "Session expired");
       }
-      return response;
+
+      originalRequest._retry = true;
+
+      try {
+        if (!refreshPromise) {
+          refreshPromise = refreshAccessToken()
+            .catch((error) => {
+              expireSession();
+              throw error;
+            })
+            .finally(() => {
+              refreshPromise = null;
+            });
+        }
+
+        const accessToken = await refreshPromise;
+        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        return api(originalRequest);
+      } catch (error) {
+        expireSession();
+        throw error;
+      }
     },
     (error) => Promise.reject(error),
   );
 
   return api;
+};
+
+export const resetSessionExpiration = () => {
+  sessionExpirationStarted = false;
 };
 
 export async function request(api, { method = "get", url, params, data }) {

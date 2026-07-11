@@ -25,10 +25,11 @@ import { canAccessModule } from "@/lib/permissions";
 
 export function NavUser() {
   const { isMobile } = useSidebar();
-  const { userToken, setUserToken, removeToken } = React.useContext(Context);
+  const { userToken, setUserToken, removeToken, removeRefreshToken } = React.useContext(Context);
   const canAccessSettings = canAccessModule(userToken, "settings");
   const handleLogout = () => {
     removeToken();
+    removeRefreshToken();
     setUserToken(null);
   };
 

@@ -1,13 +1,13 @@
 import { useContext, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { useAxios, request } from "@/lib/axios";
+import { resetSessionExpiration, useAxios, request } from "@/lib/axios";
 import { Context } from "@/hooks/Context";
 
 export function useLogin() {
   const api = useAxios();
   const navigate = useNavigate();
-  const { setToken, setUserToken } = useContext(Context);
+  const { setToken, setRefreshToken, setUserToken } = useContext(Context);
 
   const [form, setForm] = useState({ email: "", password: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -30,7 +30,9 @@ export function useLogin() {
       });
 
       setToken(data.accessToken);
+      setRefreshToken(data.refreshToken);
       setUserToken(data.user);
+      resetSessionExpiration();
       toast.success("تم تسجيل الدخول بنجاح");
       navigate("/", { replace: true });
     } catch (err) {

@@ -5,12 +5,13 @@ import Login from "@/pages/Login/Login";
 import { Route, Routes, Navigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { canAccessDashboard } from "@/lib/permissions";
+import { SESSION_EXPIRED_EVENT } from "@/lib/axios";
 
 const SessionExpired = lazy(() => import("@/pages/SessionExpired/SessionExpired"));
 const AccessDenied = lazy(() => import("@/pages/AccessDenied/AccessDenied"));
 
 function App() {
-  const { token, userToken, removeToken, removeUserToken } = useContext(Context);
+  const { token, userToken, removeToken, removeRefreshToken, removeUserToken } = useContext(Context);
   const queryClient = useQueryClient();
   const hasDashboardAccess = token && canAccessDashboard(userToken);
 
@@ -18,9 +19,16 @@ function App() {
     if (token && userToken && !canAccessDashboard(userToken)) {
       queryClient.clear();
       removeToken();
+      removeRefreshToken();
       removeUserToken();
     }
-  }, [token, userToken, queryClient, removeToken, removeUserToken]);
+  }, [token, userToken, queryClient, removeToken, removeRefreshToken, removeUserToken]);
+
+  useEffect(() => {
+    const clearProtectedState = () => queryClient.clear();
+    window.addEventListener(SESSION_EXPIRED_EVENT, clearProtectedState);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, clearProtectedState);
+  }, [queryClient]);
 
   return (
     <Routes>
