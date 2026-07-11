@@ -9,11 +9,6 @@ const STATUS_TO_ACTIVE = { "الكل": undefined, "نشط": true, "غير نشط
 
 const buildSort = (sort) => (sort.direction === "desc" ? `-${sort.field}` : sort.field);
 
-const listSubjects = (api, params) => request(api, { method: "get", url: "/subjects", params });
-const createSubject = (api, data) => request(api, { method: "post", url: "/subjects", data });
-const updateSubject = (api, id, data) => request(api, { method: "patch", url: `/subjects/${id}`, data });
-const deleteSubject = (api, id) => request(api, { method: "delete", url: `/subjects/${id}` });
-
 export function useSubjects() {
   const api = useAxios();
   const queryClient = useQueryClient();
@@ -41,7 +36,7 @@ export function useSubjects() {
 
   const query = useQuery({
     queryKey: ["subjects", queryParams],
-    queryFn: () => listSubjects(api, queryParams),
+    queryFn: () => request(api, { method: "get", url: "/subjects", params: queryParams }),
     placeholderData: (prev) => prev,
   });
 
@@ -69,7 +64,7 @@ export function useSubjects() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["subjects"] });
 
   const createMutation = useMutation({
-    mutationFn: (data) => createSubject(api, data),
+    mutationFn: (data) => request(api, { method: "post", url: "/subjects", data }),
     onSuccess: () => {
       toast.success("تم إضافة المادة بنجاح");
       setShowAddModal(false);
@@ -79,7 +74,7 @@ export function useSubjects() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => updateSubject(api, id, data),
+    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/subjects/${id}`, data }),
     onSuccess: () => {
       toast.success("تم تحديث المادة بنجاح");
       setEditTarget(null);
@@ -89,7 +84,7 @@ export function useSubjects() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => deleteSubject(api, id),
+    mutationFn: (id) => request(api, { method: "delete", url: `/subjects/${id}` }),
     onSuccess: () => {
       toast.success("تم حذف المادة بنجاح");
       setDeleteTarget(null);
@@ -99,7 +94,7 @@ export function useSubjects() {
   });
 
   const toggleMutation = useMutation({
-    mutationFn: ({ id, data }) => updateSubject(api, id, data),
+    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/subjects/${id}`, data }),
     onMutate: async ({ id, data }) => {
       await queryClient.cancelQueries({ queryKey: ["subjects"] });
       const previous = queryClient.getQueriesData({ queryKey: ["subjects"] });

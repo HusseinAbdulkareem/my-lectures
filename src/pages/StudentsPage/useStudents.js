@@ -9,12 +9,6 @@ const STATUS_TO_ACTIVE = { "الكل": undefined, "نشط": true, "غير نشط
 
 const buildSort = (sort) => (sort.direction === "desc" ? `-${sort.field}` : sort.field);
 
-const listStudents = (api, params) => request(api, { method: "get", url: "/students", params });
-const createStudent = (api, data) => request(api, { method: "post", url: "/students", data });
-const updateStudent = (api, id, data) => request(api, { method: "patch", url: `/students/${id}`, data });
-const deleteStudent = (api, id) => request(api, { method: "delete", url: `/students/${id}` });
-const registerStudentAccount = (api, data) => request(api, { method: "post", url: "/auth/register", data });
-
 export function useStudents() {
   const api = useAxios();
   const queryClient = useQueryClient();
@@ -42,7 +36,7 @@ export function useStudents() {
 
   const query = useQuery({
     queryKey: ["students", queryParams],
-    queryFn: () => listStudents(api, queryParams),
+    queryFn: () => request(api, { method: "get", url: "/students", params: queryParams }),
     placeholderData: (prev) => prev,
   });
 
@@ -73,13 +67,21 @@ export function useStudents() {
     mutationFn: async ({ accountName, email, password, ...studentData }) => {
       let account;
       try {
-        account = await registerStudentAccount(api, { name: accountName, email, password });
+        account = await request(api, {
+          method: "post",
+          url: "/auth/register",
+          data: { name: accountName, email, password },
+        });
       } catch (err) {
         throw new Error(`فشل إنشاء حساب الدخول: ${err.message}`);
       }
 
       try {
-        return await createStudent(api, { ...studentData, user: account.data.user._id });
+        return await request(api, {
+          method: "post",
+          url: "/students",
+          data: { ...studentData, user: account.data.user._id },
+        });
       } catch (err) {
         throw new Error(
           `تم إنشاء الحساب، لكن فشل إنشاء الملف الأكاديمي: ${err.message}`,
@@ -95,7 +97,7 @@ export function useStudents() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => updateStudent(api, id, data),
+    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/students/${id}`, data }),
     onSuccess: () => {
       toast.success("تم تحديث بيانات الطالب بنجاح");
       setEditTarget(null);
@@ -105,7 +107,7 @@ export function useStudents() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => deleteStudent(api, id),
+    mutationFn: (id) => request(api, { method: "delete", url: `/students/${id}` }),
     onSuccess: () => {
       toast.success("تم حذف الطالب بنجاح");
       setDeleteTarget(null);
@@ -115,7 +117,7 @@ export function useStudents() {
   });
 
   const toggleMutation = useMutation({
-    mutationFn: ({ id, data }) => updateStudent(api, id, data),
+    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/students/${id}`, data }),
     onMutate: async ({ id, data }) => {
       await queryClient.cancelQueries({ queryKey: ["students"] });
       const previous = queryClient.getQueriesData({ queryKey: ["students"] });

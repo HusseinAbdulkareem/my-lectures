@@ -9,11 +9,6 @@ const STATUS_TO_ACTIVE = { "الكل": undefined, "نشط": true, "غير نشط
 
 const buildSort = (sort) => (sort.direction === "desc" ? `-${sort.field}` : sort.field);
 
-const listDoctors = (api, params) => request(api, { method: "get", url: "/doctors", params });
-const createDoctor = (api, data) => request(api, { method: "post", url: "/doctors", data });
-const updateDoctor = (api, id, data) => request(api, { method: "patch", url: `/doctors/${id}`, data });
-const deleteDoctor = (api, id) => request(api, { method: "delete", url: `/doctors/${id}` });
-
 export function useDoctors() {
   const api = useAxios();
   const queryClient = useQueryClient();
@@ -41,7 +36,7 @@ export function useDoctors() {
 
   const query = useQuery({
     queryKey: ["doctors", queryParams],
-    queryFn: () => listDoctors(api, queryParams),
+    queryFn: () => request(api, { method: "get", url: "/doctors", params: queryParams }),
     placeholderData: (prev) => prev,
   });
 
@@ -69,7 +64,7 @@ export function useDoctors() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["doctors"] });
 
   const createMutation = useMutation({
-    mutationFn: (data) => createDoctor(api, data),
+    mutationFn: (data) => request(api, { method: "post", url: "/doctors", data }),
     onSuccess: () => {
       toast.success("تم إضافة المدرس بنجاح");
       setShowAddModal(false);
@@ -79,7 +74,7 @@ export function useDoctors() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => updateDoctor(api, id, data),
+    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/doctors/${id}`, data }),
     onSuccess: () => {
       toast.success("تم تحديث بيانات المدرس بنجاح");
       setEditTarget(null);
@@ -89,7 +84,7 @@ export function useDoctors() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => deleteDoctor(api, id),
+    mutationFn: (id) => request(api, { method: "delete", url: `/doctors/${id}` }),
     onSuccess: () => {
       toast.success("تم حذف المدرس بنجاح");
       setDeleteTarget(null);
@@ -99,7 +94,7 @@ export function useDoctors() {
   });
 
   const toggleMutation = useMutation({
-    mutationFn: ({ id, data }) => updateDoctor(api, id, data),
+    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/doctors/${id}`, data }),
     onMutate: async ({ id, data }) => {
       await queryClient.cancelQueries({ queryKey: ["doctors"] });
       const previous = queryClient.getQueriesData({ queryKey: ["doctors"] });

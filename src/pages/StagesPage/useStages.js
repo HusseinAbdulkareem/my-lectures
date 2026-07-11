@@ -9,11 +9,6 @@ const STATUS_TO_ACTIVE = { "الكل": undefined, "نشط": true, "غير نشط
 
 const buildSort = (sort) => (sort.direction === "desc" ? `-${sort.field}` : sort.field);
 
-const listStages = (api, params) => request(api, { method: "get", url: "/stages", params });
-const createStage = (api, data) => request(api, { method: "post", url: "/stages", data });
-const updateStage = (api, id, data) => request(api, { method: "patch", url: `/stages/${id}`, data });
-const deleteStage = (api, id) => request(api, { method: "delete", url: `/stages/${id}` });
-
 export function useStages() {
   const api = useAxios();
   const queryClient = useQueryClient();
@@ -39,7 +34,7 @@ export function useStages() {
 
   const query = useQuery({
     queryKey: ["stages", queryParams],
-    queryFn: () => listStages(api, queryParams),
+    queryFn: () => request(api, { method: "get", url: "/stages", params: queryParams }),
     placeholderData: (prev) => prev,
   });
 
@@ -63,7 +58,7 @@ export function useStages() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["stages"] });
 
   const createMutation = useMutation({
-    mutationFn: (data) => createStage(api, data),
+    mutationFn: (data) => request(api, { method: "post", url: "/stages", data }),
     onSuccess: () => {
       toast.success("تم إضافة المرحلة بنجاح");
       setShowAddModal(false);
@@ -73,7 +68,7 @@ export function useStages() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => updateStage(api, id, data),
+    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/stages/${id}`, data }),
     onSuccess: () => {
       toast.success("تم تحديث المرحلة بنجاح");
       setEditTarget(null);
@@ -83,7 +78,7 @@ export function useStages() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => deleteStage(api, id),
+    mutationFn: (id) => request(api, { method: "delete", url: `/stages/${id}` }),
     onSuccess: () => {
       toast.success("تم حذف المرحلة بنجاح");
       setDeleteTarget(null);
@@ -93,7 +88,7 @@ export function useStages() {
   });
 
   const toggleMutation = useMutation({
-    mutationFn: ({ id, data }) => updateStage(api, id, data),
+    mutationFn: ({ id, data }) => request(api, { method: "patch", url: `/stages/${id}`, data }),
     onMutate: async ({ id, data }) => {
       await queryClient.cancelQueries({ queryKey: ["stages"] });
       const previous = queryClient.getQueriesData({ queryKey: ["stages"] });
