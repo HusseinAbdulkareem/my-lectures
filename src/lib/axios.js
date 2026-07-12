@@ -1,53 +1,38 @@
 import axios from "axios";
+import { authStore } from "@/lib/authStore";
 
 const AUTH_EXEMPT_PATHS = ["/auth/login", "/auth/register", "/auth/refresh"];
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5050/api";
 
-export const AUTH_TOKENS_UPDATED_EVENT = "dashboard:auth-tokens-updated";
-export const SESSION_EXPIRED_EVENT = "dashboard:session-expired";
-
 let refreshPromise = null;
-let sessionExpirationStarted = false;
 
 const expireSession = () => {
-  if (sessionExpirationStarted) return;
-  sessionExpirationStarted = true;
-  localStorage.removeItem("token");
-  localStorage.removeItem("refreshToken");
-  localStorage.removeItem("user");
-  window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
-
-  if (window.location.pathname !== "/session-expired") {
-    window.location.href = "/session-expired";
-  }
+  authStore.expire();
 };
 
 const refreshAccessToken = async () => {
-  const refreshToken = localStorage.getItem("refreshToken");
+  const refreshToken = authStore.getRefreshToken();
   if (!refreshToken) throw new Error("Missing refresh token");
 
   const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
   if (!data?.success) throw new Error(data?.message || "Token refresh failed");
 
   const auth = data.data;
-  localStorage.setItem("token", auth.accessToken);
-  localStorage.setItem("refreshToken", auth.refreshToken);
-  localStorage.setItem("user", JSON.stringify(auth.user));
-  window.dispatchEvent(new CustomEvent(AUTH_TOKENS_UPDATED_EVENT, { detail: auth }));
-  sessionExpirationStarted = false;
+  authStore.setSession({
+    accessToken: auth.accessToken,
+    refreshToken: auth.refreshToken,
+    user: auth.user,
+  });
 
   return auth.accessToken;
 };
 
 export const useAxios = () => {
-  const token = localStorage.getItem("token");
-
   const api = axios.create({
     baseURL: API_BASE_URL,
 
     headers: {
       "Content-Type": "application/json",
-      ...(token && { Authorization: `Bearer ${token}` }),
     },
     validateStatus: function (status) {
       return (
@@ -63,7 +48,7 @@ export const useAxios = () => {
 
   api.interceptors.request.use(
     (config) => {
-      const token = localStorage.getItem("token");
+      const token = authStore.getToken();
       if (token) config.headers.Authorization = `Bearer ${token}`;
       return config;
     },
@@ -106,10 +91,6 @@ export const useAxios = () => {
   );
 
   return api;
-};
-
-export const resetSessionExpiration = () => {
-  sessionExpirationStarted = false;
 };
 
 export async function request(api, { method = "get", url, params, data }) {

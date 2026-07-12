@@ -1,47 +1,61 @@
-import { useContext, lazy, useEffect } from "react";
+import { useContext, lazy, useEffect, useRef } from "react";
 import Layout from "@/components/layout/Layout";
 import { Context } from "@/hooks/Context";
 import Login from "@/pages/Login/Login";
 import { Route, Routes, Navigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { canAccessDashboard } from "@/lib/permissions";
-import { SESSION_EXPIRED_EVENT } from "@/lib/axios";
 
 const SessionExpired = lazy(() => import("@/pages/SessionExpired/SessionExpired"));
 const AccessDenied = lazy(() => import("@/pages/AccessDenied/AccessDenied"));
 
 function App() {
-  const { token, userToken, removeToken, removeRefreshToken, removeUserToken } = useContext(Context);
+  const { token, userToken, sessionExpired, clearSession } = useContext(Context);
   const queryClient = useQueryClient();
-  const hasDashboardAccess = token && canAccessDashboard(userToken);
+  const hasDashboardAccess = Boolean(token) && canAccessDashboard(userToken);
+  const wasAuthenticated = useRef(Boolean(token));
+
+  useEffect(() => {
+    if (!token || !userToken) return;
+
+    console.info("[auth] dashboard access check", {
+      hasToken: true,
+      role: userToken?.role?.name ?? null,
+      permissions: userToken?.role?.permissions ?? [],
+      allowed: canAccessDashboard(userToken),
+    });
+  }, [token, userToken]);
 
   useEffect(() => {
     if (token && userToken && !canAccessDashboard(userToken)) {
-      queryClient.clear();
-      removeToken();
-      removeRefreshToken();
-      removeUserToken();
+      clearSession();
     }
-  }, [token, userToken, queryClient, removeToken, removeRefreshToken, removeUserToken]);
+  }, [token, userToken, clearSession]);
 
   useEffect(() => {
-    const clearProtectedState = () => queryClient.clear();
-    window.addEventListener(SESSION_EXPIRED_EVENT, clearProtectedState);
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, clearProtectedState);
-  }, [queryClient]);
+    if (wasAuthenticated.current && !token) queryClient.clear();
+    wasAuthenticated.current = Boolean(token);
+  }, [token, queryClient]);
 
   return (
     <Routes>
       <Route path="/403" element={<AccessDenied />} />
       {hasDashboardAccess ? (
-        <Route path="/*" element={<Layout />} />
+        <>
+          <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="/session-expired" element={<Navigate to="/" replace />} />
+          <Route path="/*" element={<Layout />} />
+        </>
       ) : token ? (
         <Route path="*" element={<Navigate to="/403" replace />} />
       ) : (
         <>
           <Route path="/login" element={<Login />} />
           <Route path="/session-expired" element={<SessionExpired />} />
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route
+            path="*"
+            element={<Navigate to={sessionExpired ? "/session-expired" : "/login"} replace />}
+          />
         </>
       )}
     </Routes>
