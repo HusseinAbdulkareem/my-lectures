@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { lazy, useContext } from "react";
 import Login from "@/pages/Login/Login";
 import {
   LayoutDashboard,
@@ -18,6 +18,7 @@ import {
 
 import UsersIcon from "@/assets/icons/users.svg?react";
 import BarChartIcon from "@/assets/icons/bar-chart.svg?react";
+import { Context } from "@/hooks/Context";
 import { DASHBOARD_ROLES } from "@/lib/permissions";
 
 const DashboardPage = lazy(() => import("@/pages/Dashboard/Dashboard"));
@@ -41,165 +42,197 @@ const SessionExpired = lazy(
   () => import("@/pages/SessionExpired/SessionExpired"),
 );
 
+// مسارات مشتركة بين كل الأدوار (غير ظاهرة بالسايد بار)
+const HIDDEN_ROUTES = [
+  { path: "/login", component: Login, icon: UsersIcon, name: "تسجيل الدخول", hidden: true },
+  { path: "/403", component: AccessDenied, icon: UsersIcon, name: "غير مصرح", hidden: true },
+  { path: "/maintenance", component: Maintenance, icon: UsersIcon, name: "الصيانة", hidden: true },
+  { path: "/session-expired", component: SessionExpired, icon: UsersIcon, name: "انتهاء الجلسة", hidden: true },
+];
+
 const HandleRoutes = () => {
-  return [
-    //  الصفحة الرئيسية
-    {
-      path: "/",
-      component: DashboardPage,
-      icon: LayoutDashboard,
-      name: "الرئيسية",
-      group: "الرئيسية",
-      module: "dashboard",
-    },
+  const { userToken } = useContext(Context);
+  const role = userToken?.role?.name;
 
-    // الشؤون الأكاديمية
-    {
-      path: "/stages",
-      component: StagesPage,
-      icon: Layers,
-      name: "المراحل الدراسية",
-      group: "الأكاديمية",
-      module: "stages",
-    },
-    {
-      path: "/subjects",
-      component: SubjectsPage,
-      icon: BookOpen,
-      name: "المواد الدراسية",
-      group: "الأكاديمية",
-      module: "subjects",
-    },
-    {
-      path: "/lectures",
-      component: LecturesPage,
-      icon: Video,
-      name: "المحاضرات",
-      group: "الأكاديمية",
-      module: "lectures",
-    },
-    {
-      path: "/uploads",
-      component: LecturesPage,
-      icon: Upload,
-      name: "الملفات المرفوعة",
-      group: "الأكاديمية",
-      module: "uploads",
-    },
-    {
-      path: "/quizzes",
-      component: QuizzesPage,
-      icon: ClipboardList,
-      name: "الاختبارات",
-      group: "الأكاديمية",
-      module: "quizzes",
-    },
-    {
-      path: "/questions",
-      component: QuizzesPage,
-      icon: CircleHelp,
-      name: "الأسئلة",
-      group: "الأكاديمية",
-      module: "questions",
-      sidebarRoles: [DASHBOARD_ROLES.DOCTOR],
-      initialView: "quizzes",
-    },
-    {
-      path: "/attempts",
-      component: QuizzesPage,
-      icon: History,
-      name: "المحاولات",
-      group: "الأكاديمية",
-      module: "attempts",
-      sidebarRoles: [DASHBOARD_ROLES.DOCTOR],
-      initialView: "attempts",
-    },
+  // الإدمن
+  if (role === DASHBOARD_ROLES.ADMIN) {
+    return [
+      {
+        path: "/",
+        component: DashboardPage,
+        icon: LayoutDashboard,
+        name: "الرئيسية",
+        group: "الرئيسية",
+      },
 
-    // الأشخاص
-    {
-      path: "/students",
-      component: StudentsPage,
-      icon: GraduationCap,
-      name: "الطلاب",
-      group: "الأشخاص",
-      module: "students",
-    },
-    {
-      path: "/doctors",
-      component: DoctorsPage,
-      icon: Stethoscope,
-      name: "المدرسون",
-      group: "الأشخاص",
-      module: "doctors",
-    },
-    {
-      path: "/users",
-      component: UsersPage,
-      icon: UsersIcon,
-      name: "المستخدمون",
-      group: "الأشخاص",
-      module: "users",
-      sidebarRoles: [],
-    },
+      // الشؤون الأكاديمية
+      {
+        path: "/stages",
+        component: StagesPage,
+        icon: Layers,
+        name: "المراحل الدراسية",
+        group: "الأكاديمية",
+      },
+      {
+        path: "/subjects",
+        component: SubjectsPage,
+        icon: BookOpen,
+        name: "المواد الدراسية",
+        group: "الأكاديمية",
+      },
+      {
+        path: "/lectures",
+        component: LecturesPage,
+        icon: Video,
+        name: "المحاضرات",
+        group: "الأكاديمية",
+      },
+      {
+        path: "/uploads",
+        component: LecturesPage,
+        icon: Upload,
+        name: "الملفات المرفوعة",
+        group: "الأكاديمية",
+      },
+      {
+        path: "/quizzes",
+        component: QuizzesPage,
+        icon: ClipboardList,
+        name: "الاختبارات",
+        group: "الأكاديمية",
+      },
+      {
+        path: "/questions",
+        component: QuizzesPage,
+        icon: CircleHelp,
+        name: "الأسئلة",
+        group: "الأكاديمية",
+        initialView: "quizzes",
+        hidden: true,
+      },
+      {
+        path: "/attempts",
+        component: QuizzesPage,
+        icon: History,
+        name: "المحاولات",
+        group: "الأكاديمية",
+        initialView: "attempts",
+        hidden: true,
+      },
 
-    // الإدارة
-    {
-      path: "/subscriptions",
-      component: SubscriptionsPage,
-      icon: CreditCard,
-      name: "الاشتراكات",
-      group: "الإدارة",
-      module: "subscriptions",
-    },
-    {
-      path: "/notifications",
-      component: NotificationsPage,
-      icon: Bell,
-      name: "الإشعارات",
-      group: "الإدارة",
-      module: "notifications",
-    },
+      // الأشخاص
+      {
+        path: "/students",
+        component: StudentsPage,
+        icon: GraduationCap,
+        name: "الطلاب",
+        group: "الأشخاص",
+      },
+      {
+        path: "/doctors",
+        component: DoctorsPage,
+        icon: Stethoscope,
+        name: "المدرسون",
+        group: "الأشخاص",
+      },
+      {
+        path: "/users",
+        component: UsersPage,
+        icon: UsersIcon,
+        name: "المستخدمون",
+        group: "الأشخاص",
+        hidden: true,
+      },
 
-    // النظام
-    {
-      path: "/settings",
-      component: SettingsPage,
-      icon: Settings,
-      name: "الإعدادات",
-      group: "النظام",
-      module: "settings",
-    },
+      // الإدارة
+      {
+        path: "/subscriptions",
+        component: SubscriptionsPage,
+        icon: CreditCard,
+        name: "الاشتراكات",
+        group: "الإدارة",
+      },
+      {
+        path: "/notifications",
+        component: NotificationsPage,
+        icon: Bell,
+        name: "الإشعارات",
+        group: "الإدارة",
+      },
 
-    // مخفي من السايد بار
-    {
-      path: "/login",
-      component: Login,
-      icon: UsersIcon,
-      name: "تسجيل الدخول",
-      hidden: true,
-    },
-    {
-      path: "/403",
-      component: AccessDenied,
-      icon: UsersIcon,
-      name: "غير مصرح",
-      hidden: true,
-    },
-    {
-      path: "/maintenance",
-      component: Maintenance,
-      icon: UsersIcon,
-      name: "الصيانة",
-      hidden: true,
-    },
-    {
-      path: "/session-expired",
-      component: SessionExpired,
-      icon: UsersIcon,
-      name: "انتهاء الجلسة",
-      hidden: true,
-    },
-  ];
+      // النظام
+      {
+        path: "/settings",
+        component: SettingsPage,
+        icon: Settings,
+        name: "الإعدادات",
+        group: "النظام",
+      },
+
+      ...HIDDEN_ROUTES,
+    ];
+  }
+
+  // الدكتور
+  if (role === DASHBOARD_ROLES.DOCTOR) {
+    return [
+      {
+        path: "/",
+        component: DashboardPage,
+        icon: LayoutDashboard,
+        name: "الرئيسية",
+        group: "الرئيسية",
+      },
+      {
+        path: "/lectures",
+        component: LecturesPage,
+        icon: Video,
+        name: "المحاضرات",
+        group: "الأكاديمية",
+      },
+      {
+        path: "/uploads",
+        component: LecturesPage,
+        icon: Upload,
+        name: "الملفات المرفوعة",
+        group: "الأكاديمية",
+      },
+      {
+        path: "/quizzes",
+        component: QuizzesPage,
+        icon: ClipboardList,
+        name: "الاختبارات",
+        group: "الأكاديمية",
+      },
+      {
+        path: "/questions",
+        component: QuizzesPage,
+        icon: CircleHelp,
+        name: "الأسئلة",
+        group: "الأكاديمية",
+        initialView: "quizzes",
+      },
+      {
+        path: "/attempts",
+        component: QuizzesPage,
+        icon: History,
+        name: "المحاولات",
+        group: "الأكاديمية",
+        initialView: "attempts",
+      },
+      {
+        path: "/notifications",
+        component: NotificationsPage,
+        icon: Bell,
+        name: "الإشعارات",
+        group: "الإدارة",
+      },
+
+      ...HIDDEN_ROUTES,
+    ];
+  }
+
+  return [];
 };
 
 export default HandleRoutes;

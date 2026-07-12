@@ -17,24 +17,16 @@ import {
 } from "@/components/ui/breadcrumb";
 import { useLocation } from "react-router-dom";
 import HandleRoutes from "@/app/router";
-import { Context } from "@/hooks/Context";
-import { canAccessModule } from "@/lib/permissions";
 
 export default function SideBar({ children }) {
   const location = useLocation();
   const routes = HandleRoutes();
-  const { userToken } = React.useContext(Context);
   const pathParts = location.pathname.split("/").filter(Boolean);
   let breadcrumbs = [];
   let currentPath = "";
   pathParts.forEach((part) => {
     currentPath += `/${part}`;
-    const route = routes.find(
-      (item) =>
-        item.path === currentPath &&
-        item.module &&
-        canAccessModule(userToken, item.module),
-    );
+    const route = routes.find((item) => item.path === currentPath);
     if (route) {
       breadcrumbs.push({ name: route.name, path: route.path });
     }

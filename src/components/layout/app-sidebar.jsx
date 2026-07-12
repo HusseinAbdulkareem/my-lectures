@@ -20,19 +20,15 @@ import { ChevronDown } from "lucide-react";
 import { NavUser } from "@/components/layout/nav-user";
 import HandleRoutes from "@/app/router";
 import { TeamSwitcher } from "@/components/layout/team-switcher";
-import { Context } from "@/hooks/Context";
-import { shouldShowRoute } from "@/lib/permissions";
 
 export function AppSidebar({ ...props }) {
   const allRoutes = HandleRoutes();
-  const { userToken } = React.useContext(Context);
   const location = useLocation();
   const sidebarItems = allRoutes.filter(
     (route) =>
       route.name &&
       !route.hidden &&
-      (route.path || route.type === "header") &&
-      shouldShowRoute(userToken, route),
+      (route.path || route.type === "header"),
   );
   const [openDropdown, setOpenDropdown] = React.useState(null);
 

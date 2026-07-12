@@ -16,17 +16,6 @@ function App() {
   const wasAuthenticated = useRef(Boolean(token));
 
   useEffect(() => {
-    if (!token || !userToken) return;
-
-    console.info("[auth] dashboard access check", {
-      hasToken: true,
-      role: userToken?.role?.name ?? null,
-      permissions: userToken?.role?.permissions ?? [],
-      allowed: canAccessDashboard(userToken),
-    });
-  }, [token, userToken]);
-
-  useEffect(() => {
     if (token && userToken && !canAccessDashboard(userToken)) {
       clearSession();
     }

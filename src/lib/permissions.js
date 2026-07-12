@@ -49,7 +49,3 @@ export const canAccessDashboard = (user) => {
 
 export const canAccessModule = (user, module) =>
   canAccessDashboard(user) && DASHBOARD_MODULES[user.role.name].includes(module);
-
-export const shouldShowRoute = (user, route) =>
-  canAccessModule(user, route.module) &&
-  (!route.sidebarRoles || route.sidebarRoles.includes(user.role.name));
