@@ -30,7 +30,11 @@ function TrendSvg({ data }) {
   );
 }
 
-export default function SubscriptionsTrendChart({ data }) {
+export default function SubscriptionsTrendChart({
+  data,
+  title = "اتجاه الاشتراكات",
+  description = "عدد الاشتراكات النشطة خلال آخر ٦ أشهر",
+}) {
   const current = data[data.length - 1];
   const previous = data[data.length - 2];
   const delta = previous ? Math.round(((current.value - previous.value) / previous.value) * 100) : 0;
@@ -39,8 +43,8 @@ export default function SubscriptionsTrendChart({ data }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>اتجاه الاشتراكات</CardTitle>
-        <CardDescription>عدد الاشتراكات النشطة خلال آخر ٦ أشهر</CardDescription>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="mb-2 flex items-baseline gap-2">

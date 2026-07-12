@@ -1,14 +1,18 @@
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 
-export default function WeeklyActivityChart({ data }) {
+export default function WeeklyActivityChart({
+  data,
+  title = "النشاط الأسبوعي",
+  description = "عدد التسجيلات الجديدة خلال آخر ٧ أيام",
+}) {
   const max = Math.max(...data.map((d) => d.value));
   const peakIndex = data.reduce((best, d, i, arr) => (d.value > arr[best].value ? i : best), 0);
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>النشاط الأسبوعي</CardTitle>
-        <CardDescription>عدد التسجيلات الجديدة خلال آخر ٧ أيام</CardDescription>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="flex h-36 items-end justify-between gap-2 pt-6 sm:gap-3">

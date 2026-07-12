@@ -34,6 +34,7 @@ function Sparkline({ points }) {
 
 export default function StatCard({ label, value, delta, direction, icon: Icon, trend }) {
   const isUp = direction === "up";
+  const hasDelta = delta !== undefined && delta !== null;
 
   return (
     <Card>
@@ -48,17 +49,21 @@ export default function StatCard({ label, value, delta, direction, icon: Icon, t
           </div>
         </div>
 
-        <div className="mt-3 flex items-center justify-between">
-          <span
-            className={`inline-flex items-center gap-1 text-xs font-medium ${
-              isUp ? "text-success" : "text-destructive"
-            }`}
-          >
-            {isUp ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
-            {Math.abs(delta)}%
-          </span>
-          {trend && <Sparkline points={trend} />}
-        </div>
+        {(hasDelta || trend) && (
+          <div className="mt-3 flex items-center justify-between">
+            {hasDelta && (
+              <span
+                className={`inline-flex items-center gap-1 text-xs font-medium ${
+                  isUp ? "text-success" : "text-destructive"
+                }`}
+              >
+                {isUp ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
+                {Math.abs(delta)}%
+              </span>
+            )}
+            {trend && <Sparkline points={trend} />}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
