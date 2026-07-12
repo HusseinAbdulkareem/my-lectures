@@ -4,6 +4,7 @@ const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagina
 const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
+const { isDoctor, getOwnDoctorId } = require("../../utils/doctorScope");
 const { SEARCHABLE_FIELDS } = require("./lecture.constants");
 
 const POPULATE_FIELDS = ["stage", "subject", "doctor"];
@@ -30,10 +31,16 @@ const buildFilter = (query) => {
   return filter;
 };
 
-const listLectures = async (query) => {
+const listLectures = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
   const sort = buildSortQuery(query.sort, "order");
   const filter = buildFilter(query);
+
+  // Never trust a `doctor` query param from a doctor caller — always derive
+  // ownership from the authenticated user, overriding anything requested.
+  if (isDoctor(requester)) {
+    filter.doctor = await getOwnDoctorId(requester);
+  }
 
   const { results, totalResults } = await paginate(Lecture, {
     filter,
@@ -46,24 +53,58 @@ const listLectures = async (query) => {
   return { results, meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
-const getLectureById = async (id) => {
+const getLectureById = async (id, requester) => {
   const lecture = await Lecture.findOne({ _id: id, isDeleted: false }).populate(POPULATE_FIELDS);
 
   if (!lecture) {
     throw ApiError.notFound("Lecture not found");
   }
 
+  if (isDoctor(requester)) {
+    const ownDoctorId = await getOwnDoctorId(requester);
+
+    if (lecture.doctor._id.toString() !== ownDoctorId.toString()) {
+      throw ApiError.forbidden("You do not have access to this lecture");
+    }
+  }
+
   return lecture;
 };
 
-const createLecture = async (data, userId) => {
-  return Lecture.create({ ...data, createdBy: userId, updatedBy: userId });
+const createLecture = async (data, requester) => {
+  const payload = { ...data };
+
+  // A doctor can never set/spoof another doctor as the owner of a new lecture.
+  if (isDoctor(requester)) {
+    payload.doctor = await getOwnDoctorId(requester);
+  }
+
+  return Lecture.create({ ...payload, createdBy: requester.id, updatedBy: requester.id });
 };
 
-const updateLecture = async (id, data, userId) => {
+const updateLecture = async (id, data, requester) => {
+  const existing = await Lecture.findOne({ _id: id, isDeleted: false });
+
+  if (!existing) {
+    throw ApiError.notFound("Lecture not found");
+  }
+
+  const payload = { ...data };
+
+  if (isDoctor(requester)) {
+    const ownDoctorId = await getOwnDoctorId(requester);
+
+    if (existing.doctor.toString() !== ownDoctorId.toString()) {
+      throw ApiError.forbidden("You do not have access to this lecture");
+    }
+
+    // A doctor can never reassign one of their lectures to another doctor.
+    delete payload.doctor;
+  }
+
   const lecture = await Lecture.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { ...data, updatedBy: userId },
+    { ...payload, updatedBy: requester.id },
     { returnDocument: "after", runValidators: true }
   );
 
@@ -74,10 +115,24 @@ const updateLecture = async (id, data, userId) => {
   return lecture;
 };
 
-const deleteLecture = async (id, userId) => {
+const deleteLecture = async (id, requester) => {
+  const existing = await Lecture.findOne({ _id: id, isDeleted: false });
+
+  if (!existing) {
+    throw ApiError.notFound("Lecture not found");
+  }
+
+  if (isDoctor(requester)) {
+    const ownDoctorId = await getOwnDoctorId(requester);
+
+    if (existing.doctor.toString() !== ownDoctorId.toString()) {
+      throw ApiError.forbidden("You do not have access to this lecture");
+    }
+  }
+
   const lecture = await Lecture.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { isDeleted: true, deletedAt: new Date(), updatedBy: userId },
+    { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
     { returnDocument: "after" }
   );
 

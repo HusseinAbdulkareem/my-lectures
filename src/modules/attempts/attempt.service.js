@@ -3,14 +3,13 @@ const Quiz = require("../quizzes/quiz.model");
 const Question = require("../questions/question.model");
 const Student = require("../students/student.model");
 const ApiError = require("../../utils/ApiError");
-const { PERMISSIONS } = require("../auth/role.constants");
+const { isAdmin, isDoctor, getOwnDoctorId, getOwnQuizIds } = require("../../utils/doctorScope");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
 const { paginate } = require("../../utils/queryBuilder");
 
 const STUDENT_POPULATE = { path: "student", populate: { path: "user", select: "name email" } };
-
-const isManager = (requester) => requester.permissions.includes(PERMISSIONS.MANAGE_CONTENT);
+const QUIZ_LECTURE_POPULATE = { path: "quiz", populate: { path: "lecture" } };
 
 const getOwnStudentProfile = async (userId) => {
   const student = await Student.findOne({ user: userId, isActive: true, isDeleted: false });
@@ -139,14 +138,29 @@ const buildAnswerDetail = (attemptAnswer, questionMap, revealCorrectAnswers) => 
 // reused by both the submit response and GET /attempts/:id.
 const getAttemptResult = async (attemptId, requester) => {
   const attempt = await Attempt.findOne({ _id: attemptId, isDeleted: false })
-    .populate("quiz")
+    .populate(QUIZ_LECTURE_POPULATE)
     .populate(STUDENT_POPULATE);
 
   if (!attempt) {
     throw ApiError.notFound("Attempt not found");
   }
 
-  const manager = isManager(requester);
+  let manager = isAdmin(requester);
+
+  if (!manager && isDoctor(requester)) {
+    const ownDoctorId = await getOwnDoctorId(requester);
+    const quizLecture = attempt.quiz && attempt.quiz.lecture;
+    const ownsAttempt = Boolean(
+      quizLecture && quizLecture.doctor && quizLecture.doctor.toString() === ownDoctorId.toString()
+    );
+
+    if (!ownsAttempt) {
+      throw ApiError.forbidden("You do not have access to this attempt");
+    }
+
+    manager = true;
+  }
+
   const owner =
     !manager &&
     attempt.student &&
@@ -207,7 +221,32 @@ const listAttempts = async (query, requester) => {
   const sort = buildSortQuery(query.sort, "-startedAt");
   const filter = { isDeleted: false };
 
-  if (isManager(requester)) {
+  if (isAdmin(requester)) {
+    if (query.student !== undefined) {
+      filter.student = query.student;
+    }
+
+    if (query.quiz !== undefined) {
+      filter.quiz = query.quiz;
+    }
+  } else if (isDoctor(requester)) {
+    const ownDoctorId = await getOwnDoctorId(requester);
+    const ownQuizIds = await getOwnQuizIds(ownDoctorId);
+
+    if (query.quiz !== undefined) {
+      const requestedIsOwn = ownQuizIds.some((quizId) => quizId.toString() === query.quiz.toString());
+
+      if (!requestedIsOwn) {
+        return { results: [], meta: buildPaginationMeta(page, limit, 0) };
+      }
+
+      filter.quiz = query.quiz;
+    } else {
+      filter.quiz = { $in: ownQuizIds };
+    }
+
+    // A doctor may narrow the results by student, but only within attempts
+    // that already belong to their own quizzes (filter.quiz set above).
     if (query.student !== undefined) {
       filter.student = query.student;
     }
@@ -219,10 +258,10 @@ const listAttempts = async (query, requester) => {
     }
 
     filter.student = studentProfile._id;
-  }
 
-  if (query.quiz !== undefined) {
-    filter.quiz = query.quiz;
+    if (query.quiz !== undefined) {
+      filter.quiz = query.quiz;
+    }
   }
 
   if (query.passed !== undefined) {

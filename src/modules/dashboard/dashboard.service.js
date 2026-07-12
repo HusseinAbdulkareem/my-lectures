@@ -21,6 +21,8 @@ const { SEARCHABLE_FIELDS: QUIZ_SEARCH_FIELDS } = require("../quizzes/quiz.const
 const { SEARCHABLE_FIELDS: NOTIFICATION_SEARCH_FIELDS } = require("../notifications/notification.constants");
 const { SEARCHABLE_FIELDS: SUBSCRIPTION_SEARCH_FIELDS } = require("../subscriptions/subscription.constants");
 
+const { isDoctor, getOwnDoctorId, getOwnLectureIds, getOwnQuizIds } = require("../../utils/doctorScope");
+
 const {
   DEFAULT_LATEST_RECORDS_LIMIT,
   DEFAULT_RECENT_ACTIVITY_LIMIT,
@@ -37,7 +39,72 @@ const {
 // new stat later is a one-line change, and so it's obvious at a glance what
 // every number in the dashboard actually means.
 // ---------------------------------------------------------------------------
-const getStatistics = async () => {
+// Doctor-scoped statistics: only counts the caller's own lectures, quizzes,
+// attempts on those quizzes, and their own uploads. Platform-wide business
+// data (students, subscriptions, other doctors, users) is intentionally
+// excluded — it is not "the authenticated doctor's own content".
+const getDoctorStatistics = async (requester) => {
+  const ownDoctorId = await getOwnDoctorId(requester);
+  const ownQuizIds = await getOwnQuizIds(ownDoctorId);
+
+  const countSpecs = {
+    lecturesTotal: [Lecture, { isDeleted: false, doctor: ownDoctorId }],
+    lecturesActive: [Lecture, { isDeleted: false, doctor: ownDoctorId, isActive: true }],
+    lecturesPublished: [Lecture, { isDeleted: false, doctor: ownDoctorId, isPublished: true }],
+    lecturesDraft: [Lecture, { isDeleted: false, doctor: ownDoctorId, isPublished: false }],
+    lecturesVisible: [Lecture, { isDeleted: false, doctor: ownDoctorId, isVisible: true }],
+    lecturesHidden: [Lecture, { isDeleted: false, doctor: ownDoctorId, isVisible: false }],
+
+    quizzesTotal: [Quiz, { isDeleted: false, _id: { $in: ownQuizIds } }],
+    quizzesPublished: [Quiz, { isDeleted: false, _id: { $in: ownQuizIds }, isPublished: true }],
+    quizzesDraft: [Quiz, { isDeleted: false, _id: { $in: ownQuizIds }, isPublished: false }],
+    quizzesVisible: [Quiz, { isDeleted: false, _id: { $in: ownQuizIds }, isVisible: true }],
+    quizzesHidden: [Quiz, { isDeleted: false, _id: { $in: ownQuizIds }, isVisible: false }],
+
+    attemptsTotal: [Attempt, { isDeleted: false, quiz: { $in: ownQuizIds } }],
+    attemptsPassed: [Attempt, { isDeleted: false, quiz: { $in: ownQuizIds }, passed: true }],
+    attemptsFailed: [
+      Attempt,
+      { isDeleted: false, quiz: { $in: ownQuizIds }, finishedAt: { $ne: null }, passed: false },
+    ],
+
+    uploadsTotal: [Upload, { uploadedBy: requester.id }],
+  };
+
+  const entries = Object.entries(countSpecs);
+  const counts = await Promise.all(entries.map(([, [Model, filter]]) => Model.countDocuments(filter)));
+
+  const c = {};
+  entries.forEach(([key], index) => {
+    c[key] = counts[index];
+  });
+
+  return {
+    lectures: {
+      total: c.lecturesTotal,
+      active: c.lecturesActive,
+      published: c.lecturesPublished,
+      draft: c.lecturesDraft,
+      visible: c.lecturesVisible,
+      hidden: c.lecturesHidden,
+    },
+    quizzes: {
+      total: c.quizzesTotal,
+      published: c.quizzesPublished,
+      draft: c.quizzesDraft,
+      visible: c.quizzesVisible,
+      hidden: c.quizzesHidden,
+    },
+    quizAttempts: { total: c.attemptsTotal, passed: c.attemptsPassed, failed: c.attemptsFailed },
+    uploads: { total: c.uploadsTotal },
+  };
+};
+
+const getStatistics = async (requester) => {
+  if (requester && isDoctor(requester)) {
+    return getDoctorStatistics(requester);
+  }
+
   const now = new Date();
 
   const countSpecs = {
@@ -135,8 +202,50 @@ const getStatistics = async () => {
 // collection, run in parallel. Populates are limited to the single
 // lightweight field the dashboard examples actually asked for.
 // ---------------------------------------------------------------------------
-const getLatestRecords = async ({ limit = DEFAULT_LATEST_RECORDS_LIMIT } = {}) => {
-  const [students, doctors, lectures, quizzes, notifications, uploads] = await Promise.all([
+const getDoctorLatestRecords = async (requester, limit) => {
+  const ownDoctorId = await getOwnDoctorId(requester);
+  const ownQuizIds = await getOwnQuizIds(ownDoctorId);
+
+  const [lectures, quizzes, uploads, attempts] = await Promise.all([
+    Lecture.find({ isDeleted: false, doctor: ownDoctorId })
+      .select("title subject doctor isPublished isVisible createdAt")
+      .populate({ path: "subject", select: "name" })
+      .populate({ path: "doctor", select: "name" })
+      .sort("-createdAt")
+      .limit(limit)
+      .lean(),
+    Quiz.find({ isDeleted: false, _id: { $in: ownQuizIds } })
+      .select("title subject lecture totalMarks isPublished createdAt")
+      .populate({ path: "subject", select: "name" })
+      .populate({ path: "lecture", select: "title" })
+      .sort("-createdAt")
+      .limit(limit)
+      .lean(),
+    Upload.find({ uploadedBy: requester.id })
+      .select("originalName category size url createdAt")
+      .sort("-createdAt")
+      .limit(limit)
+      .lean(),
+    // Only finished attempts — an in-progress attempt has no score/result yet
+    // and isn't "recent activity" a doctor needs to see.
+    Attempt.find({ isDeleted: false, quiz: { $in: ownQuizIds }, finishedAt: { $ne: null } })
+      .select("student quiz score percentage passed finishedAt")
+      .populate({ path: "student", select: "name" })
+      .populate({ path: "quiz", select: "title" })
+      .sort("-finishedAt")
+      .limit(limit)
+      .lean(),
+  ]);
+
+  return { lectures, quizzes, uploads, attempts };
+};
+
+const getLatestRecords = async ({ limit = DEFAULT_LATEST_RECORDS_LIMIT } = {}, requester) => {
+  if (requester && isDoctor(requester)) {
+    return getDoctorLatestRecords(requester, limit);
+  }
+
+  const [students, doctors, lectures, quizzes, notifications, uploads, subscriptions] = await Promise.all([
     Student.find({ isDeleted: false })
       .select("name stage isActive createdAt")
       .populate({ path: "stage", select: "name" })
@@ -162,7 +271,7 @@ const getLatestRecords = async ({ limit = DEFAULT_LATEST_RECORDS_LIMIT } = {}) =
       .limit(limit)
       .lean(),
     Notification.find({ isDeleted: false })
-      .select("title type isPublished createdAt")
+      .select("title type targetAudience isPublished createdAt")
       .sort("-createdAt")
       .limit(limit)
       .lean(),
@@ -171,9 +280,17 @@ const getLatestRecords = async ({ limit = DEFAULT_LATEST_RECORDS_LIMIT } = {}) =
       .sort("-createdAt")
       .limit(limit)
       .lean(),
+    // Subscription = a purchasable plan definition in this system, not a
+    // per-student purchase record (no such model exists yet). "Recent
+    // subscriptions" therefore lists recently added/updated plans.
+    Subscription.find({ isDeleted: false })
+      .select("name price currency isActive createdAt")
+      .sort("-createdAt")
+      .limit(limit)
+      .lean(),
   ]);
 
-  return { students, doctors, lectures, quizzes, notifications, uploads };
+  return { students, doctors, lectures, quizzes, notifications, uploads, subscriptions };
 };
 
 // ---------------------------------------------------------------------------
@@ -209,7 +326,49 @@ const toActivityItem = (doc, type, titleField, subtitle = null) => ({
   updatedAt: doc.updatedAt,
 });
 
-const getRecentActivity = async ({ limit = DEFAULT_RECENT_ACTIVITY_LIMIT, dateFrom, dateTo } = {}) => {
+const getDoctorRecentActivity = async (requester, limit, rangeFilter) => {
+  const ownDoctorId = await getOwnDoctorId(requester);
+  const ownQuizIds = await getOwnQuizIds(ownDoctorId);
+
+  const [lectures, quizzes, uploads] = await Promise.all([
+    Lecture.find({ isDeleted: false, doctor: ownDoctorId, ...rangeFilter("updatedAt") })
+      .select("title isPublished createdBy createdAt updatedAt")
+      .sort("-updatedAt")
+      .limit(limit)
+      .lean(),
+    Quiz.find({ isDeleted: false, _id: { $in: ownQuizIds }, ...rangeFilter("updatedAt") })
+      .select("title isPublished createdBy createdAt updatedAt")
+      .sort("-updatedAt")
+      .limit(limit)
+      .lean(),
+    Upload.find({ uploadedBy: requester.id, ...rangeFilter("createdAt") })
+      .select("originalName category createdBy createdAt")
+      .sort("-createdAt")
+      .limit(limit)
+      .lean(),
+  ]);
+
+  const items = [
+    ...lectures.map((d) => toActivityItem(d, ACTIVITY_TYPES.LECTURE, "title")),
+    ...quizzes.map((d) => toActivityItem(d, ACTIVITY_TYPES.QUIZ, "title")),
+    ...uploads.map((d) => ({
+      id: d._id,
+      type: ACTIVITY_TYPES.UPLOAD,
+      title: d.originalName,
+      subtitle: d.category,
+      action: ACTIVITY_ACTIONS.UPLOADED,
+      createdBy: d.createdBy || null,
+      createdAt: d.createdAt,
+      updatedAt: d.createdAt,
+    })),
+  ];
+
+  items.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+
+  return items.slice(0, limit).map(({ updatedAt, ...rest }) => rest);
+};
+
+const getRecentActivity = async ({ limit = DEFAULT_RECENT_ACTIVITY_LIMIT, dateFrom, dateTo } = {}, requester) => {
   const updatedAtRange = {};
 
   if (dateFrom) {
@@ -222,6 +381,10 @@ const getRecentActivity = async ({ limit = DEFAULT_RECENT_ACTIVITY_LIMIT, dateFr
 
   const hasRange = Object.keys(updatedAtRange).length > 0;
   const rangeFilter = (field) => (hasRange ? { [field]: updatedAtRange } : {});
+
+  if (requester && isDoctor(requester)) {
+    return getDoctorRecentActivity(requester, limit, rangeFilter);
+  }
 
   const [students, doctors, lectures, quizzes, notifications, uploads, subscriptions] = await Promise.all([
     Student.find({ isDeleted: false, ...rangeFilter("updatedAt") })
@@ -293,7 +456,103 @@ const getRecentActivity = async ({ limit = DEFAULT_RECENT_ACTIVITY_LIMIT, dateFr
 // ---------------------------------------------------------------------------
 const toObjectId = (id) => new mongoose.Types.ObjectId(id);
 
-const getReports = async ({ stage, subject, doctor, dateFrom, dateTo } = {}) => {
+// Doctor-scoped reports: lectures/quizzes per subject and quiz performance
+// are restricted to the caller's own lectures/quizzes. studentsPerStage,
+// subjectsPerStage, and doctorsPerSubject are platform-wide reference data
+// with no doctor-ownership relation and are intentionally omitted — never
+// derived from (or influenced by) the `doctor` query param.
+const getDoctorReports = async (requester, { subject, dateFrom, dateTo }) => {
+  const ownDoctorId = await getOwnDoctorId(requester);
+  const ownLectureIds = await getOwnLectureIds(ownDoctorId);
+  const ownQuizIds = await getOwnQuizIds(ownDoctorId);
+
+  const subjects = await Subject.find({ isDeleted: false }).select("name").lean();
+  const subjectMap = new Map(subjects.map((s) => [s._id.toString(), s.name]));
+
+  const lectureMatch = { isDeleted: false, doctor: ownDoctorId };
+  const quizMatch = { isDeleted: false, lecture: { $in: ownLectureIds } };
+  const attemptMatch = { isDeleted: false, finishedAt: { $ne: null }, quiz: { $in: ownQuizIds } };
+
+  if (subject) {
+    lectureMatch.subject = toObjectId(subject);
+    quizMatch.subject = toObjectId(subject);
+  }
+
+  if (dateFrom) {
+    attemptMatch.finishedAt.$gte = new Date(dateFrom);
+  }
+
+  if (dateTo) {
+    attemptMatch.finishedAt.$lte = new Date(dateTo);
+  }
+
+  const [lecturesPerSubjectAgg, quizzesPerSubjectAgg, quizPerformanceAgg] = await Promise.all([
+    Lecture.aggregate([
+      { $match: lectureMatch },
+      {
+        $group: {
+          _id: "$subject",
+          total: { $sum: 1 },
+          published: { $sum: { $cond: ["$isPublished", 1, 0] } },
+          draft: { $sum: { $cond: ["$isPublished", 0, 1] } },
+        },
+      },
+    ]),
+    Quiz.aggregate([
+      { $match: quizMatch },
+      {
+        $group: {
+          _id: "$subject",
+          total: { $sum: 1 },
+          published: { $sum: { $cond: ["$isPublished", 1, 0] } },
+          draft: { $sum: { $cond: ["$isPublished", 0, 1] } },
+        },
+      },
+    ]),
+    Attempt.aggregate([
+      { $match: attemptMatch },
+      {
+        $group: {
+          _id: null,
+          totalAttempts: { $sum: 1 },
+          averagePercentage: { $avg: "$percentage" },
+          passedAttempts: { $sum: { $cond: ["$passed", 1, 0] } },
+        },
+      },
+    ]),
+  ]);
+
+  const mapSubjectBreakdownGroup = (rows) =>
+    rows.map((row) => ({
+      subjectId: row._id,
+      subjectName: subjectMap.get(row._id?.toString()) || null,
+      total: row.total,
+      published: row.published,
+      draft: row.draft,
+    }));
+
+  const performance = quizPerformanceAgg[0] || { totalAttempts: 0, averagePercentage: 0, passedAttempts: 0 };
+  const failedAttempts = performance.totalAttempts - performance.passedAttempts;
+  const passRate = performance.totalAttempts > 0 ? (performance.passedAttempts / performance.totalAttempts) * 100 : 0;
+
+  return {
+    lecturesPerSubject: mapSubjectBreakdownGroup(lecturesPerSubjectAgg),
+    quizzesPerSubject: mapSubjectBreakdownGroup(quizzesPerSubjectAgg),
+    quizPerformance: {
+      totalAttempts: performance.totalAttempts,
+      averagePercentage: Math.round((performance.averagePercentage || 0) * 100) / 100,
+      passedAttempts: performance.passedAttempts,
+      failedAttempts,
+      passRate: Math.round(passRate * 100) / 100,
+    },
+  };
+};
+
+const getReports = async ({ stage, subject, doctor, dateFrom, dateTo } = {}, requester) => {
+  if (requester && isDoctor(requester)) {
+    return getDoctorReports(requester, { subject, dateFrom, dateTo });
+  }
+
   const [stages, subjects] = await Promise.all([
     Stage.find({ isDeleted: false }).select("name").lean(),
     Subject.find({ isDeleted: false }).select("name").lean(),
@@ -530,11 +789,32 @@ const SEARCH_GROUP_CONFIG = {
   },
 };
 
-const search = async ({ q, limit = DEFAULT_SEARCH_LIMIT, types, status }) => {
+// Doctor callers may only search their own lectures/quizzes — every other
+// group (students, other doctors, subjects, notifications, subscriptions)
+// has no doctor-ownership relation and is returned empty rather than
+// leaking platform-wide data.
+const DOCTOR_SEARCHABLE_GROUPS = [SEARCH_TYPES.LECTURES, SEARCH_TYPES.QUIZZES];
+
+const search = async ({ q, limit = DEFAULT_SEARCH_LIMIT, types, status }, requester) => {
   const requestedGroups = Array.isArray(types) && types.length > 0 ? types : Object.values(SEARCH_TYPES);
   const boundedLimit = Math.min(limit, MAX_SEARCH_LIMIT);
 
-  const groupEntries = Object.entries(SEARCH_GROUP_CONFIG).filter(([group]) => requestedGroups.includes(group));
+  const doctorScoped = requester && isDoctor(requester);
+  const allowedGroups = doctorScoped
+    ? requestedGroups.filter((group) => DOCTOR_SEARCHABLE_GROUPS.includes(group))
+    : requestedGroups;
+
+  const groupEntries = Object.entries(SEARCH_GROUP_CONFIG).filter(([group]) => allowedGroups.includes(group));
+
+  let ownDoctorId = null;
+  let ownLectureIds = null;
+  let ownQuizIds = null;
+
+  if (doctorScoped) {
+    ownDoctorId = await getOwnDoctorId(requester);
+    ownLectureIds = await getOwnLectureIds(ownDoctorId);
+    ownQuizIds = await getOwnQuizIds(ownDoctorId);
+  }
 
   const queryResults = await Promise.all(
     groupEntries.map(([group, { Model, fields, select }]) => {
@@ -543,6 +823,14 @@ const search = async ({ q, limit = DEFAULT_SEARCH_LIMIT, types, status }) => {
         ...buildBilingualFilter(q, fields),
         ...buildStatusFilter(group, status),
       };
+
+      if (doctorScoped && group === SEARCH_TYPES.LECTURES) {
+        filter._id = { $in: ownLectureIds };
+      }
+
+      if (doctorScoped && group === SEARCH_TYPES.QUIZZES) {
+        filter._id = { $in: ownQuizIds };
+      }
 
       return Model.find(filter).select(select).limit(boundedLimit).lean();
     })
@@ -568,25 +856,215 @@ const search = async ({ q, limit = DEFAULT_SEARCH_LIMIT, types, status }) => {
 };
 
 // ---------------------------------------------------------------------------
+// Dashboard view — the ready-to-render DTO the React dashboard page consumes
+// (GET /dashboard/overview -> body.data.dashboard). Built entirely from the
+// statistics/recentActivity/latestRecords/reports sections already fetched
+// by getOverview below — no extra queries. The frontend does zero counting,
+// filtering, or ownership scoping: it only maps a `key`/`type` to an icon
+// component (icons cannot travel over JSON) and formats dates with
+// toLocaleString, matching every other page in this app.
+// ---------------------------------------------------------------------------
+const ACTIVITY_MESSAGE_BUILDERS = {
+  [ACTIVITY_TYPES.STUDENT]: (item) =>
+    item.action === ACTIVITY_ACTIONS.CREATED ? `انضم طالب جديد: ${item.title}` : `تم تحديث بيانات الطالب: ${item.title}`,
+  [ACTIVITY_TYPES.DOCTOR]: (item) =>
+    item.action === ACTIVITY_ACTIONS.CREATED ? `انضم مدرس جديد: ${item.title}` : `تم تحديث بيانات المدرس: ${item.title}`,
+  [ACTIVITY_TYPES.LECTURE]: (item) => {
+    if (item.action === ACTIVITY_ACTIONS.PUBLISHED) return `تم نشر محاضرة: ${item.title}`;
+    if (item.action === ACTIVITY_ACTIONS.CREATED) return `تمت إضافة محاضرة جديدة: ${item.title}`;
+    return `تم تحديث محاضرة: ${item.title}`;
+  },
+  [ACTIVITY_TYPES.QUIZ]: (item) => {
+    if (item.action === ACTIVITY_ACTIONS.PUBLISHED) return `تم نشر اختبار: ${item.title}`;
+    if (item.action === ACTIVITY_ACTIONS.CREATED) return `تمت إضافة اختبار جديد: ${item.title}`;
+    return `تم تحديث اختبار: ${item.title}`;
+  },
+  [ACTIVITY_TYPES.NOTIFICATION]: (item) => `تم إرسال إشعار: ${item.title}`,
+  [ACTIVITY_TYPES.UPLOAD]: (item) => `تم رفع ملف: ${item.title}`,
+  [ACTIVITY_TYPES.SUBSCRIPTION]: (item) =>
+    item.action === ACTIVITY_ACTIONS.CREATED ? `تمت إضافة خطة اشتراك: ${item.title}` : `تم تحديث خطة اشتراك: ${item.title}`,
+};
+
+// Student/doctor names and lecture/quiz/notification/subscription titles are
+// bilingual `{ar, en}` fields; upload titles (originalName) are plain
+// strings. Normalize both to a single display string before building the
+// Arabic sentence below.
+const titleText = (title) => (title && typeof title === "object" ? title.ar || title.en : title) || "-";
+
+const mapActivityFeed = (items) =>
+  items.map((item) => {
+    const normalized = { ...item, title: titleText(item.title) };
+    return {
+      id: item.id,
+      typeKey: item.type,
+      message: (ACTIVITY_MESSAGE_BUILDERS[item.type] || ((i) => i.title))(normalized),
+      date: item.createdAt,
+    };
+  });
+
+// Static per-role action config. Doctors never receive an action outside
+// their own content (/students, /doctors, /subscriptions, /settings are
+// admin-only) — enforced here, not by the frontend trusting a role check.
+const ADMIN_QUICK_ACTIONS = [
+  { key: "addStudent", label: "إضافة طالب", to: "/students" },
+  { key: "addDoctor", label: "إضافة مدرس", to: "/doctors" },
+  { key: "addStage", label: "إضافة مرحلة", to: "/stages" },
+  { key: "addSubject", label: "إضافة مادة", to: "/subjects" },
+  { key: "addLecture", label: "إضافة محاضرة", to: "/lectures" },
+  { key: "manageSubscriptions", label: "إدارة الاشتراكات", to: "/subscriptions" },
+  { key: "settings", label: "الإعدادات", to: "/settings" },
+];
+
+const DOCTOR_QUICK_ACTIONS = [
+  { key: "addLecture", label: "إضافة محاضرة", to: "/lectures" },
+  { key: "uploadFiles", label: "رفع ملفات", to: "/uploads" },
+  { key: "createQuiz", label: "إنشاء اختبار", to: "/quizzes" },
+  { key: "sendNotification", label: "إرسال إشعار", to: "/notifications" },
+];
+
+const bilingualText = (field) => field?.ar || field?.en || "-";
+
+const buildAdminDashboardView = ({ statistics, recentActivity, latestRecords, reports }) => {
+  const stats = [
+    { key: "students", label: "إجمالي الطلاب", value: statistics.students.total },
+    { key: "doctors", label: "المدرسون النشطون", value: statistics.doctors.active },
+    { key: "subscriptions", label: "خطط الاشتراك النشطة", value: statistics.subscriptions.active },
+    { key: "lectures", label: "إجمالي المحاضرات", value: statistics.lectures.total },
+    { key: "quizzes", label: "إجمالي الاختبارات", value: statistics.quizzes.total },
+    { key: "notifications", label: "الإشعارات المنشورة", value: statistics.notifications.published },
+  ];
+
+  const studentsPerStage = reports.studentsPerStage
+    .filter((row) => row.stageName)
+    .map((row) => ({ label: bilingualText(row.stageName), value: row.count }));
+
+  const charts = {
+    primary: studentsPerStage.length
+      ? { component: "weekly", key: "studentsPerStage", title: "الطلاب حسب المرحلة", description: "توزيع الطلاب على المراحل الدراسية", data: studentsPerStage }
+      : null,
+    secondary: {
+      component: "weekly",
+      key: "quizResults",
+      title: "أداء الاختبارات",
+      description: "نتائج جميع محاولات الطلاب على مستوى المنصة",
+      data: [
+        { label: "ناجح", value: statistics.quizAttempts.passed },
+        { label: "راسب", value: statistics.quizAttempts.failed },
+      ],
+    },
+  };
+
+  const widgets = {
+    recentStudents: latestRecords.students.map((s) => ({
+      id: s._id,
+      name: bilingualText(s.name),
+      stage: bilingualText(s.stage?.name),
+      status: s.isActive ? "نشط" : "غير نشط",
+    })),
+    recentSubscriptions: latestRecords.subscriptions.map((s) => ({
+      id: s._id,
+      studentName: bilingualText(s.name),
+      plan: `${s.price} ${s.currency}`,
+      endDate: s.createdAt,
+      status: s.isActive ? "نشط" : "غير نشط",
+    })),
+    latestNotifications: latestRecords.notifications.map((n) => ({
+      id: n._id,
+      title: bilingualText(n.title),
+      audience: n.targetAudience?.type || null,
+      date: n.createdAt,
+      status: n.isPublished ? "منشور" : "مسودة",
+    })),
+  };
+
+  return { role: "admin", stats, charts, widgets, quickActions: ADMIN_QUICK_ACTIONS, recentActivity: mapActivityFeed(recentActivity) };
+};
+
+const buildDoctorDashboardView = ({ statistics, recentActivity, latestRecords, reports }) => {
+  const stats = [
+    { key: "lectures", label: "محاضراتي", value: statistics.lectures.total },
+    { key: "quizzes", label: "اختباراتي", value: statistics.quizzes.total },
+    { key: "uploads", label: "الملفات المرفوعة", value: statistics.uploads.total },
+    { key: "attempts", label: "محاولات الطلاب", value: statistics.quizAttempts.total },
+    { key: "published", label: "محاضرات منشورة", value: statistics.lectures.published },
+    { key: "draft", label: "محاضرات مسودة", value: statistics.lectures.draft },
+  ];
+
+  const lecturesPerSubject = reports.lecturesPerSubject
+    .filter((row) => row.subjectName)
+    .map((row) => ({ label: bilingualText(row.subjectName), value: row.total }));
+
+  const charts = {
+    primary: lecturesPerSubject.length
+      ? { component: "weekly", key: "lecturesPerSubject", title: "محاضراتي حسب المادة", description: "عدد محاضراتي في كل مادة", data: lecturesPerSubject }
+      : null,
+    secondary: {
+      component: "weekly",
+      key: "quizResults",
+      title: "نتائج محاولات الطلاب",
+      description: "توزيع نتائج محاولات الطلاب على اختباراتي",
+      data: [
+        { label: "ناجح", value: statistics.quizAttempts.passed },
+        { label: "راسب", value: statistics.quizAttempts.failed },
+      ],
+    },
+  };
+
+  const widgets = {
+    recentLectures: latestRecords.lectures.map((l) => ({
+      id: l._id,
+      title: bilingualText(l.title),
+      subject: bilingualText(l.subject?.name),
+      status: l.isPublished ? "منشور" : "مسودة",
+    })),
+    recentQuizzes: latestRecords.quizzes.map((q) => ({
+      id: q._id,
+      title: bilingualText(q.title),
+      lecture: q.lecture ? bilingualText(q.lecture.title) : bilingualText(q.subject?.name),
+      status: q.isPublished ? "منشور" : "مسودة",
+    })),
+    recentAttempts: latestRecords.attempts.map((a) => ({
+      id: a._id,
+      studentName: bilingualText(a.student?.name),
+      quizTitle: bilingualText(a.quiz?.title),
+      percentage: Math.round(a.percentage || 0),
+      status: a.passed ? "ناجح" : "راسب",
+    })),
+  };
+
+  // Notifications have no doctor-ownership relation in this data model (see
+  // doctorScope/getReports comments) — omitted rather than shown unscoped.
+  return { role: "doctor", stats, charts, widgets, quickActions: DOCTOR_QUICK_ACTIONS, recentActivity: mapActivityFeed(recentActivity) };
+};
+
+const buildDashboardView = (requester, sections) =>
+  requester && isDoctor(requester) ? buildDoctorDashboardView(sections) : buildAdminDashboardView(sections);
+
+// ---------------------------------------------------------------------------
 // Overview — composes the sections above. Each section is fetched exactly
 // once; draftCounts is projected from the already-fetched statistics rather
 // than re-querying. Each of getStatistics/getRecentActivity/getReports is
 // independently exported so a future caching layer can wrap any one of them
 // without touching the others or this composition.
 // ---------------------------------------------------------------------------
-const getOverview = async (query = {}) => {
+const getOverview = async (query = {}, requester) => {
   const [statistics, recentActivity, latestRecords, reports, applicationStatus] = await Promise.all([
-    getStatistics(),
-    getRecentActivity({ limit: query.recentActivityLimit }),
-    getLatestRecords({ limit: query.latestRecordsLimit }),
-    getReports({}),
+    getStatistics(requester),
+    getRecentActivity({ limit: query.recentActivityLimit }, requester),
+    getLatestRecords({ limit: query.latestRecordsLimit }, requester),
+    getReports({}, requester),
     getApplicationStatus(),
   ]);
+
+  const doctorScoped = requester && isDoctor(requester);
 
   const draftCounts = {
     lectures: statistics.lectures.draft,
     quizzes: statistics.quizzes.draft,
-    notifications: statistics.notifications.total - statistics.notifications.published,
+    // Notifications have no doctor-ownership relation (see getReports/search
+    // comments), so this figure is omitted rather than computed from
+    // platform-wide notification counts a doctor should not see.
+    notifications: doctorScoped ? null : statistics.notifications.total - statistics.notifications.published,
   };
 
   return {
@@ -596,6 +1074,10 @@ const getOverview = async (query = {}) => {
     latestRecords,
     reports,
     applicationStatus,
+    // Ready-to-render Dashboard.jsx payload — the frontend reads only this
+    // key. The sections above are kept for other/future admin analytics
+    // consumers and are not removed.
+    dashboard: buildDashboardView(requester, { statistics, recentActivity, latestRecords, reports }),
     future: {
       note: "These sections require tracking data this system does not currently collect. They are intentionally left null, not fabricated or zeroed.",
       dailyStatistics: null,

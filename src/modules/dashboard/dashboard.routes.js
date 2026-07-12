@@ -1,21 +1,21 @@
 const { Router } = require("express");
 
 const authenticate = require("../../middleware/auth");
-const { can } = require("../../middleware/roles");
+const { authorize } = require("../../middleware/roles");
 const validate = require("../../middleware/validate");
-const { PERMISSIONS } = require("../auth/role.constants");
 const dashboardValidation = require("./dashboard.validation");
 const dashboardController = require("./dashboard.controller");
 
 const router = Router();
 
-// All Dashboard routes require MANAGE_SETTINGS — of the existing permissions,
-// this is the one exclusively held by the admin role today (doctor has
-// MANAGE_CONTENT + VIEW_CONTENT; student has VIEW_CONTENT only), and no
-// dedicated "dashboard" permission exists yet. Using a permission (not
-// authorize("admin")) keeps this consistent with every module built after
-// Settings and stays correct if roles are ever restructured.
-router.use(authenticate, can(PERMISSIONS.MANAGE_SETTINGS));
+// Dashboard is admin + doctor only (never students). Doctors get every
+// section scoped to their own content by the service layer (see
+// dashboard.service.js); admin behavior is unchanged. This used to gate on
+// can(MANAGE_SETTINGS), which is admin-only among today's permissions and
+// made the dashboard unreachable for doctors entirely — role-based
+// authorize() is used instead since "who may open the dashboard" is a role
+// question, not a content permission.
+router.use(authenticate, authorize("admin", "doctor"));
 
 /**
  * @swagger

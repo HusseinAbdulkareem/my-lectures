@@ -7,6 +7,7 @@ const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagina
 const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
+const { isDoctor, getOwnDoctorId, getOwnQuizIds } = require("../../utils/doctorScope");
 const { SEARCHABLE_FIELDS } = require("./question.constants");
 
 const buildFilter = (query) => {
@@ -58,10 +59,33 @@ const recalculateQuizTotalMarks = async (quizId) => {
   await Quiz.findByIdAndUpdate(quizId, { totalMarks: result ? result.total : 0 });
 };
 
-const listQuestions = async (query, { includeAnswerKey }) => {
+// A question's owner is derived by traversing question.quiz -> quiz.lecture
+// -> lecture.doctor. Returns null when no owner can be derived (quiz missing
+// or quiz has no lecture) — callers must treat null as "not owned".
+const getQuizOwnerDoctorId = async (quizId) => {
+  const quiz = await Quiz.findOne({ _id: quizId, isDeleted: false }).populate("lecture");
+  return quiz && quiz.lecture ? quiz.lecture.doctor : null;
+};
+
+const listQuestions = async (query, requester, { includeAnswerKey }) => {
   const { page, limit, skip } = getPaginationParams(query);
   const sort = buildSortQuery(query.sort, "order");
   const filter = buildFilter(query);
+
+  if (isDoctor(requester)) {
+    const ownDoctorId = await getOwnDoctorId(requester);
+    const ownQuizIds = await getOwnQuizIds(ownDoctorId);
+
+    if (filter.quiz !== undefined) {
+      const requestedIsOwn = ownQuizIds.some((quizId) => quizId.toString() === filter.quiz.toString());
+
+      if (!requestedIsOwn) {
+        return { results: [], meta: buildPaginationMeta(page, limit, 0) };
+      }
+    } else {
+      filter.quiz = { $in: ownQuizIds };
+    }
+  }
 
   const { results, totalResults } = await paginate(Question, { filter, sort, skip, limit });
 
@@ -85,33 +109,66 @@ const listQuestions = async (query, { includeAnswerKey }) => {
   return { results: data, meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
-const getQuestionById = async (id, { includeAnswerKey }) => {
+const getQuestionById = async (id, requester, { includeAnswerKey }) => {
   const question = await Question.findOne({ _id: id, isDeleted: false });
 
   if (!question) {
     throw ApiError.notFound("Question not found");
   }
 
+  if (isDoctor(requester)) {
+    const ownDoctorId = await getOwnDoctorId(requester);
+    const ownerDoctorId = await getQuizOwnerDoctorId(question.quiz);
+
+    if (!ownerDoctorId || ownerDoctorId.toString() !== ownDoctorId.toString()) {
+      throw ApiError.forbidden("You do not have access to this question");
+    }
+  }
+
   return includeAnswerKey ? question : sanitizeForStudent(question, false);
 };
 
-const createQuestion = async (data, userId) => {
-  const quiz = await Quiz.findOne({ _id: data.quiz, isDeleted: false });
+const createQuestion = async (data, requester) => {
+  const quiz = await Quiz.findOne({ _id: data.quiz, isDeleted: false }).populate("lecture");
 
   if (!quiz) {
     throw ApiError.badRequest("Quiz not found");
   }
 
-  const question = await Question.create({ ...data, createdBy: userId, updatedBy: userId });
+  if (isDoctor(requester)) {
+    const ownDoctorId = await getOwnDoctorId(requester);
+    const ownsQuiz = quiz.lecture && quiz.lecture.doctor && quiz.lecture.doctor.toString() === ownDoctorId.toString();
+
+    if (!ownsQuiz) {
+      throw ApiError.forbidden("You do not have access to this quiz");
+    }
+  }
+
+  const question = await Question.create({ ...data, createdBy: requester.id, updatedBy: requester.id });
   await recalculateQuizTotalMarks(question.quiz);
 
   return question;
 };
 
-const updateQuestion = async (id, data, userId) => {
+const updateQuestion = async (id, data, requester) => {
+  const existing = await Question.findOne({ _id: id, isDeleted: false });
+
+  if (!existing) {
+    throw ApiError.notFound("Question not found");
+  }
+
+  if (isDoctor(requester)) {
+    const ownDoctorId = await getOwnDoctorId(requester);
+    const ownerDoctorId = await getQuizOwnerDoctorId(existing.quiz);
+
+    if (!ownerDoctorId || ownerDoctorId.toString() !== ownDoctorId.toString()) {
+      throw ApiError.forbidden("You do not have access to this question");
+    }
+  }
+
   const question = await Question.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { ...data, updatedBy: userId },
+    { ...data, updatedBy: requester.id },
     { returnDocument: "after", runValidators: true }
   );
 
@@ -124,10 +181,25 @@ const updateQuestion = async (id, data, userId) => {
   return question;
 };
 
-const deleteQuestion = async (id, userId) => {
+const deleteQuestion = async (id, requester) => {
+  const existing = await Question.findOne({ _id: id, isDeleted: false });
+
+  if (!existing) {
+    throw ApiError.notFound("Question not found");
+  }
+
+  if (isDoctor(requester)) {
+    const ownDoctorId = await getOwnDoctorId(requester);
+    const ownerDoctorId = await getQuizOwnerDoctorId(existing.quiz);
+
+    if (!ownerDoctorId || ownerDoctorId.toString() !== ownDoctorId.toString()) {
+      throw ApiError.forbidden("You do not have access to this question");
+    }
+  }
+
   const question = await Question.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { isDeleted: true, deletedAt: new Date(), updatedBy: userId },
+    { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
     { returnDocument: "after" }
   );
 

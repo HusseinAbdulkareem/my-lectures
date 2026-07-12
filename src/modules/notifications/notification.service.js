@@ -6,10 +6,15 @@ const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { getNotificationProvider } = require("./providers");
-const { PERMISSIONS } = require("../auth/role.constants");
+const { isAdmin } = require("../../utils/doctorScope");
 const { TARGET_AUDIENCE_TYPES, SEARCHABLE_FIELDS } = require("./notification.constants");
 
-const isManager = (requester) => requester.permissions.includes(PERMISSIONS.MANAGE_CONTENT);
+// Only admin gets the unrestricted manager view. Doctors previously matched
+// this too (both hold MANAGE_CONTENT), which meant every doctor saw every
+// notification unfiltered — narrowing this to admin-only routes doctors
+// through the existing role-aware buildAudienceFilter below instead, which
+// already has a "doctors" audience branch that was effectively dead code.
+const isManager = (requester) => isAdmin(requester);
 
 // Notifications that are published and currently inside their optional
 // schedule/expiration window. Scheduling a future notification therefore
