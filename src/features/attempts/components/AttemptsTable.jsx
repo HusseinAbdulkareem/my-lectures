@@ -45,7 +45,7 @@ export default function AttemptsTable({ attempts, isLoading, sort, onSort, onDet
               <TableCell className="text-muted-foreground">{attempt.finishedAt ? formatDateTime(attempt.finishedAt) : "لم تُسلّم"}</TableCell>
               <TableCell className="text-muted-foreground">{formatDuration(attempt.duration)}</TableCell>
               <TableCell>
-                <Button type="button" variant="ghost" size="icon" onClick={() => onDetails(attempt)}>
+                <Button type="button" variant="ghost" size="icon" title="عرض تفاصيل المحاولة" aria-label="عرض تفاصيل المحاولة" onClick={() => onDetails(attempt)}>
                   <Eye className="h-4 w-4" />
                 </Button>
               </TableCell>

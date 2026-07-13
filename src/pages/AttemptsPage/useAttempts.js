@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { useAxios } from "@/lib/axios";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -10,6 +11,7 @@ const buildSort = (sort) => (sort.direction === "desc" ? `-${sort.field}` : sort
 
 export function useAttempts() {
   const api = useAxios();
+  const navigate = useNavigate();
   const { can, role } = usePermissions();
   const canManage = can(PERMISSIONS.MANAGE_CONTENT);
 
@@ -18,7 +20,6 @@ export function useAttempts() {
   const [result, setResultRaw] = useState(ALL);
   const [sort, setSort] = useState({ field: "startedAt", direction: "desc" });
   const [page, setPage] = useState(1);
-  const [detailTarget, setDetailTarget] = useState(null);
 
   const queryParams = {
     page,
@@ -58,22 +59,6 @@ export function useAttempts() {
       return { data: data.data, meta: data.meta };
     },
     placeholderData: (previous) => previous,
-  });
-
-  // GET /attempts/:id (attempt.service.js getAttemptResult) returns only the
-  // quiz's raw id, not its populated title — the already-fetched list row
-  // (which does carry the populated quiz/student) supplies those labels;
-  // this call only adds the per-question answer breakdown the list doesn't
-  // include. Two different, non-overlapping uses of the same resource, not
-  // an aggregation across resources.
-  const { data: attemptDetails, isLoading: isLoadingDetails } = useQuery({
-    queryKey: ["attempts", detailTarget?._id],
-    queryFn: async () => {
-      const { data } = await api.get(`/attempts/${detailTarget._id}`);
-      if (!data?.success) throw new Error(data?.message || "تعذر تحميل تفاصيل المحاولة");
-      return data.data;
-    },
-    enabled: !!detailTarget?._id,
   });
 
   // Selector lists only — resolve the Quiz/Student filter dropdown options.
@@ -123,13 +108,10 @@ export function useAttempts() {
     page,
     setPage,
 
-    // attemptDetails.quiz is only a raw id (see comment above) — the list
-    // row's populated quiz is always kept; everything else prefers the
-    // detail response (answers, score, status, etc.).
-    detailTarget:
-      detailTarget && (attemptDetails ? { ...detailTarget, ...attemptDetails, quiz: detailTarget.quiz } : detailTarget),
-    setDetailTarget,
-    isLoadingDetails,
+    openDetailsPage: (attempt) =>
+      navigate(`/attempts/${attempt._id}`, {
+        state: { attempt, from: "/attempts" },
+      }),
 
     canManage,
     role,

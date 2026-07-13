@@ -34,7 +34,13 @@ const LectureDetailsPage = lazy(
 const UploadsPage = lazy(() => import("@/pages/UploadsPage/UploadsPage"));
 const QuestionsPage = lazy(() => import("@/pages/QuestionsPage/QuestionsPage"));
 const AttemptsPage = lazy(() => import("@/pages/AttemptsPage/AttemptsPage"));
+const AttemptDetailsPage = lazy(
+  () => import("@/pages/AttemptsPage/AttemptDetailsPage"),
+);
 const QuizzesPage = lazy(() => import("@/pages/QuizzesPage/QuizzesPage"));
+const QuizQuestionsPage = lazy(
+  () => import("@/pages/QuizzesPage/QuizQuestionsPage"),
+);
 const SubscriptionsPage = lazy(
   () => import("@/pages/SubscriptionsPage/SubscriptionsPage"),
 );
@@ -55,6 +61,20 @@ const HIDDEN_ROUTES = [
     component: LectureDetailsPage,
     icon: Video,
     name: "تفاصيل المحاضرة",
+    hidden: true,
+  },
+  {
+    path: "/quizzes/:id/questions",
+    component: QuizQuestionsPage,
+    icon: CircleHelp,
+    name: "أسئلة الاختبار",
+    hidden: true,
+  },
+  {
+    path: "/attempts/:id",
+    component: AttemptDetailsPage,
+    icon: History,
+    name: "تفاصيل المحاولة",
     hidden: true,
   },
   {

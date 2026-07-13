@@ -56,7 +56,7 @@ export default function QuizFormFields({ register, control, watch, setValue, err
       <div className="space-y-2"><Label>تاريخ الانتهاء</Label><Input type="datetime-local" {...register("endDate", { validate: (value) => !value || !watch("startDate") || new Date(value) >= new Date(watch("startDate")) || "تاريخ الانتهاء يجب أن يكون بعد تاريخ البدء" })} />{errors.endDate && <p className="text-xs text-destructive">{errors.endDate.message}</p>}</div>
     </div>
     <div className="grid gap-3 sm:grid-cols-2">
-      {switchField("randomizeQuestions", "ترتيب الأسئلة عشوائي")}{switchField("randomizeAnswers", "ترتيب الإجابات عشوائي")}{switchField("showResultImmediately", "عرض النتيجة فوراً")}{switchField("showCorrectAnswers", "عرض الإجابات الصحيحة")}{switchField("isPublished", "منشور")}{switchField("isVisible", "ظاهر")}{switchField("isActive", "نشط")}
+      {switchField("randomizeQuestions", "ترتيب الأسئلة عشوائي")}{switchField("randomizeAnswers", "ترتيب الإجابات عشوائي")}{switchField("showResultImmediately", "عرض النتيجة فوراً")}{switchField("showCorrectAnswers", "عرض الإجابات الصحيحة")}{switchField("isPublished", "منشور")}
     </div>
   </>;
 }

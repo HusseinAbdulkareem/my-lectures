@@ -6,7 +6,6 @@ import Error from "@/components/ui-states/Error";
 import { useAttempts } from "./useAttempts";
 import AttemptsFilters from "@/features/attempts/components/AttemptsFilters";
 import AttemptsTable from "@/features/attempts/components/AttemptsTable";
-import AttemptDetailsModal from "@/features/attempts/components/AttemptDetailsModal";
 
 export default function AttemptsPage() {
   const page = useAttempts();
@@ -40,11 +39,9 @@ export default function AttemptsPage() {
           isLoading={page.isLoading}
           sort={page.sort}
           onSort={page.setSortField}
-          onDetails={page.setDetailTarget}
+          onDetails={page.openDetailsPage}
         />
       </DataPanel>
-
-      <AttemptDetailsModal attempt={page.detailTarget} isLoading={page.isLoadingDetails} onClose={() => page.setDetailTarget(null)} />
     </div>
   );
 }

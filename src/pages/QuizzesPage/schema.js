@@ -15,8 +15,6 @@ export const quizDefaultValues = {
   endDate: "",
   order: 0,
   isPublished: false,
-  isVisible: true,
-  isActive: true,
 };
 
 export const quizValidationRules = {
@@ -49,11 +47,9 @@ export const getQuizFormValues = (quiz = {}) => ({
   endDate: quiz.endDate ? new Date(quiz.endDate).toISOString().slice(0, 16) : "",
   order: quiz.order ?? quizDefaultValues.order,
   isPublished: quiz.isPublished ?? quizDefaultValues.isPublished,
-  isVisible: quiz.isVisible ?? quizDefaultValues.isVisible,
-  isActive: quiz.isActive ?? quizDefaultValues.isActive,
 });
 
-export const getQuizPayload = ({ title, description, lecture, duration, passingScore, totalMarks, maxAttempts, randomizeQuestions, randomizeAnswers, showResultImmediately, showCorrectAnswers, startDate, endDate, order, isPublished, isVisible, isActive }) => ({
+export const getQuizPayload = ({ title, description, lecture, duration, passingScore, totalMarks, maxAttempts, randomizeQuestions, randomizeAnswers, showResultImmediately, showCorrectAnswers, startDate, endDate, order, isPublished }) => ({
   title,
   description,
   lecture,
@@ -67,8 +63,6 @@ export const getQuizPayload = ({ title, description, lecture, duration, passingS
   showCorrectAnswers,
   order,
   isPublished,
-  isVisible,
-  isActive,
   ...(startDate && { startDate: new Date(startDate).toISOString() }),
   ...(endDate && { endDate: new Date(endDate).toISOString() }),
 });
@@ -98,15 +92,37 @@ export const answerValidationRules = {
   en: { required: "الإجابة الإنجليزية مطلوبة" },
 };
 
-export const getQuestionFormValues = (question = {}) => ({
-  text: { ...questionDefaultValues.text, ...question.text },
-  explanation: { ...questionDefaultValues.explanation, ...question.explanation },
-  marks: question.marks ?? questionDefaultValues.marks,
-  order: question.order ?? questionDefaultValues.order,
-  answers: question.answers?.length ? question.answers.map((answer, index) => ({ text: { ar: answer.text?.ar || "", en: answer.text?.en || "" }, isCorrect: !!answer.isCorrect, order: answer.order ?? index })) : questionDefaultValues.answers,
-  isVisible: question.isVisible ?? questionDefaultValues.isVisible,
-  isActive: question.isActive ?? questionDefaultValues.isActive,
-});
+export const getQuestionFormValues = (question) => {
+  const safeQuestion = question || {};
+  const validAnswers = Array.isArray(safeQuestion.answers)
+    ? safeQuestion.answers.filter(Boolean)
+    : [];
+
+  return {
+    text: { ...questionDefaultValues.text, ...safeQuestion.text },
+    explanation: {
+      ...questionDefaultValues.explanation,
+      ...safeQuestion.explanation,
+    },
+    marks: safeQuestion.marks ?? questionDefaultValues.marks,
+    order: safeQuestion.order ?? questionDefaultValues.order,
+    answers: validAnswers.length
+      ? validAnswers.map((answer, index) => ({
+          text: {
+            ar: answer.text?.ar || "",
+            en: answer.text?.en || "",
+          },
+          isCorrect: Boolean(answer.isCorrect),
+          order: answer.order ?? index,
+        }))
+      : questionDefaultValues.answers.map((answer) => ({
+          ...answer,
+          text: { ...answer.text },
+        })),
+    isVisible: safeQuestion.isVisible ?? questionDefaultValues.isVisible,
+    isActive: safeQuestion.isActive ?? questionDefaultValues.isActive,
+  };
+};
 
 export const validateQuestionAnswers = (answers) => {
   if (answers.length < 2) return "يجب إضافة إجابتين على الأقل";
