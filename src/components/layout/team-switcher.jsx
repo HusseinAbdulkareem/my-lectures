@@ -19,7 +19,7 @@ export function TeamSwitcher() {
           </div>
           <div className="grid min-w-0 flex-1 leading-tight">
             <span className="truncate text-sm font-bold">منصة محاضراتي</span>
-            <span className="truncate text-xs text-sidebar-foreground/60">
+            <span className="truncate text-xs text-sidebar-foreground/75">
               لوحة التحكم
             </span>
           </div>

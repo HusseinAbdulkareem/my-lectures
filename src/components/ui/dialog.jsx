@@ -67,7 +67,7 @@ DialogFooter.displayName = "DialogFooter"
 const DialogTitle = React.forwardRef(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-card leading-none tracking-normal", className)}
+    className={cn("text-lg font-semibold leading-none tracking-normal", className)}
     {...props} />
 ))
 DialogTitle.displayName = DialogPrimitive.Title.displayName

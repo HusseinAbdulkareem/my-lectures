@@ -17,7 +17,7 @@
     --secondary: 210 40% 96%;
     --secondary-foreground: 215 25% 27%;
     --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
+    --muted-foreground: 215 19% 38%;
     --accent: 210 40% 96%;
     --accent-foreground: 222 47% 11%;
     --destructive: 0 72% 51%;
@@ -36,7 +36,7 @@
     --divider: 213 27% 84%;
     --input: 213 27% 84%;
     --ring: 221 83% 53%;
-    --disabled: 215 20% 65%;
+    --disabled: 215 16% 55%;
     --radius: 0.625rem;
     --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
     --shadow-md: 0 4px 8px rgba(15, 23, 42, 0.08);
@@ -64,9 +64,19 @@
 
   body {
     @apply bg-background text-body text-foreground antialiased;
+    font-family: "Noto Sans Arabic Variable", "Segoe UI", Tahoma, Arial, sans-serif;
+    font-weight: 400;
     font-feature-settings:
       "rlig" 1,
       "calt" 1;
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
   }
 
   h1 {
@@ -78,7 +88,7 @@
   }
 
   h3 {
-    @apply text-card tracking-normal text-foreground;
+    @apply text-lg font-semibold tracking-normal text-foreground;
   }
 
   [data-sonner-toaster] {

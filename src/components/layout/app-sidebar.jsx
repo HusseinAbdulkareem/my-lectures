@@ -57,7 +57,7 @@ export function AppSidebar({ ...props }) {
         {groups.map((group) => (
           <SidebarGroup key={group.name} className="p-0">
             {group.name && (
-              <SidebarGroupLabel className="h-8 px-3 text-xs font-semibold tracking-normal text-sidebar-foreground/60">
+              <SidebarGroupLabel className="h-8 px-3 text-xs font-semibold tracking-normal text-sidebar-foreground/75">
                 {group.name}
               </SidebarGroupLabel>
             )}
@@ -67,7 +67,7 @@ export function AppSidebar({ ...props }) {
                   if (item.type === "header") {
                     return (
                       <div key={item.name} className="px-3 py-2 font-medium">
-                        <h3 className="text-xs text-sidebar-foreground/60">
+                        <h3 className="text-xs text-sidebar-foreground/75">
                           {item.name}
                         </h3>
                       </div>

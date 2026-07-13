@@ -13,7 +13,7 @@ export default function EmptyState({
         <Inbox className="mb-2 h-11 w-11 text-primary" strokeWidth={1.5} />
         <Sparkles className="absolute -right-3 -top-2 h-4 w-4 text-primary" />
       </div>
-      <h3 className="text-card text-foreground">{title}</h3>
+      <h3 className="text-lg font-semibold text-foreground">{title}</h3>
       <p className="max-w-md text-sm leading-6 text-muted-foreground">{description}</p>
     </div>
   );

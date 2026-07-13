@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@/components/layout/theme-provider.jsx";
 import { ContextProvider } from "@/hooks/Context";
+import "@fontsource-variable/noto-sans-arabic";
 import "./styles/globals.css";
 import App from "./app/App.jsx";
 

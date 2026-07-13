@@ -47,7 +47,7 @@ export function NavUser() {
               </Avatar>
               <div className="grid min-w-0 flex-1 text-sm leading-tight">
                 <span className="truncate font-semibold">{userToken?.name || "مستخدم"}</span>
-                <span className="truncate text-xs text-sidebar-foreground/60">
+                <span className="truncate text-xs text-sidebar-foreground/75">
                   {userToken?.email || ""}
                 </span>
               </div>
