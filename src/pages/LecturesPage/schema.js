@@ -8,10 +8,7 @@ export const lectureDefaultValues = {
   order: 0,
   estimatedDuration: "",
   isFree: true,
-  isPremium: false,
   isPublished: false,
-  isVisible: true,
-  isActive: true,
 };
 
 export const lectureValidationRules = {
@@ -52,10 +49,7 @@ export const getLecturePayload = ({
   order,
   estimatedDuration,
   isFree,
-  isPremium,
   isPublished,
-  isVisible,
-  isActive,
 }) => ({
   title,
   assignmentId,
@@ -66,8 +60,5 @@ export const getLecturePayload = ({
   order,
   estimatedDuration,
   isFree,
-  isPremium,
   isPublished,
-  isVisible,
-  isActive,
 });

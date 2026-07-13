@@ -58,7 +58,7 @@ export default function LectureFormFields({ register, control, watch, setValue, 
         {fileField("attachments", "المرفقات", "image/*,video/*,application/pdf", true)}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        {[["isFree", "مجانية"], ["isPremium", "مميزة"], ["isPublished", "منشورة"], ["isVisible", "ظاهرة"], ["isActive", "نشطة"]].map(([name, label]) => (
+        {[["isFree", "مجانية"], ["isPublished", "منشورة"]].map(([name, label]) => (
           <div key={name} className="flex items-center justify-between rounded-md border border-border p-3"><Label>{label}</Label><Switch checked={watch(name)} onCheckedChange={(value) => setValue(name, value)} /></div>
         ))}
       </div>

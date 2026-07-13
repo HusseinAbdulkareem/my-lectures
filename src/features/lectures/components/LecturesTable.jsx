@@ -33,7 +33,7 @@ function LectureThumbnail({ src, alt }) {
   );
 }
 
-export default function LecturesTable({ lectures, isLoading, sort, onSort, onEdit, onDelete, onPreview, onTogglePublished, onToggleVisible, canManage }) {
+export default function LecturesTable({ lectures, isLoading, sort, onSort, onEdit, onDelete, onPreview, onTogglePublished, onToggleFree, canManage }) {
   if (isLoading) return <TableSkeleton cols={9} rows={5} />;
 
   return (
@@ -45,7 +45,7 @@ export default function LecturesTable({ lectures, isLoading, sort, onSort, onEdi
         <TableHead className="text-right">المدرس</TableHead>
         <SortableHead field="order" sort={sort} onSort={onSort}>الترتيب</SortableHead>
         <TableHead className="text-right">النشر</TableHead>
-        <TableHead className="text-right">الظهور</TableHead>
+        <TableHead className="text-right">نوع الوصول</TableHead>
         <SortableHead field="createdAt" sort={sort} onSort={onSort}>تاريخ الإنشاء</SortableHead>
         <TableHead className="text-right">الإجراءات</TableHead>
       </TableRow></TableHeader>
@@ -66,7 +66,7 @@ export default function LecturesTable({ lectures, isLoading, sort, onSort, onEdi
             <TableCell className="min-w-32">{lecture.assignment?.doctor?.name?.ar || lecture.assignment?.doctor?.user?.name || "-"}</TableCell>
             <TableCell>{lecture.order ?? 0}</TableCell>
             <TableCell><div className="flex items-center gap-2"><Switch checked={lecture.isPublished} onCheckedChange={() => onTogglePublished(lecture)} disabled={!canManage} /><StatusBadge status={lecture.isPublished ? "منشور" : "مسودة"} /></div></TableCell>
-            <TableCell><div className="flex items-center gap-2"><Switch checked={lecture.isVisible} onCheckedChange={() => onToggleVisible(lecture)} disabled={!canManage} /><StatusBadge status={lecture.isVisible ? "ظاهر" : "مخفي"} /></div></TableCell>
+            <TableCell><div className="flex items-center gap-2"><Switch checked={lecture.isFree} onCheckedChange={() => onToggleFree(lecture)} disabled={!canManage} /><StatusBadge status={lecture.isFree ? "مجانية" : "مدفوعة"} /></div></TableCell>
             <TableCell className="text-muted-foreground">{lecture.createdAt ? new Date(lecture.createdAt).toLocaleDateString("ar-EG") : "-"}</TableCell>
             <TableCell><div className="flex items-center"><Button variant="ghost" size="icon" onClick={() => onPreview(lecture)} title="عرض تفاصيل المحاضرة" aria-label="عرض تفاصيل المحاضرة"><Eye className="h-4 w-4" /></Button><RowActionsMenu onEdit={() => onEdit(lecture)} onDelete={() => onDelete(lecture)} canEdit={canManage} canDelete={canManage} /></div></TableCell>
           </TableRow>

@@ -31,8 +31,8 @@ export default function LecturesPage() {
     setDoctor,
     published,
     setPublished,
-    visible,
-    setVisible,
+    free,
+    setFree,
     sort,
     setSortField,
     page,
@@ -59,7 +59,7 @@ export default function LecturesPage() {
     isDeleting,
     openDetails,
     togglePublished,
-    toggleVisible,
+    toggleFree,
     getFiles,
     uploadFiles,
     removeFile,
@@ -101,8 +101,8 @@ export default function LecturesPage() {
               onDoctorChange={setDoctor}
               published={published}
               onPublishedChange={setPublished}
-              visible={visible}
-              onVisibleChange={setVisible}
+              free={free}
+              onFreeChange={setFree}
             />
           </DataToolbar>
         }
@@ -117,7 +117,7 @@ export default function LecturesPage() {
           onDelete={confirmDelete}
           onPreview={openDetails}
           onTogglePublished={togglePublished}
-          onToggleVisible={toggleVisible}
+          onToggleFree={toggleFree}
           canManage={canManage}
         />
       </DataPanel>

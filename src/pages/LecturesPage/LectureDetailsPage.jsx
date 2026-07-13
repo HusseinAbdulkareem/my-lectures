@@ -107,10 +107,7 @@ export default function LectureDetailsPage() {
 
         <div className="flex flex-wrap gap-2">
           <StatusBadge status={lecture.isPublished ? "منشور" : "مسودة"} />
-          <StatusBadge status={lecture.isVisible ? "ظاهر" : "مخفي"} />
-          <StatusBadge status={lecture.isActive ? "نشط" : "غير نشط"} />
           <StatusBadge status={lecture.isFree ? "مجانية" : "مدفوعة"} />
-          {lecture.isPremium && <StatusBadge status="مميزة" />}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">

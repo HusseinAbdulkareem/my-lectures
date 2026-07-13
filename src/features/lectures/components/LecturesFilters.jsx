@@ -18,14 +18,14 @@ function Filter({ value, onChange, placeholder, allLabel, options }) {
   );
 }
 
-export default function LecturesFilters({ stages, subjects, doctors, stage, onStageChange, subject, onSubjectChange, doctor, onDoctorChange, published, onPublishedChange, visible, onVisibleChange }) {
+export default function LecturesFilters({ stages, subjects, doctors, stage, onStageChange, subject, onSubjectChange, doctor, onDoctorChange, published, onPublishedChange, free, onFreeChange }) {
   return (
     <>
       <Filter value={stage} onChange={onStageChange} placeholder="المرحلة" allLabel="كل المراحل" options={stages} />
       <Filter value={subject} onChange={onSubjectChange} placeholder="المادة" allLabel="كل المواد" options={subjects} />
       <Filter value={doctor} onChange={onDoctorChange} placeholder="المدرس" allLabel="كل المدرسين" options={doctors} />
       <Filter value={published} onChange={onPublishedChange} placeholder="النشر" allLabel="كل حالات النشر" options={booleanOptions("منشورة", "مسودة").slice(1)} />
-      <Filter value={visible} onChange={onVisibleChange} placeholder="الظهور" allLabel="كل حالات الظهور" options={booleanOptions("ظاهرة", "مخفية").slice(1)} />
+      <Filter value={free} onChange={onFreeChange} placeholder="نوع الوصول" allLabel="الكل" options={booleanOptions("مجانية", "مدفوعة").slice(1)} />
     </>
   );
 }
