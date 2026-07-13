@@ -68,7 +68,7 @@ export default function LecturesTable({ lectures, isLoading, sort, onSort, onEdi
             <TableCell><div className="flex items-center gap-2"><Switch checked={lecture.isPublished} onCheckedChange={() => onTogglePublished(lecture)} disabled={!canManage} /><StatusBadge status={lecture.isPublished ? "منشور" : "مسودة"} /></div></TableCell>
             <TableCell><div className="flex items-center gap-2"><Switch checked={lecture.isVisible} onCheckedChange={() => onToggleVisible(lecture)} disabled={!canManage} /><StatusBadge status={lecture.isVisible ? "ظاهر" : "مخفي"} /></div></TableCell>
             <TableCell className="text-muted-foreground">{lecture.createdAt ? new Date(lecture.createdAt).toLocaleDateString("ar-EG") : "-"}</TableCell>
-            <TableCell><div className="flex items-center"><Button variant="ghost" size="icon" onClick={() => onPreview(lecture)}><Eye className="h-4 w-4" /></Button><RowActionsMenu onEdit={() => onEdit(lecture)} onDelete={() => onDelete(lecture)} canEdit={canManage} canDelete={canManage} /></div></TableCell>
+            <TableCell><div className="flex items-center"><Button variant="ghost" size="icon" onClick={() => onPreview(lecture)} title="عرض تفاصيل المحاضرة" aria-label="عرض تفاصيل المحاضرة"><Eye className="h-4 w-4" /></Button><RowActionsMenu onEdit={() => onEdit(lecture)} onDelete={() => onDelete(lecture)} canEdit={canManage} canDelete={canManage} /></div></TableCell>
           </TableRow>
         ))}
       </TableBody>

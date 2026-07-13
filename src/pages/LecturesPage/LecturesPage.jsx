@@ -10,7 +10,6 @@ import LecturesFilters from "@/features/lectures/components/LecturesFilters";
 import AddLectureModal from "@/features/lectures/components/AddLectureModal";
 import EditLectureModal from "@/features/lectures/components/EditLectureModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import PreviewLectureModal from "@/features/lectures/components/PreviewLectureModal";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/lib/permissions";
 
@@ -58,8 +57,7 @@ export default function LecturesPage() {
     cancelDelete,
     deleteLecture,
     isDeleting,
-    previewTarget,
-    setPreviewTarget,
+    openDetails,
     togglePublished,
     toggleVisible,
     getFiles,
@@ -117,7 +115,7 @@ export default function LecturesPage() {
           onSort={setSortField}
           onEdit={setEditTarget}
           onDelete={confirmDelete}
-          onPreview={setPreviewTarget}
+          onPreview={openDetails}
           onTogglePublished={togglePublished}
           onToggleVisible={toggleVisible}
           canManage={canManage}
@@ -169,7 +167,6 @@ export default function LecturesPage() {
         isLoading={isDeleting}
       />
 
-      <PreviewLectureModal lecture={previewTarget} onClose={() => setPreviewTarget(null)} onPreviewFile={previewFile} />
     </div>
   );
 }

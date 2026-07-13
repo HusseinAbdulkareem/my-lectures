@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAxios } from "@/lib/axios";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -35,6 +36,7 @@ const loadAllDoctors = async (api) => {
 export function useLectures() {
   const api = useAxios();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const [search, setSearchRaw] = useState("");
   const [stage, setStageRaw] = useState(ALL);
@@ -47,7 +49,6 @@ export function useLectures() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
-  const [previewTarget, setPreviewTarget] = useState(null);
   const [uploadState, setUploadState] = useState({});
 
   const debouncedSearch = useDebouncedValue(search, 400);
@@ -281,19 +282,6 @@ export function useLectures() {
     thumbnailPreviewUrl: lecture.thumbnail?.url ? getAssetUrl(lecture.thumbnail) : null,
   }));
 
-  const previewLecture = previewTarget && {
-    ...previewTarget,
-    thumbnail: previewTarget.thumbnail && { ...previewTarget.thumbnail, previewUrl: getAssetUrl(previewTarget.thumbnail) },
-    video: previewTarget.video && { ...previewTarget.video, previewUrl: getAssetUrl(previewTarget.video) },
-    pdf: previewTarget.pdf && { ...previewTarget.pdf, name: previewTarget.pdf.originalName || "PDF", previewUrl: getAssetUrl(previewTarget.pdf) },
-    attachments: (previewTarget.attachments || []).map((file, index) => ({
-      ...file,
-      id: `${file.key || file.url}-${index}`,
-      name: file.originalName || "مرفق",
-      previewUrl: getAssetUrl(file),
-    })),
-  };
-
   return {
     lectures: lectureRows,
     totalCount: data?.meta?.totalResults ?? 0,
@@ -337,8 +325,7 @@ export function useLectures() {
     cancelDelete: () => setDeleteTarget(null),
     deleteLecture,
     isDeleting,
-    previewTarget: previewLecture,
-    setPreviewTarget,
+    openDetails: (lecture) => navigate(`/lectures/${lecture._id}`),
     togglePublished: (lecture) => toggleLecture({ id: lecture._id, body: { isPublished: !lecture.isPublished } }),
     toggleVisible: (lecture) => toggleLecture({ id: lecture._id, body: { isVisible: !lecture.isVisible } }),
     getFiles,

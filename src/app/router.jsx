@@ -28,6 +28,9 @@ const StagesPage = lazy(() => import("@/pages/StagesPage/StagesPage"));
 const SubjectsPage = lazy(() => import("@/pages/SubjectsPage/SubjectsPage"));
 const DoctorsPage = lazy(() => import("@/pages/DoctorsPage/DoctorsPage"));
 const LecturesPage = lazy(() => import("@/pages/LecturesPage/LecturesPage"));
+const LectureDetailsPage = lazy(
+  () => import("@/pages/LecturesPage/LectureDetailsPage"),
+);
 const UploadsPage = lazy(() => import("@/pages/UploadsPage/UploadsPage"));
 const QuestionsPage = lazy(() => import("@/pages/QuestionsPage/QuestionsPage"));
 const AttemptsPage = lazy(() => import("@/pages/AttemptsPage/AttemptsPage"));
@@ -47,6 +50,13 @@ const SessionExpired = lazy(
 
 // مسارات مشتركة بين كل الأدوار (غير ظاهرة بالسايد بار)
 const HIDDEN_ROUTES = [
+  {
+    path: "/lectures/:id",
+    component: LectureDetailsPage,
+    icon: Video,
+    name: "تفاصيل المحاضرة",
+    hidden: true,
+  },
   {
     path: "/login",
     component: Login,
