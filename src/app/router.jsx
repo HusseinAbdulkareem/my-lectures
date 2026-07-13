@@ -28,6 +28,8 @@ const StagesPage = lazy(() => import("@/pages/StagesPage/StagesPage"));
 const SubjectsPage = lazy(() => import("@/pages/SubjectsPage/SubjectsPage"));
 const DoctorsPage = lazy(() => import("@/pages/DoctorsPage/DoctorsPage"));
 const LecturesPage = lazy(() => import("@/pages/LecturesPage/LecturesPage"));
+const UploadsPage = lazy(() => import("@/pages/UploadsPage/UploadsPage"));
+const QuestionsPage = lazy(() => import("@/pages/QuestionsPage/QuestionsPage"));
 const QuizzesPage = lazy(() => import("@/pages/QuizzesPage/QuizzesPage"));
 const SubscriptionsPage = lazy(
   () => import("@/pages/SubscriptionsPage/SubscriptionsPage"),
@@ -113,7 +115,7 @@ const HandleRoutes = () => {
       },
       {
         path: "/uploads",
-        component: LecturesPage,
+        component: UploadsPage,
         icon: Upload,
         name: "الملفات المرفوعة",
         group: "الأكاديمية",
@@ -127,7 +129,7 @@ const HandleRoutes = () => {
       },
       {
         path: "/questions",
-        component: QuizzesPage,
+        component: QuestionsPage,
         icon: CircleHelp,
         name: "الأسئلة",
         group: "الأكاديمية",
@@ -216,7 +218,7 @@ const HandleRoutes = () => {
       },
       {
         path: "/uploads",
-        component: LecturesPage,
+        component: UploadsPage,
         icon: Upload,
         name: "الملفات المرفوعة",
         group: "الأكاديمية",
@@ -230,7 +232,7 @@ const HandleRoutes = () => {
       },
       {
         path: "/questions",
-        component: QuizzesPage,
+        component: QuestionsPage,
         icon: CircleHelp,
         name: "الأسئلة",
         group: "الأكاديمية",
