@@ -6,6 +6,7 @@ const Switch = React.forwardRef(({ className, checked, onCheckedChange, ...props
   <button
     ref={ref}
     type="button"
+    dir="ltr"
     role="switch"
     aria-checked={checked}
     onClick={() => onCheckedChange?.(!checked)}
