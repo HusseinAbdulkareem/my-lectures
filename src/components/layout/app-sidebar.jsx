@@ -47,7 +47,7 @@ export function AppSidebar({ ...props }) {
     <Sidebar
       {...props}
       dir="rtl"
-      collapsible="icon"
+      collapsible="offcanvas"
       className="border-l border-sidebar-border bg-sidebar"
     >
       <SidebarHeader className="border-b border-sidebar-border p-4">

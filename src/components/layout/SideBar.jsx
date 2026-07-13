@@ -36,7 +36,10 @@ export default function SideBar({ children }) {
     <SidebarProvider>
       {/* <AppSidebar side="left" /> */}
       <SidebarInset>
-        <header className="sticky top-0 z-50 h-16 shrink-0 border-b border-border bg-card/95 px-4 shadow-sm backdrop-blur" dir="rtl">
+        <header
+          className="sticky top-0 z-50 h-16 shrink-0 border-b border-border bg-card/95 px-4 shadow-sm backdrop-blur"
+          dir="rtl"
+        >
           <div className="mx-auto flex h-full w-full max-w-[1600px] min-w-0 items-center gap-2">
             <SidebarTrigger />
             <Separator
@@ -45,30 +48,36 @@ export default function SideBar({ children }) {
             />
             <Breadcrumb className="min-w-0 overflow-hidden">
               <BreadcrumbList className="flex-nowrap overflow-hidden">
-              <BreadcrumbItem className="hidden md:block">
-                {location.pathname === "/" ? (
-                  <BreadcrumbPage>الرئيسية</BreadcrumbPage>
-                ) : (
-                  <BreadcrumbLink asChild><Link to="/">الرئيسية</Link></BreadcrumbLink>
-                )}
-              </BreadcrumbItem>
-              {breadcrumbs.map((crumb, idx) => (
-                <React.Fragment key={crumb.path}>
-                  <BreadcrumbSeparator className="hidden md:block" />
-                  <BreadcrumbItem>
-                    {idx === breadcrumbs.length - 1 ? (
-                      <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
-                    ) : (
-                      <BreadcrumbLink asChild><Link to={crumb.path}>{crumb.name}</Link></BreadcrumbLink>
-                    )}
-                  </BreadcrumbItem>
-                </React.Fragment>
-              ))}
+                <BreadcrumbItem className="hidden md:block">
+                  {location.pathname === "/" ? (
+                    <BreadcrumbPage>الرئيسية</BreadcrumbPage>
+                  ) : (
+                    <BreadcrumbLink asChild>
+                      <Link to="/">الرئيسية</Link>
+                    </BreadcrumbLink>
+                  )}
+                </BreadcrumbItem>
+                {breadcrumbs.map((crumb, idx) => (
+                  <React.Fragment key={crumb.path}>
+                    <BreadcrumbSeparator className="hidden md:block" />
+                    <BreadcrumbItem>
+                      {idx === breadcrumbs.length - 1 ? (
+                        <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
+                      ) : (
+                        <BreadcrumbLink asChild>
+                          <Link to={crumb.path}>{crumb.name}</Link>
+                        </BreadcrumbLink>
+                      )}
+                    </BreadcrumbItem>
+                  </React.Fragment>
+                ))}
               </BreadcrumbList>
             </Breadcrumb>
           </div>
         </header>
-        <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">{children}</div>
+        <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+          {children}
+        </div>
       </SidebarInset>
       <AppSidebar side="right" />
     </SidebarProvider>
