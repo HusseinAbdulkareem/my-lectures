@@ -3,28 +3,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import TeachingAssignmentSelect from "@/components/TeachingAssignmentSelect";
 import LectureFileField from "./LectureFileField";
 import { lectureValidationRules } from "@/pages/LecturesPage/schema";
 
-export default function LectureFormFields({ register, control, watch, setValue, errors, stages, subjects, doctors, getFiles, onUpload, onRemove, onPreview, uploadState }) {
-  const select = (name, label, options, getLabel) => (
-    <div className="space-y-2">
-      <Label>{label}</Label>
-      <Controller
-        name={name}
-        control={control}
-        rules={lectureValidationRules[name]}
-        render={({ field }) => (
-          <Select value={field.value} onValueChange={field.onChange}>
-            <SelectTrigger><SelectValue placeholder={`اختر ${label}`} /></SelectTrigger>
-            <SelectContent>{options.map((option) => <SelectItem key={option._id} value={option._id}>{getLabel(option)}</SelectItem>)}</SelectContent>
-          </Select>
-        )}
-      />
-      {errors[name] && <p className="text-xs text-destructive">{errors[name].message}</p>}
-    </div>
-  );
+export default function LectureFormFields({ register, control, watch, setValue, errors, assignments, isLoadingAssignments, getFiles, onUpload, onRemove, onPreview, uploadState }) {
   const fileField = (name, label, accept, multiple = false) => (
     <Controller
       name={name}
@@ -33,7 +16,7 @@ export default function LectureFormFields({ register, control, watch, setValue, 
         <LectureFileField
           label={label}
           files={getFiles(field.value, multiple)}
-          onUpload={(files) => onUpload({ field: name, files, value: field.value, multiple, onChange: field.onChange })}
+          onUpload={(files) => onUpload({ field: name, files, value: field.value, multiple, onChange: field.onChange, assignmentId: watch("assignmentId") })}
           onRemove={(item) => onRemove({ item, value: field.value, multiple, onChange: field.onChange })}
           onPreview={onPreview}
           isUploading={uploadState[name]?.isUploading || false}
@@ -55,11 +38,20 @@ export default function LectureFormFields({ register, control, watch, setValue, 
         <div className="space-y-2"><Label>الوصف (عربي)</Label><Textarea {...register("description.ar")} /></div>
         <div className="space-y-2"><Label>الوصف (إنجليزي)</Label><Textarea dir="ltr" {...register("description.en")} /></div>
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {select("stage", "المرحلة", stages, (item) => item.name?.ar)}
-        {select("subject", "المادة", subjects, (item) => item.name?.ar)}
-        {select("doctor", "المدرس", doctors, (item) => item.name?.ar)}
-      </div>
+      <Controller
+        name="assignmentId"
+        control={control}
+        rules={lectureValidationRules.assignmentId}
+        render={({ field }) => (
+          <TeachingAssignmentSelect
+            value={field.value}
+            onValueChange={field.onChange}
+            assignments={assignments}
+            disabled={isLoadingAssignments}
+            error={errors.assignmentId?.message}
+          />
+        )}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2"><Label>الترتيب</Label><Input type="number" {...register("order", lectureValidationRules.order)} /></div>
         <div className="space-y-2"><Label>المدة التقديرية (دقيقة)</Label><Input type="number" min="0" {...register("estimatedDuration", lectureValidationRules.estimatedDuration)} /></div>

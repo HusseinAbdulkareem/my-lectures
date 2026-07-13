@@ -17,6 +17,24 @@ const SEARCH_WINDOW = 100;
 
 const buildSort = (sort) => (sort.direction === "desc" ? `-${sort.field}` : sort.field);
 
+const loadAllDoctors = async (api) => {
+  const doctors = [];
+  let page = 1;
+  let totalPages = 1;
+
+  do {
+    const { data } = await api.get("/doctors", {
+      params: { page, limit: 100, sort: "name.ar" },
+    });
+    if (!data?.success) throw new Error(data?.message || "تعذر تحميل التكليفات");
+    doctors.push(...data.data);
+    totalPages = data.meta?.totalPages || 1;
+    page += 1;
+  } while (page <= totalPages);
+
+  return doctors;
+};
+
 export function useUploads() {
   const api = useAxios();
   const queryClient = useQueryClient();
@@ -29,6 +47,7 @@ export function useUploads() {
   const [page, setPageRaw] = useState(1);
   const [previewTarget, setPreviewTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [showAddModal, setShowAddModal] = useState(false);
 
   const debouncedSearch = useDebouncedValue(searchRaw, 400);
   const isSearching = debouncedSearch.trim().length > 0;
@@ -65,10 +84,39 @@ export function useUploads() {
     placeholderData: (previous) => previous,
   });
 
+  const { data: doctors = [], isLoading: isLoadingAssignments } = useQuery({
+    queryKey: ["doctors", "upload-options"],
+    queryFn: () => loadAllDoctors(api),
+  });
+  const teachingAssignments = doctors.flatMap(
+    (doctorOption) => doctorOption.assignments || [],
+  );
+
   const allRows = data?.data ?? [];
   const uploads = isSearching
     ? allRows.filter((upload) => upload.originalName?.toLowerCase().includes(debouncedSearch.trim().toLowerCase()))
     : allRows;
+
+  const { mutate: addUpload, isPending: isAdding } = useMutation({
+    mutationFn: async ({ assignmentId, file }) => {
+      const body = new FormData();
+      body.append("file", file);
+      body.append("assignmentId", assignmentId);
+      const { data } = await api.post("/uploads", body, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      if (!data?.success) {
+        throw new Error(data?.errors?.[0] || data?.message || "تعذر رفع الملف");
+      }
+      return data.data;
+    },
+    onSuccess: () => {
+      toast.success("تم رفع الملف بنجاح");
+      setShowAddModal(false);
+      queryClient.invalidateQueries({ queryKey: ["uploads"] });
+    },
+    onError: (mutationError) => toast.error(mutationError.message),
+  });
 
   const { mutate: deleteUpload, isPending: isDeleting } = useMutation({
     mutationFn: async () => {
@@ -114,5 +162,11 @@ export function useUploads() {
 
     canManage,
     role,
+    teachingAssignments,
+    isLoadingAssignments,
+    showAddModal,
+    setShowAddModal,
+    addUpload,
+    isAdding,
   };
 }

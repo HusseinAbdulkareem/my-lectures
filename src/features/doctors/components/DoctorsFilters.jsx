@@ -5,29 +5,48 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useSubjectOptions } from "@/hooks/useSubjectOptions";
 
-const STATUSES = ["الكل", "نشط", "غير نشط"];
+const STATUSES = [
+  { value: "all", label: "كل الحالات" },
+  { value: "true", label: "نشط" },
+  { value: "false", label: "غير نشط" },
+];
 
 export default function DoctorsFilters({
+  stages,
+  subjects,
+  stage,
+  onStageChange,
   subject,
   onSubjectChange,
   status,
   onStatusChange,
 }) {
-  const { subjects } = useSubjectOptions();
-
   return (
     <>
+      <Select value={stage} onValueChange={onStageChange}>
+        <SelectTrigger className="w-40">
+          <SelectValue placeholder="المرحلة" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">كل المراحل</SelectItem>
+          {stages.map((item) => (
+            <SelectItem key={item._id} value={item._id}>
+              {item.name?.ar || item.name?.en}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
       <Select value={subject} onValueChange={onSubjectChange}>
         <SelectTrigger className="w-40">
           <SelectValue placeholder="المادة" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="الكل">الكل</SelectItem>
-          {subjects.map((s) => (
-            <SelectItem key={s._id} value={s._id}>
-              {s.name?.ar}
+          <SelectItem value="all">كل المواد</SelectItem>
+          {subjects.map((item) => (
+            <SelectItem key={item._id} value={item._id}>
+              {item.name?.ar || item.name?.en}
             </SelectItem>
           ))}
         </SelectContent>
@@ -38,9 +57,9 @@ export default function DoctorsFilters({
           <SelectValue placeholder="الحالة" />
         </SelectTrigger>
         <SelectContent>
-          {STATUSES.map((s) => (
-            <SelectItem key={s} value={s}>
-              {s}
+          {STATUSES.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
             </SelectItem>
           ))}
         </SelectContent>

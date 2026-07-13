@@ -1,5 +1,17 @@
 export const ALL = "all";
 
+export const uploadDefaultValues = {
+  assignmentId: "",
+  file: null,
+};
+
+export const uploadValidationRules = {
+  assignmentId: { required: "التكليف التدريسي مطلوب" },
+  file: {
+    validate: (files) => files?.length > 0 || "الملف مطلوب",
+  },
+};
+
 // Mirrors backend FILE_CATEGORIES (upload.constants.js) — the only category
 // values the API accepts for the `category` filter.
 export const CATEGORY_OPTIONS = [

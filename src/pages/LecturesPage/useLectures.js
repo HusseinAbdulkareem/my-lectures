@@ -14,6 +14,24 @@ const formatFileSize = (size = 0) => size >= 1024 * 1024
   ? `${(size / (1024 * 1024)).toFixed(1)} MB`
   : `${Math.max(1, Math.round(size / 1024))} KB`;
 
+const loadAllDoctors = async (api) => {
+  const doctors = [];
+  let page = 1;
+  let totalPages = 1;
+
+  do {
+    const { data } = await api.get("/doctors", {
+      params: { page, limit: 100, sort: "name.ar" },
+    });
+    if (!data?.success) throw new Error(data?.message || "تعذر تحميل المدرسين");
+    doctors.push(...data.data);
+    totalPages = data.meta?.totalPages || 1;
+    page += 1;
+  } while (page <= totalPages);
+
+  return doctors;
+};
+
 export function useLectures() {
   const api = useAxios();
   const queryClient = useQueryClient();
@@ -116,14 +134,13 @@ export function useLectures() {
     },
   });
 
-  const { data: doctors = [] } = useQuery({
+  const { data: doctors = [], isLoading: isLoadingAssignments } = useQuery({
     queryKey: ["doctors", "lecture-options"],
-    queryFn: async () => {
-      const { data } = await api.get("/doctors", { params: { limit: 100, sort: "name.ar" } });
-      if (!data?.success) throw new Error(data?.message || "تعذر تحميل المدرسين");
-      return data.data;
-    },
+    queryFn: () => loadAllDoctors(api),
   });
+  const teachingAssignments = doctors.flatMap(
+    (doctorOption) => doctorOption.assignments || [],
+  );
 
   const { mutate: addLecture, isPending: isAdding } = useMutation({
     mutationFn: async (body) => {
@@ -189,9 +206,10 @@ export function useLectures() {
   });
 
   const { mutateAsync: uploadFile } = useMutation({
-    mutationFn: async ({ file, onProgress }) => {
+    mutationFn: async ({ file, assignmentId, onProgress }) => {
       const body = new FormData();
       body.append("file", file);
+      body.append("assignmentId", assignmentId);
       const { data } = await api.post("/uploads", body, {
         headers: { "Content-Type": "multipart/form-data" },
         onUploadProgress: ({ loaded, total }) => onProgress?.(total ? Math.round((loaded * 100) / total) : 0),
@@ -219,14 +237,19 @@ export function useLectures() {
     index,
   }));
 
-  const uploadFiles = async ({ field, files, value, multiple, onChange }) => {
+  const uploadFiles = async ({ field, files, value, multiple, onChange, assignmentId }) => {
     if (!files.length) return;
+    if (!assignmentId) {
+      toast.error("اختر التكليف التدريسي قبل رفع الملفات");
+      return;
+    }
     setUploadState((previous) => ({ ...previous, [field]: { isUploading: true, progress: 0 } }));
     try {
       const uploaded = [];
       for (const file of files) {
         uploaded.push(await uploadFile({
           file,
+          assignmentId,
           onProgress: (progress) => setUploadState((previous) => ({ ...previous, [field]: { isUploading: true, progress } })),
         }));
       }
@@ -298,6 +321,8 @@ export function useLectures() {
     stages,
     subjects,
     doctors,
+    teachingAssignments,
+    isLoadingAssignments,
     showAddModal,
     setShowAddModal,
     addLecture,

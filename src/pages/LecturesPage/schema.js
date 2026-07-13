@@ -1,9 +1,7 @@
 export const lectureDefaultValues = {
   title: { ar: "", en: "" },
   description: { ar: "", en: "" },
-  stage: "",
-  subject: "",
-  doctor: "",
+  assignmentId: "",
   thumbnail: null,
   video: null,
   pdf: null,
@@ -20,9 +18,7 @@ export const lectureDefaultValues = {
 export const lectureValidationRules = {
   "title.ar": { required: "العنوان العربي مطلوب" },
   "title.en": { required: "العنوان الإنجليزي مطلوب" },
-  stage: { required: "المرحلة مطلوبة" },
-  subject: { required: "المادة مطلوبة" },
-  doctor: { required: "المدرس مطلوب" },
+  assignmentId: { required: "التكليف التدريسي مطلوب" },
   order: { valueAsNumber: true },
   estimatedDuration: { setValueAs: (value) => (value === "" ? undefined : Number(value)) },
 };
@@ -32,9 +28,8 @@ export const getLectureFormValues = (lecture = {}) => ({
   ...lecture,
   title: { ...lectureDefaultValues.title, ...lecture.title },
   description: { ...lectureDefaultValues.description, ...lecture.description },
-  stage: lecture.stage?._id || lecture.stage || "",
-  subject: lecture.subject?._id || lecture.subject || "",
-  doctor: lecture.doctor?._id || lecture.doctor || "",
+  assignmentId:
+    lecture.assignment?._id || lecture.assignmentId || lecture.assignment || "",
   attachments: lecture.attachments || [],
   estimatedDuration: lecture.estimatedDuration ?? "",
 });
@@ -49,10 +44,34 @@ const getFileMetadata = (file) => file && ({
   ...(file.duration !== undefined && { duration: file.duration }),
 });
 
-export const getLecturePayload = (values) => ({
-  ...values,
-  thumbnail: getFileMetadata(values.thumbnail),
-  video: getFileMetadata(values.video),
-  pdf: getFileMetadata(values.pdf),
-  attachments: values.attachments.map(getFileMetadata),
+export const getLecturePayload = ({
+  title,
+  description,
+  assignmentId,
+  thumbnail,
+  video,
+  pdf,
+  attachments,
+  order,
+  estimatedDuration,
+  isFree,
+  isPremium,
+  isPublished,
+  isVisible,
+  isActive,
+}) => ({
+  title,
+  description,
+  assignmentId,
+  thumbnail: getFileMetadata(thumbnail),
+  video: getFileMetadata(video),
+  pdf: getFileMetadata(pdf),
+  attachments: attachments.map(getFileMetadata),
+  order,
+  estimatedDuration,
+  isFree,
+  isPremium,
+  isPublished,
+  isVisible,
+  isActive,
 });

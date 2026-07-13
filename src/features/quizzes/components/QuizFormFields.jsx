@@ -4,19 +4,22 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import TeachingAssignmentSelect from "@/components/TeachingAssignmentSelect";
 import { quizValidationRules } from "@/pages/QuizzesPage/schema";
 
-export default function QuizFormFields({ register, control, watch, setValue, errors, stages, subjects, lectures }) {
-  const relationField = (name, label, options, optional = false) => (
+export default function QuizFormFields({ register, control, watch, setValue, errors, assignments, getLecturesForAssignment }) {
+  const assignmentId = watch("assignmentId");
+  const lectures = getLecturesForAssignment(assignmentId);
+  const lectureField = (
     <div className="space-y-2">
-      <Label>{label}</Label>
-      <Controller name={name} control={control} rules={quizValidationRules[name]} render={({ field }) => (
-        <Select value={field.value || "none"} onValueChange={(value) => field.onChange(value === "none" ? "" : value)}>
-          <SelectTrigger><SelectValue placeholder={`اختر ${label}`} /></SelectTrigger>
-          <SelectContent>{optional && <SelectItem value="none">بدون محاضرة</SelectItem>}{options.map((option) => <SelectItem key={option._id} value={option._id}>{option.name?.ar || option.title?.ar}</SelectItem>)}</SelectContent>
+      <Label>المحاضرة</Label>
+      <Controller name="lecture" control={control} rules={quizValidationRules.lecture} render={({ field }) => (
+        <Select value={field.value || ""} onValueChange={field.onChange} disabled={!assignmentId}>
+          <SelectTrigger><SelectValue placeholder="اختر المحاضرة" /></SelectTrigger>
+          <SelectContent>{lectures.map((option) => <SelectItem key={option._id} value={option._id}>{option.title?.ar || option.title?.en}</SelectItem>)}</SelectContent>
         </Select>
       )} />
-      {errors[name] && <p className="text-xs text-destructive">{errors[name].message}</p>}
+      {errors.lecture && <p className="text-xs text-destructive">{errors.lecture.message}</p>}
     </div>
   );
 
@@ -28,7 +31,25 @@ export default function QuizFormFields({ register, control, watch, setValue, err
       <div className="space-y-2"><Label>العنوان (إنجليزي)</Label><Input dir="ltr" {...register("title.en", quizValidationRules["title.en"])} />{errors.title?.en && <p className="text-xs text-destructive">{errors.title.en.message}</p>}</div>
     </div>
     <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-2"><Label>الوصف (عربي)</Label><Textarea {...register("description.ar")} /></div><div className="space-y-2"><Label>الوصف (إنجليزي)</Label><Textarea dir="ltr" {...register("description.en")} /></div></div>
-    <div className="grid gap-4 sm:grid-cols-3">{relationField("stage", "المرحلة", stages)}{relationField("subject", "المادة", subjects)}{relationField("lecture", "المحاضرة", lectures, true)}</div>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Controller
+        name="assignmentId"
+        control={control}
+        rules={quizValidationRules.assignmentId}
+        render={({ field }) => (
+          <TeachingAssignmentSelect
+            value={field.value}
+            onValueChange={(value) => {
+              field.onChange(value);
+              setValue("lecture", "", { shouldDirty: true, shouldValidate: true });
+            }}
+            assignments={assignments}
+            error={errors.assignmentId?.message}
+          />
+        )}
+      />
+      {lectureField}
+    </div>
     <div className="grid gap-4 sm:grid-cols-2">
       {[ ["duration", "المدة (دقيقة)"], ["passingScore", "درجة النجاح (%)"], ["totalMarks", "مجموع الدرجات"], ["maxAttempts", "الحد الأقصى للمحاولات"], ["order", "الترتيب"] ].map(([name, label]) => <div key={name} className="space-y-2"><Label>{label}</Label><Input type="number" {...register(name, quizValidationRules[name])} />{errors[name] && <p className="text-xs text-destructive">{errors[name].message}</p>}</div>)}
       <div className="space-y-2"><Label>تاريخ البدء</Label><Input type="datetime-local" {...register("startDate")} /></div>

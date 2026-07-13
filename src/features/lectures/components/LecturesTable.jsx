@@ -61,9 +61,9 @@ export default function LecturesTable({ lectures, isLoading, sort, onSort, onEdi
                 </div>
               </div>
             </TableCell>
-            <TableCell className="whitespace-nowrap">{lecture.stage?.name?.ar || "-"}</TableCell>
-            <TableCell className="whitespace-nowrap">{lecture.subject?.name?.ar || "-"}</TableCell>
-            <TableCell className="min-w-32">{lecture.doctor?.name?.ar || "-"}</TableCell>
+            <TableCell className="whitespace-nowrap">{lecture.assignment?.stage?.name?.ar || "-"}</TableCell>
+            <TableCell className="whitespace-nowrap">{lecture.assignment?.subject?.name?.ar || "-"}</TableCell>
+            <TableCell className="min-w-32">{lecture.assignment?.doctor?.name?.ar || lecture.assignment?.doctor?.user?.name || "-"}</TableCell>
             <TableCell>{lecture.order ?? 0}</TableCell>
             <TableCell><div className="flex items-center gap-2"><Switch checked={lecture.isPublished} onCheckedChange={() => onTogglePublished(lecture)} disabled={!canManage} /><StatusBadge status={lecture.isPublished ? "منشور" : "مسودة"} /></div></TableCell>
             <TableCell><div className="flex items-center gap-2"><Switch checked={lecture.isVisible} onCheckedChange={() => onToggleVisible(lecture)} disabled={!canManage} /><StatusBadge status={lecture.isVisible ? "ظاهر" : "مخفي"} /></div></TableCell>

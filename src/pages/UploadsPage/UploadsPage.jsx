@@ -1,3 +1,4 @@
+import { Upload } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import DataToolbar from "@/components/DataToolbar";
 import DataPagination from "@/components/DataPagination";
@@ -8,6 +9,7 @@ import UploadsFilters from "@/features/uploads/components/UploadsFilters";
 import UploadsTable from "@/features/uploads/components/UploadsTable";
 import UploadPreviewModal from "@/features/uploads/components/UploadPreviewModal";
 import DeleteUploadDialog from "@/features/uploads/components/DeleteUploadDialog";
+import AddUploadModal from "@/features/uploads/components/AddUploadModal";
 
 export default function UploadsPage() {
   const page = useUploads();
@@ -16,7 +18,13 @@ export default function UploadsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="الملفات المرفوعة" count={page.totalCount} />
+      <PageHeader
+        title="الملفات المرفوعة"
+        count={page.totalCount}
+        actionLabel={page.canManage ? "رفع ملف" : undefined}
+        actionIcon={Upload}
+        onAction={() => page.setShowAddModal(true)}
+      />
 
       {page.isSearching && (
         <p className="text-xs text-muted-foreground">
@@ -53,6 +61,14 @@ export default function UploadsPage() {
       </DataPanel>
 
       <UploadPreviewModal upload={page.previewTarget} onClose={() => page.setPreviewTarget(null)} />
+      <AddUploadModal
+        open={page.showAddModal}
+        onClose={() => page.setShowAddModal(false)}
+        onUpload={page.addUpload}
+        isSubmitting={page.isAdding}
+        assignments={page.teachingAssignments}
+        isLoadingAssignments={page.isLoadingAssignments}
+      />
       <DeleteUploadDialog
         upload={page.deleteTarget}
         isLoading={page.isDeleting}

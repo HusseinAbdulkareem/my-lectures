@@ -1,8 +1,7 @@
 export const quizDefaultValues = {
   title: { ar: "", en: "" },
   description: { ar: "", en: "" },
-  stage: "",
-  subject: "",
+  assignmentId: "",
   lecture: "",
   duration: 30,
   passingScore: 50,
@@ -23,8 +22,8 @@ export const quizDefaultValues = {
 export const quizValidationRules = {
   "title.ar": { required: "العنوان العربي مطلوب" },
   "title.en": { required: "العنوان الإنجليزي مطلوب" },
-  stage: { required: "المرحلة مطلوبة" },
-  subject: { required: "المادة مطلوبة" },
+  assignmentId: { required: "التكليف التدريسي مطلوب" },
+  lecture: { required: "المحاضرة مطلوبة" },
   duration: { required: "المدة مطلوبة", valueAsNumber: true, min: { value: 1, message: "المدة يجب أن تكون أكبر من صفر" } },
   passingScore: { required: "درجة النجاح مطلوبة", valueAsNumber: true, min: { value: 0, message: "الحد الأدنى صفر" }, max: { value: 100, message: "الحد الأعلى 100" } },
   totalMarks: { valueAsNumber: true, min: { value: 0, message: "مجموع الدرجات لا يمكن أن يكون سالباً" } },
@@ -35,8 +34,8 @@ export const quizValidationRules = {
 export const getQuizFormValues = (quiz = {}) => ({
   title: { ...quizDefaultValues.title, ...quiz.title },
   description: { ...quizDefaultValues.description, ...quiz.description },
-  stage: quiz.stage?._id || quiz.stage || "",
-  subject: quiz.subject?._id || quiz.subject || "",
+  assignmentId:
+    quiz.lecture?.assignment?._id || quiz.assignmentId || "",
   lecture: quiz.lecture?._id || quiz.lecture || "",
   duration: quiz.duration ?? quizDefaultValues.duration,
   passingScore: quiz.passingScore ?? quizDefaultValues.passingScore,
@@ -54,11 +53,10 @@ export const getQuizFormValues = (quiz = {}) => ({
   isActive: quiz.isActive ?? quizDefaultValues.isActive,
 });
 
-export const getQuizPayload = ({ title, description, stage, subject, lecture, duration, passingScore, totalMarks, maxAttempts, randomizeQuestions, randomizeAnswers, showResultImmediately, showCorrectAnswers, startDate, endDate, order, isPublished, isVisible, isActive }) => ({
+export const getQuizPayload = ({ title, description, lecture, duration, passingScore, totalMarks, maxAttempts, randomizeQuestions, randomizeAnswers, showResultImmediately, showCorrectAnswers, startDate, endDate, order, isPublished, isVisible, isActive }) => ({
   title,
   description,
-  stage,
-  subject,
+  lecture,
   duration,
   passingScore,
   totalMarks,
@@ -71,7 +69,6 @@ export const getQuizPayload = ({ title, description, stage, subject, lecture, du
   isPublished,
   isVisible,
   isActive,
-  ...(lecture && { lecture }),
   ...(startDate && { startDate: new Date(startDate).toISOString() }),
   ...(endDate && { endDate: new Date(endDate).toISOString() }),
 });

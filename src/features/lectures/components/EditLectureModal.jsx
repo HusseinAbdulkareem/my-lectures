@@ -5,7 +5,7 @@ import TableSkeleton from "@/components/ui-states/TableSkeleton";
 import LectureFormFields from "./LectureFormFields";
 import { getLectureFormValues, getLecturePayload, lectureDefaultValues } from "@/pages/LecturesPage/schema";
 
-export default function EditLectureModal({ lecture, isLoadingLecture, onClose, onSave, isSubmitting, stages, subjects, doctors, getFiles, onUpload, onRemove, onPreview, uploadState }) {
+export default function EditLectureModal({ lecture, isLoadingLecture, onClose, onSave, isSubmitting, assignments, isLoadingAssignments, getFiles, onUpload, onRemove, onPreview, uploadState }) {
   const { register, handleSubmit, control, watch, setValue, reset, formState: { errors } } = useForm({ defaultValues: lectureDefaultValues });
 
   useEffect(() => {
@@ -14,7 +14,7 @@ export default function EditLectureModal({ lecture, isLoadingLecture, onClose, o
 
   return (
     <FormDialog open={!!lecture} onOpenChange={onClose} title="تعديل المحاضرة" onSubmit={handleSubmit((values) => onSave(getLecturePayload(values)))} submitLabel="حفظ التعديلات" isSubmitting={isSubmitting || isLoadingLecture}>
-      {isLoadingLecture ? <TableSkeleton cols={1} rows={6} /> : <LectureFormFields register={register} control={control} watch={watch} setValue={setValue} errors={errors} stages={stages} subjects={subjects} doctors={doctors} getFiles={getFiles} onUpload={onUpload} onRemove={onRemove} onPreview={onPreview} uploadState={uploadState} />}
+      {isLoadingLecture ? <TableSkeleton cols={1} rows={6} /> : <LectureFormFields register={register} control={control} watch={watch} setValue={setValue} errors={errors} assignments={assignments} isLoadingAssignments={isLoadingAssignments} getFiles={getFiles} onUpload={onUpload} onRemove={onRemove} onPreview={onPreview} uploadState={uploadState} />}
     </FormDialog>
   );
 }

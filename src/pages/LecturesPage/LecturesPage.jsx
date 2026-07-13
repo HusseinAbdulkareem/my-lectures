@@ -42,6 +42,8 @@ export default function LecturesPage() {
     stages,
     subjects,
     doctors,
+    teachingAssignments,
+    isLoadingAssignments,
     showAddModal,
     setShowAddModal,
     addLecture,
@@ -127,9 +129,8 @@ export default function LecturesPage() {
         onClose={() => setShowAddModal(false)}
         onAdd={addLecture}
         isSubmitting={isAdding}
-        stages={stages}
-        subjects={subjects}
-        doctors={doctors}
+        assignments={teachingAssignments}
+        isLoadingAssignments={isLoadingAssignments}
         getFiles={getFiles}
         onUpload={uploadFiles}
         onRemove={removeFile}
@@ -143,9 +144,8 @@ export default function LecturesPage() {
         onSave={updateLecture}
         isLoadingLecture={isLoadingLecture}
         isSubmitting={isUpdating}
-        stages={stages}
-        subjects={subjects}
-        doctors={doctors}
+        assignments={teachingAssignments}
+        isLoadingAssignments={isLoadingAssignments}
         getFiles={getFiles}
         onUpload={uploadFiles}
         onRemove={removeFile}
