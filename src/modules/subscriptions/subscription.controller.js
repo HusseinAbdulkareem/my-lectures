@@ -9,13 +9,13 @@ const createSubscription = catchAsync(async (req, res) => {
 });
 
 const getSubscriptions = catchAsync(async (req, res) => {
-  const { results, meta } = await subscriptionService.listSubscriptions(req.query);
+  const { results, meta } = await subscriptionService.listSubscriptions(req.query, req.user);
 
   return new ApiResponse(200, results, "Subscriptions retrieved successfully", meta).send(res);
 });
 
 const getSubscription = catchAsync(async (req, res) => {
-  const subscription = await subscriptionService.getSubscriptionById(req.params.id);
+  const subscription = await subscriptionService.getSubscriptionById(req.params.id, req.user);
 
   return new ApiResponse(200, subscription, "Subscription retrieved successfully").send(res);
 });

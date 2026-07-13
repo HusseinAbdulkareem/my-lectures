@@ -4,6 +4,7 @@ const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagina
 const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
+const { applyStudentVisibility } = require("../../utils/contentAccess");
 const { SEARCHABLE_FIELDS } = require("./stage.constants");
 
 const buildFilter = (query) => {
@@ -22,18 +23,20 @@ const buildFilter = (query) => {
   return filter;
 };
 
-const listStages = async (query) => {
+const listStages = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
   const sort = buildSortQuery(query.sort, "order");
   const filter = buildFilter(query);
+  applyStudentVisibility(filter, requester);
 
   const { results, totalResults } = await paginate(Stage, { filter, sort, skip, limit });
 
   return { results, meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
-const getStageById = async (id) => {
-  const stage = await Stage.findOne({ _id: id, isDeleted: false });
+const getStageById = async (id, requester) => {
+  const filter = applyStudentVisibility({ _id: id, isDeleted: false }, requester);
+  const stage = await Stage.findOne(filter);
 
   if (!stage) {
     throw ApiError.notFound("Stage not found");

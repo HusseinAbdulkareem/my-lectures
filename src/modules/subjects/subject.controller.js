@@ -9,13 +9,13 @@ const createSubject = catchAsync(async (req, res) => {
 });
 
 const getSubjects = catchAsync(async (req, res) => {
-  const { results, meta } = await subjectService.listSubjects(req.query);
+  const { results, meta } = await subjectService.listSubjects(req.query, req.user);
 
   return new ApiResponse(200, results, "Subjects retrieved successfully", meta).send(res);
 });
 
 const getSubject = catchAsync(async (req, res) => {
-  const subject = await subjectService.getSubjectById(req.params.id);
+  const subject = await subjectService.getSubjectById(req.params.id, req.user);
 
   return new ApiResponse(200, subject, "Subject retrieved successfully").send(res);
 });

@@ -4,6 +4,8 @@ const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagina
 const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
+const { isAdmin, isDoctor } = require("../../utils/doctorScope");
+const { applyStudentVisibility } = require("../../utils/contentAccess");
 const { SEARCHABLE_FIELDS } = require("./doctor.constants");
 
 const buildFilter = (query) => {
@@ -26,10 +28,16 @@ const buildFilter = (query) => {
   return filter;
 };
 
-const listDoctors = async (query) => {
+const listDoctors = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
   const sort = buildSortQuery(query.sort);
   const filter = buildFilter(query);
+
+  if (isDoctor(requester)) {
+    filter.user = requester.id;
+  } else {
+    applyStudentVisibility(filter, requester);
+  }
 
   const { results, totalResults } = await paginate(Doctor, {
     filter,
@@ -42,8 +50,16 @@ const listDoctors = async (query) => {
   return { results, meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
-const getDoctorById = async (id) => {
-  const doctor = await Doctor.findOne({ _id: id, isDeleted: false }).populate("subjects");
+const getDoctorById = async (id, requester) => {
+  const filter = { _id: id, isDeleted: false };
+
+  if (isDoctor(requester)) {
+    filter.user = requester.id;
+  } else {
+    applyStudentVisibility(filter, requester);
+  }
+
+  const doctor = await Doctor.findOne(filter).populate("subjects");
 
   if (!doctor) {
     throw ApiError.notFound("Doctor not found");
@@ -52,14 +68,26 @@ const getDoctorById = async (id) => {
   return doctor;
 };
 
-const createDoctor = async (data, userId) => {
-  return Doctor.create({ ...data, createdBy: userId, updatedBy: userId });
+const createDoctor = async (data, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can create doctor profiles");
+  }
+
+  return Doctor.create({ ...data, createdBy: requester.id, updatedBy: requester.id });
 };
 
-const updateDoctor = async (id, data, userId) => {
+const updateDoctor = async (id, data, requester) => {
+  const filter = { _id: id, isDeleted: false };
+
+  if (isDoctor(requester)) {
+    filter.user = requester.id;
+  } else if (!isAdmin(requester)) {
+    throw ApiError.forbidden("You do not have access to this doctor profile");
+  }
+
   const doctor = await Doctor.findOneAndUpdate(
-    { _id: id, isDeleted: false },
-    { ...data, updatedBy: userId },
+    filter,
+    { ...data, updatedBy: requester.id },
     { returnDocument: "after", runValidators: true }
   );
 
@@ -70,10 +98,14 @@ const updateDoctor = async (id, data, userId) => {
   return doctor;
 };
 
-const deleteDoctor = async (id, userId) => {
+const deleteDoctor = async (id, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can delete doctor profiles");
+  }
+
   const doctor = await Doctor.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { isDeleted: true, deletedAt: new Date(), updatedBy: userId },
+    { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
     { returnDocument: "after" }
   );
 

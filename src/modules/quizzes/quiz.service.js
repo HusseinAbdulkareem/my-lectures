@@ -6,6 +6,7 @@ const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { isDoctor, getOwnDoctorId, getOwnLectureIds } = require("../../utils/doctorScope");
+const { applyStudentVisibility } = require("../../utils/contentAccess");
 const { SEARCHABLE_FIELDS } = require("./quiz.constants");
 
 const POPULATE_FIELDS = ["stage", "subject", "lecture"];
@@ -56,6 +57,8 @@ const listQuizzes = async (query, requester) => {
     } else {
       filter.lecture = { $in: ownLectureIds };
     }
+  } else {
+    applyStudentVisibility(filter, requester, { published: true });
   }
 
   const { results, totalResults } = await paginate(Quiz, {
@@ -70,7 +73,8 @@ const listQuizzes = async (query, requester) => {
 };
 
 const getQuizById = async (id, requester) => {
-  const quiz = await Quiz.findOne({ _id: id, isDeleted: false }).populate(POPULATE_FIELDS);
+  const filter = applyStudentVisibility({ _id: id, isDeleted: false }, requester, { published: true });
+  const quiz = await Quiz.findOne(filter).populate(POPULATE_FIELDS);
 
   if (!quiz) {
     throw ApiError.notFound("Quiz not found");

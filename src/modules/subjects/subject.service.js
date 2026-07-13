@@ -4,6 +4,7 @@ const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagina
 const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
+const { applyStudentVisibility } = require("../../utils/contentAccess");
 const { SEARCHABLE_FIELDS } = require("./subject.constants");
 
 const buildFilter = (query) => {
@@ -26,10 +27,11 @@ const buildFilter = (query) => {
   return filter;
 };
 
-const listSubjects = async (query) => {
+const listSubjects = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
   const sort = buildSortQuery(query.sort);
   const filter = buildFilter(query);
+  applyStudentVisibility(filter, requester);
 
   const { results, totalResults } = await paginate(Subject, {
     filter,
@@ -42,8 +44,9 @@ const listSubjects = async (query) => {
   return { results, meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
-const getSubjectById = async (id) => {
-  const subject = await Subject.findOne({ _id: id, isDeleted: false }).populate("stage");
+const getSubjectById = async (id, requester) => {
+  const filter = applyStudentVisibility({ _id: id, isDeleted: false }, requester);
+  const subject = await Subject.findOne(filter).populate("stage");
 
   if (!subject) {
     throw ApiError.notFound("Subject not found");

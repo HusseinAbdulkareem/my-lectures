@@ -8,6 +8,7 @@ const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { isDoctor, getOwnDoctorId, getOwnQuizIds } = require("../../utils/doctorScope");
+const { isStudent, applyStudentVisibility } = require("../../utils/contentAccess");
 const { SEARCHABLE_FIELDS } = require("./question.constants");
 
 const buildFilter = (query) => {
@@ -85,6 +86,25 @@ const listQuestions = async (query, requester, { includeAnswerKey }) => {
     } else {
       filter.quiz = { $in: ownQuizIds };
     }
+  } else if (isStudent(requester)) {
+    const visibleQuizIds = await Quiz.find({
+      isDeleted: false,
+      isActive: true,
+      isVisible: true,
+      isPublished: true,
+    }).distinct("_id");
+
+    if (filter.quiz !== undefined) {
+      const requestedIsVisible = visibleQuizIds.some((quizId) => quizId.toString() === filter.quiz.toString());
+
+      if (!requestedIsVisible) {
+        return { results: [], meta: buildPaginationMeta(page, limit, 0) };
+      }
+    } else {
+      filter.quiz = { $in: visibleQuizIds };
+    }
+
+    applyStudentVisibility(filter, requester);
   }
 
   const { results, totalResults } = await paginate(Question, { filter, sort, skip, limit });
@@ -110,7 +130,8 @@ const listQuestions = async (query, requester, { includeAnswerKey }) => {
 };
 
 const getQuestionById = async (id, requester, { includeAnswerKey }) => {
-  const question = await Question.findOne({ _id: id, isDeleted: false });
+  const filter = applyStudentVisibility({ _id: id, isDeleted: false }, requester);
+  const question = await Question.findOne(filter);
 
   if (!question) {
     throw ApiError.notFound("Question not found");
@@ -122,6 +143,18 @@ const getQuestionById = async (id, requester, { includeAnswerKey }) => {
 
     if (!ownerDoctorId || ownerDoctorId.toString() !== ownDoctorId.toString()) {
       throw ApiError.forbidden("You do not have access to this question");
+    }
+  } else if (isStudent(requester)) {
+    const visibleQuiz = await Quiz.exists({
+      _id: question.quiz,
+      isDeleted: false,
+      isActive: true,
+      isVisible: true,
+      isPublished: true,
+    });
+
+    if (!visibleQuiz) {
+      throw ApiError.notFound("Question not found");
     }
   }
 

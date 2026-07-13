@@ -5,6 +5,7 @@ const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { isDoctor, getOwnDoctorId } = require("../../utils/doctorScope");
+const { applyStudentVisibility } = require("../../utils/contentAccess");
 const { SEARCHABLE_FIELDS } = require("./lecture.constants");
 
 const POPULATE_FIELDS = ["stage", "subject", "doctor"];
@@ -40,6 +41,8 @@ const listLectures = async (query, requester) => {
   // ownership from the authenticated user, overriding anything requested.
   if (isDoctor(requester)) {
     filter.doctor = await getOwnDoctorId(requester);
+  } else {
+    applyStudentVisibility(filter, requester, { published: true });
   }
 
   const { results, totalResults } = await paginate(Lecture, {
@@ -54,7 +57,8 @@ const listLectures = async (query, requester) => {
 };
 
 const getLectureById = async (id, requester) => {
-  const lecture = await Lecture.findOne({ _id: id, isDeleted: false }).populate(POPULATE_FIELDS);
+  const filter = applyStudentVisibility({ _id: id, isDeleted: false }, requester, { published: true });
+  const lecture = await Lecture.findOne(filter).populate(POPULATE_FIELDS);
 
   if (!lecture) {
     throw ApiError.notFound("Lecture not found");

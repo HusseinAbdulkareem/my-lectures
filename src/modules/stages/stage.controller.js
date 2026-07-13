@@ -9,13 +9,13 @@ const createStage = catchAsync(async (req, res) => {
 });
 
 const getStages = catchAsync(async (req, res) => {
-  const { results, meta } = await stageService.listStages(req.query);
+  const { results, meta } = await stageService.listStages(req.query, req.user);
 
   return new ApiResponse(200, results, "Stages retrieved successfully", meta).send(res);
 });
 
 const getStage = catchAsync(async (req, res) => {
-  const stage = await stageService.getStageById(req.params.id);
+  const stage = await stageService.getStageById(req.params.id, req.user);
 
   return new ApiResponse(200, stage, "Stage retrieved successfully").send(res);
 });

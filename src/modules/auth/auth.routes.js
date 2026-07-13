@@ -1,6 +1,12 @@
 const { Router } = require("express");
 
 const validate = require("../../middleware/validate");
+const {
+  loginLimiter,
+  registerLimiter,
+  refreshLimiter,
+  passwordResetLimiter,
+} = require("../../middleware/authRateLimit");
 const authValidation = require("./auth.validation");
 const authController = require("./auth.controller");
 
@@ -32,7 +38,7 @@ const router = Router();
  *       409:
  *         description: A user with this email already exists
  */
-router.post("/register", validate(authValidation.register), authController.register);
+router.post("/register", registerLimiter, validate(authValidation.register), authController.register);
 
 /**
  * @swagger
@@ -58,7 +64,7 @@ router.post("/register", validate(authValidation.register), authController.regis
  *       401:
  *         description: Invalid credentials
  */
-router.post("/login", validate(authValidation.login), authController.login);
+router.post("/login", loginLimiter, validate(authValidation.login), authController.login);
 
 /**
  * @swagger
@@ -82,7 +88,11 @@ router.post("/login", validate(authValidation.login), authController.login);
  *       401:
  *         description: Invalid or expired refresh token
  */
-router.post("/refresh", validate(authValidation.refresh), authController.refresh);
+router.post("/refresh", refreshLimiter, validate(authValidation.refresh), authController.refresh);
+
+// These paths are intentionally protected before password-reset handlers are
+// introduced, so future endpoints cannot accidentally ship without throttling.
+router.use(["/forgot-password", "/reset-password"], passwordResetLimiter);
 
 /**
  * @swagger

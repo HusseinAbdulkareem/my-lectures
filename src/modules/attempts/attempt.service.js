@@ -22,14 +22,16 @@ const getOwnStudentProfile = async (userId) => {
 };
 
 const startAttempt = async (quizId, userId) => {
-  const quiz = await Quiz.findOne({ _id: quizId, isDeleted: false });
+  const quiz = await Quiz.findOne({
+    _id: quizId,
+    isDeleted: false,
+    isActive: true,
+    isVisible: true,
+    isPublished: true,
+  });
 
   if (!quiz) {
     throw ApiError.notFound("Quiz not found");
-  }
-
-  if (!quiz.isPublished) {
-    throw ApiError.badRequest("This quiz is not published yet");
   }
 
   const now = new Date();

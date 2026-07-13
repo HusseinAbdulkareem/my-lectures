@@ -4,6 +4,7 @@ const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagina
 const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
+const { applyStudentVisibility } = require("../../utils/contentAccess");
 const { SEARCHABLE_FIELDS } = require("./subscription.constants");
 
 const buildFilter = (query) => {
@@ -26,18 +27,20 @@ const buildFilter = (query) => {
   return filter;
 };
 
-const listSubscriptions = async (query) => {
+const listSubscriptions = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
   const sort = buildSortQuery(query.sort, "displayOrder");
   const filter = buildFilter(query);
+  applyStudentVisibility(filter, requester);
 
   const { results, totalResults } = await paginate(Subscription, { filter, sort, skip, limit });
 
   return { results, meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
-const getSubscriptionById = async (id) => {
-  const subscription = await Subscription.findOne({ _id: id, isDeleted: false });
+const getSubscriptionById = async (id, requester) => {
+  const filter = applyStudentVisibility({ _id: id, isDeleted: false }, requester);
+  const subscription = await Subscription.findOne(filter);
 
   if (!subscription) {
     throw ApiError.notFound("Subscription not found");
