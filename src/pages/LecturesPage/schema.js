@@ -1,6 +1,5 @@
 export const lectureDefaultValues = {
   title: { ar: "", en: "" },
-  description: { ar: "", en: "" },
   assignmentId: "",
   thumbnail: null,
   video: null,
@@ -27,7 +26,6 @@ export const getLectureFormValues = (lecture = {}) => ({
   ...lectureDefaultValues,
   ...lecture,
   title: { ...lectureDefaultValues.title, ...lecture.title },
-  description: { ...lectureDefaultValues.description, ...lecture.description },
   assignmentId:
     lecture.assignment?._id || lecture.assignmentId || lecture.assignment || "",
   attachments: lecture.attachments || [],
@@ -46,7 +44,6 @@ const getFileMetadata = (file) => file && ({
 
 export const getLecturePayload = ({
   title,
-  description,
   assignmentId,
   thumbnail,
   video,
@@ -61,7 +58,6 @@ export const getLecturePayload = ({
   isActive,
 }) => ({
   title,
-  description,
   assignmentId,
   thumbnail: getFileMetadata(thumbnail),
   video: getFileMetadata(video),

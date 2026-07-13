@@ -13,7 +13,7 @@ export default function EditLectureModal({ lecture, isLoadingLecture, onClose, o
   }, [lecture, reset]);
 
   return (
-    <FormDialog open={!!lecture} onOpenChange={onClose} title="تعديل المحاضرة" onSubmit={handleSubmit((values) => onSave(getLecturePayload(values)))} submitLabel="حفظ التعديلات" isSubmitting={isSubmitting || isLoadingLecture}>
+    <FormDialog open={!!lecture} onOpenChange={onClose} title="تعديل المحاضرة" onSubmit={handleSubmit((values) => onSave(getLecturePayload(values)))} submitLabel="حفظ التعديلات" isSubmitting={isSubmitting || isLoadingLecture} className="h-[min(52rem,calc(100dvh-2rem))] max-w-4xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
       {isLoadingLecture ? <TableSkeleton cols={1} rows={6} /> : <LectureFormFields register={register} control={control} watch={watch} setValue={setValue} errors={errors} assignments={assignments} isLoadingAssignments={isLoadingAssignments} getFiles={getFiles} onUpload={onUpload} onRemove={onRemove} onPreview={onPreview} uploadState={uploadState} />}
     </FormDialog>
   );

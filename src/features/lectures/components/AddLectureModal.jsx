@@ -12,7 +12,7 @@ export default function AddLectureModal({ open, onClose, onAdd, isSubmitting, as
   }, [open, reset]);
 
   return (
-    <FormDialog open={open} onOpenChange={onClose} title="إضافة محاضرة جديدة" onSubmit={handleSubmit((values) => onAdd(getLecturePayload(values)))} submitLabel="إضافة" isSubmitting={isSubmitting}>
+    <FormDialog open={open} onOpenChange={onClose} title="إضافة محاضرة جديدة" onSubmit={handleSubmit((values) => onAdd(getLecturePayload(values)))} submitLabel="إضافة" isSubmitting={isSubmitting} className="h-[min(52rem,calc(100dvh-2rem))] max-w-4xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
       <LectureFormFields register={register} control={control} watch={watch} setValue={setValue} errors={errors} assignments={assignments} isLoadingAssignments={isLoadingAssignments} getFiles={getFiles} onUpload={onUpload} onRemove={onRemove} onPreview={onPreview} uploadState={uploadState} />
     </FormDialog>
   );
