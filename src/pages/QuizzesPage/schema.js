@@ -129,3 +129,14 @@ export const validateQuestionAnswers = (answers) => {
   if (!answers.some((answer) => answer.isCorrect)) return "يجب تحديد إجابة صحيحة";
   return true;
 };
+
+export const formatQuizDuration = (minutes) => {
+  const totalMinutes = Number(minutes);
+  if (!Number.isFinite(totalMinutes) || totalMinutes < 0) return "-";
+
+  const hours = Math.floor(totalMinutes / 60);
+  const remainingMinutes = totalMinutes % 60;
+  if (hours === 0) return `${remainingMinutes} دقيقة`;
+  if (remainingMinutes === 0) return `${hours} ساعة`;
+  return `${hours} ساعة و${remainingMinutes} دقيقة`;
+};
