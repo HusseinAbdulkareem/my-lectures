@@ -3,7 +3,6 @@ import { useForm } from "react-hook-form";
 import FormDialog from "@/components/FormDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { stageDefaultValues, stageValidationRules } from "@/pages/StagesPage/schema";
 
@@ -21,8 +20,6 @@ export default function EditStageModal({ stage, onClose, onSave, isSubmitting })
     if (stage) {
       reset({
         name: { ar: stage.name?.ar || "", en: stage.name?.en || "" },
-        description: { ar: stage.description?.ar || "", en: stage.description?.en || "" },
-        order: stage.order ?? 0,
         isActive: stage.isActive,
         isVisible: stage.isVisible,
       });
@@ -50,21 +47,6 @@ export default function EditStageModal({ stage, onClose, onSave, isSubmitting })
         <Label>اسم المرحلة (إنجليزي)</Label>
         <Input {...register("name.en", stageValidationRules["name.en"])} />
         {errors.name?.en && <p className="text-xs text-destructive">{errors.name.en.message}</p>}
-      </div>
-
-      <div className="space-y-2">
-        <Label>الوصف (عربي)</Label>
-        <Textarea {...register("description.ar")} />
-      </div>
-
-      <div className="space-y-2">
-        <Label>الوصف (إنجليزي)</Label>
-        <Textarea {...register("description.en")} />
-      </div>
-
-      <div className="space-y-2">
-        <Label>الترتيب</Label>
-        <Input type="number" {...register("order", stageValidationRules.order)} />
       </div>
 
       <div className="flex items-center justify-between">

@@ -4,13 +4,7 @@ import FormDialog from "@/components/FormDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { stageValidationRules } from "@/pages/StagesPage/schema";
-
-const addStageDefaultValues = {
-  name: { ar: "", en: "" },
-  isActive: true,
-  isVisible: true,
-};
+import { stageDefaultValues, stageValidationRules } from "@/pages/StagesPage/schema";
 
 export default function AddStageModal({ open, onClose, onAdd, isSubmitting }) {
   const {
@@ -20,10 +14,10 @@ export default function AddStageModal({ open, onClose, onAdd, isSubmitting }) {
     setValue,
     reset,
     formState: { errors },
-  } = useForm({ defaultValues: addStageDefaultValues });
+  } = useForm({ defaultValues: stageDefaultValues });
 
   useEffect(() => {
-    if (open) reset(addStageDefaultValues);
+    if (open) reset(stageDefaultValues);
   }, [open, reset]);
 
   const onSubmit = (values) => onAdd(values);

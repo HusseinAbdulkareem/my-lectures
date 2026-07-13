@@ -3,7 +3,6 @@ import { useForm, Controller } from "react-hook-form";
 import FormDialog from "@/components/FormDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useStageOptions } from "@/hooks/useStageOptions";
@@ -25,7 +24,6 @@ export default function EditSubjectModal({ subject, onClose, onSave, isSubmittin
     if (subject) {
       reset({
         name: { ar: subject.name?.ar || "", en: subject.name?.en || "" },
-        description: { ar: subject.description?.ar || "", en: subject.description?.en || "" },
         stage: subject.stage?._id || subject.stage || "",
         isActive: subject.isActive,
         isVisible: subject.isVisible,
@@ -54,16 +52,6 @@ export default function EditSubjectModal({ subject, onClose, onSave, isSubmittin
         <Label>اسم المادة (إنجليزي)</Label>
         <Input {...register("name.en", subjectValidationRules["name.en"])} />
         {errors.name?.en && <p className="text-xs text-destructive">{errors.name.en.message}</p>}
-      </div>
-
-      <div className="space-y-2">
-        <Label>الوصف (عربي)</Label>
-        <Textarea {...register("description.ar")} />
-      </div>
-
-      <div className="space-y-2">
-        <Label>الوصف (إنجليزي)</Label>
-        <Textarea {...register("description.en")} />
       </div>
 
       <div className="space-y-2">

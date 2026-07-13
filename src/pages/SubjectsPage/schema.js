@@ -1,6 +1,5 @@
 export const subjectDefaultValues = {
   name: { ar: "", en: "" },
-  description: { ar: "", en: "" },
   stage: "",
   isActive: true,
   isVisible: true,
