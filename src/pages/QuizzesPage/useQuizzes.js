@@ -23,7 +23,6 @@ export function useQuizzes(initialView = "quizzes") {
   const [lecture, setLectureRaw] = useState(ALL);
   const [published, setPublishedRaw] = useState(ALL);
   const [visible, setVisibleRaw] = useState(ALL);
-  const [status, setStatusRaw] = useState(ALL);
   const [sort, setSort] = useState({ field: "order", direction: "asc" });
   const [page, setPage] = useState(1);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -52,7 +51,6 @@ export function useQuizzes(initialView = "quizzes") {
     lecture: lecture === ALL ? undefined : lecture,
     isPublished: BOOLEAN_FILTER[published],
     isVisible: BOOLEAN_FILTER[visible],
-    isActive: BOOLEAN_FILTER[status],
     sort: buildSort(sort),
   };
   const attemptParams = {
@@ -87,10 +85,6 @@ export function useQuizzes(initialView = "quizzes") {
   };
   const setVisible = (value) => {
     setVisibleRaw(value);
-    setPage(1);
-  };
-  const setStatus = (value) => {
-    setStatusRaw(value);
     setPage(1);
   };
   const setAttemptSearch = (value) => {
@@ -205,17 +199,16 @@ export function useQuizzes(initialView = "quizzes") {
   };
   const togglePublished = (quiz) => toggleQuiz({ id: quiz._id, body: { isPublished: !quiz.isPublished } });
   const toggleVisible = (quiz) => toggleQuiz({ id: quiz._id, body: { isVisible: !quiz.isVisible } });
-  const toggleActive = (quiz) => toggleQuiz({ id: quiz._id, body: { isActive: !quiz.isActive } });
 
   return {
     view, setView, canManage,
     quizzes: data?.data ?? [], totalCount: data?.meta?.totalResults ?? 0, totalPages: data?.meta?.totalPages || 1, isLoading, isError, error, refetch,
-    search, setSearch, stage, setStage, subject, setSubject, lecture, setLecture, published, setPublished, visible, setVisible, status, setStatus, sort, setSortField, page, setPage,
+    search, setSearch, stage, setStage, subject, setSubject, lecture, setLecture, published, setPublished, visible, setVisible, sort, setSortField, page, setPage,
     stages, subjects, lectures, quizOptions, students,
     showAddModal, setShowAddModal, addQuiz, isAdding,
     editTarget: quizDetails || editTarget, setEditTarget, isLoadingQuiz, updateQuiz, isUpdating,
     deleteTarget, confirmDelete: setDeleteTarget, cancelDelete: () => setDeleteTarget(null), deleteQuiz, isDeleting,
-    togglePublished, toggleVisible, toggleActive,
+    togglePublished, toggleVisible,
     questionsTarget, setQuestionsTarget, questions: questionsData ?? [], isLoadingQuestions,
     showQuestionForm, openAddQuestion, closeQuestionForm, questionTarget: questionDetails || questionTarget, openEditQuestion, isLoadingQuestion, saveQuestion, isSavingQuestion,
     deleteQuestionTarget, setDeleteQuestionTarget, deleteQuestion, isDeletingQuestion,
