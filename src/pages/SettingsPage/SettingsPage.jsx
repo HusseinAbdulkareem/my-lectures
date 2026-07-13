@@ -9,6 +9,7 @@ import ChangePasswordSection from "@/features/settings/components/ChangePassword
 import AccountSettingsSection from "@/features/settings/components/AccountSettingsSection";
 import NotificationSettingsSection from "@/features/settings/components/NotificationSettingsSection";
 import SystemPreferencesSection from "@/features/settings/components/SystemPreferencesSection";
+import ApplicationSettingsSection from "@/features/settings/components/ApplicationSettingsSection";
 
 export default function SettingsPage() {
   const {
@@ -19,6 +20,21 @@ export default function SettingsPage() {
     closeConfirm,
     previewOpen,
     setPreviewOpen,
+    canEditSettings,
+    settingsIsLoading,
+    settingsIsError,
+    settingsError,
+    refetchSettings,
+    settingsIsEmpty,
+    register,
+    control,
+    errors,
+    isDirty,
+    onSubmitApplicationSettings,
+    isSavingSettings,
+    uploadFile,
+    removeFile,
+    uploadState,
   } = useSettings();
 
   const requestDeactivate = () => {
@@ -53,6 +69,7 @@ export default function SettingsPage() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="flex-wrap h-auto">
+          <TabsTrigger value="application">إعدادات التطبيق</TabsTrigger>
           <TabsTrigger value="profile">الملف الشخصي</TabsTrigger>
           <TabsTrigger value="password">كلمة المرور</TabsTrigger>
           <TabsTrigger value="account">الحساب</TabsTrigger>
@@ -60,6 +77,25 @@ export default function SettingsPage() {
           <TabsTrigger value="system">تفضيلات النظام</TabsTrigger>
         </TabsList>
 
+        <TabsContent value="application">
+          <ApplicationSettingsSection
+            isLoading={settingsIsLoading}
+            isError={settingsIsError}
+            error={settingsError}
+            onRetry={refetchSettings}
+            isEmpty={settingsIsEmpty}
+            canEdit={canEditSettings}
+            register={register}
+            control={control}
+            errors={errors}
+            isDirty={isDirty}
+            isSubmitting={isSavingSettings}
+            onSubmit={onSubmitApplicationSettings}
+            uploadFile={uploadFile}
+            removeFile={removeFile}
+            uploadState={uploadState}
+          />
+        </TabsContent>
         <TabsContent value="profile">
           <ProfileSection />
         </TabsContent>

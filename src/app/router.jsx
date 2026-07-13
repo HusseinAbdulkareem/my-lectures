@@ -44,10 +44,34 @@ const SessionExpired = lazy(
 
 // مسارات مشتركة بين كل الأدوار (غير ظاهرة بالسايد بار)
 const HIDDEN_ROUTES = [
-  { path: "/login", component: Login, icon: UsersIcon, name: "تسجيل الدخول", hidden: true },
-  { path: "/403", component: AccessDenied, icon: UsersIcon, name: "غير مصرح", hidden: true },
-  { path: "/maintenance", component: Maintenance, icon: UsersIcon, name: "الصيانة", hidden: true },
-  { path: "/session-expired", component: SessionExpired, icon: UsersIcon, name: "انتهاء الجلسة", hidden: true },
+  {
+    path: "/login",
+    component: Login,
+    icon: UsersIcon,
+    name: "تسجيل الدخول",
+    hidden: true,
+  },
+  {
+    path: "/403",
+    component: AccessDenied,
+    icon: UsersIcon,
+    name: "غير مصرح",
+    hidden: true,
+  },
+  {
+    path: "/maintenance",
+    component: Maintenance,
+    icon: UsersIcon,
+    name: "الصيانة",
+    hidden: true,
+  },
+  {
+    path: "/session-expired",
+    component: SessionExpired,
+    icon: UsersIcon,
+    name: "انتهاء الجلسة",
+    hidden: true,
+  },
 ];
 
 const HandleRoutes = () => {
@@ -226,6 +250,14 @@ const HandleRoutes = () => {
         icon: Bell,
         name: "الإشعارات",
         group: "الإدارة",
+      },
+
+      {
+        path: "/settings",
+        component: SettingsPage,
+        icon: Settings,
+        name: "الإعدادات",
+        group: "النظام",
       },
 
       ...HIDDEN_ROUTES,
