@@ -24,7 +24,6 @@ export function useLectures() {
   const [doctor, setDoctorRaw] = useState(ALL);
   const [published, setPublishedRaw] = useState(ALL);
   const [visible, setVisibleRaw] = useState(ALL);
-  const [status, setStatusRaw] = useState(ALL);
   const [sort, setSort] = useState({ field: "order", direction: "asc" });
   const [page, setPage] = useState(1);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -43,7 +42,6 @@ export function useLectures() {
     doctor: doctor === ALL ? undefined : doctor,
     isPublished: BOOLEAN_FILTER[published],
     isVisible: BOOLEAN_FILTER[visible],
-    isActive: BOOLEAN_FILTER[status],
     sort: buildSort(sort),
   };
 
@@ -69,10 +67,6 @@ export function useLectures() {
   };
   const setVisible = (value) => {
     setVisibleRaw(value);
-    setPage(1);
-  };
-  const setStatus = (value) => {
-    setStatusRaw(value);
     setPage(1);
   };
   const setSortField = (field) => {
@@ -297,8 +291,6 @@ export function useLectures() {
     setPublished,
     visible,
     setVisible,
-    status,
-    setStatus,
     sort,
     setSortField,
     page,
@@ -324,7 +316,6 @@ export function useLectures() {
     setPreviewTarget,
     togglePublished: (lecture) => toggleLecture({ id: lecture._id, body: { isPublished: !lecture.isPublished } }),
     toggleVisible: (lecture) => toggleLecture({ id: lecture._id, body: { isVisible: !lecture.isVisible } }),
-    toggleActive: (lecture) => toggleLecture({ id: lecture._id, body: { isActive: !lecture.isActive } }),
     getFiles,
     uploadFiles,
     removeFile,

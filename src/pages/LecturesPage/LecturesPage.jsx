@@ -34,8 +34,6 @@ export default function LecturesPage() {
     setPublished,
     visible,
     setVisible,
-    status,
-    setStatus,
     sort,
     setSortField,
     page,
@@ -62,7 +60,6 @@ export default function LecturesPage() {
     setPreviewTarget,
     togglePublished,
     toggleVisible,
-    toggleActive,
     getFiles,
     uploadFiles,
     removeFile,
@@ -106,8 +103,6 @@ export default function LecturesPage() {
               onPublishedChange={setPublished}
               visible={visible}
               onVisibleChange={setVisible}
-              status={status}
-              onStatusChange={setStatus}
             />
           </DataToolbar>
         }
@@ -123,7 +118,6 @@ export default function LecturesPage() {
           onPreview={setPreviewTarget}
           onTogglePublished={togglePublished}
           onToggleVisible={toggleVisible}
-          onToggleActive={toggleActive}
           canManage={canManage}
         />
       </DataPanel>
