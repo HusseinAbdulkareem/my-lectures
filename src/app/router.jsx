@@ -30,6 +30,7 @@ const DoctorsPage = lazy(() => import("@/pages/DoctorsPage/DoctorsPage"));
 const LecturesPage = lazy(() => import("@/pages/LecturesPage/LecturesPage"));
 const UploadsPage = lazy(() => import("@/pages/UploadsPage/UploadsPage"));
 const QuestionsPage = lazy(() => import("@/pages/QuestionsPage/QuestionsPage"));
+const AttemptsPage = lazy(() => import("@/pages/AttemptsPage/AttemptsPage"));
 const QuizzesPage = lazy(() => import("@/pages/QuizzesPage/QuizzesPage"));
 const SubscriptionsPage = lazy(
   () => import("@/pages/SubscriptionsPage/SubscriptionsPage"),
@@ -138,7 +139,7 @@ const HandleRoutes = () => {
       },
       {
         path: "/attempts",
-        component: QuizzesPage,
+        component: AttemptsPage,
         icon: History,
         name: "المحاولات",
         group: "الأكاديمية",
@@ -240,7 +241,7 @@ const HandleRoutes = () => {
       },
       {
         path: "/attempts",
-        component: QuizzesPage,
+        component: AttemptsPage,
         icon: History,
         name: "المحاولات",
         group: "الأكاديمية",
