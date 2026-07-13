@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 import SideBar from "@/components/layout/SideBar";
 import HandleRoutes from "@/app/router";
@@ -12,18 +12,18 @@ function Layout() {
   return (
     <SideBar>
       <div className="p-4 sm:p-6 lg:p-8" dir="rtl">
-        {/* <Suspense fallback={<PageSkeleton />}> */}
-        <Routes>
-          {routes.map((route) => (
-            <Route
-              key={route.path}
-              path={route.path}
-              element={<route.component initialView={route.initialView} />}
-            />
-          ))}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-        {/* </Suspense> */}
+        <Suspense fallback={<PageSkeleton />}>
+          <Routes>
+            {routes.map((route) => (
+              <Route
+                key={route.path}
+                path={route.path}
+                element={<route.component initialView={route.initialView} />}
+              />
+            ))}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
       </div>
     </SideBar>
   );
