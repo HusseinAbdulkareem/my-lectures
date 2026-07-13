@@ -74,6 +74,101 @@ const DEFAULT_SETTINGS = [
     value: false,
     description: "Toggle visibility of the certificates feature",
   },
+
+  // Application identity
+  {
+    key: "appName",
+    value: "منصة محاضراتي",
+    description: "Application display name shown across the dashboard and mobile app",
+  },
+  {
+    key: "appLogo",
+    value: null,
+    description: "Application logo — file metadata from POST /uploads, or null",
+  },
+  {
+    key: "appDescription",
+    value: "",
+    description: "Short application description shown on marketing/about surfaces",
+  },
+  {
+    key: "supportEmail",
+    value: "",
+    description: "Support contact email shown to end users",
+  },
+  {
+    key: "supportPhone",
+    value: "",
+    description: "Support contact phone number shown to end users",
+  },
+  {
+    key: "copyrightText",
+    value: "",
+    description: "Footer copyright text",
+  },
+
+  // Mobile application
+  {
+    key: "maintenanceMessage",
+    value: "",
+    description: "Message shown to mobile clients while maintenanceMode is on",
+  },
+  {
+    key: "downloadUrl",
+    value: "",
+    description: "Public app store / APK download URL",
+  },
+
+  // Feature flags
+  {
+    key: "showComments",
+    value: false,
+    description: "Toggle visibility of the comments feature (not yet implemented — reserved flag)",
+  },
+  {
+    key: "showBookmarks",
+    value: false,
+    description: "Toggle visibility of the bookmarks feature (not yet implemented — reserved flag)",
+  },
+
+  // General configuration
+  {
+    key: "defaultLanguage",
+    value: "ar",
+    description: "Default application language code (ar/en)",
+  },
+  {
+    key: "timezone",
+    value: "Asia/Baghdad",
+    description: "Default timezone used for displaying dates across the app",
+  },
+  {
+    key: "currency",
+    value: "IQD",
+    description: "Default currency code used where a subscription plan does not specify its own",
+  },
+  {
+    key: "isRTL",
+    value: true,
+    description: "Default text direction (right-to-left) for the mobile app",
+  },
+
+  // Media
+  {
+    key: "favicon",
+    value: null,
+    description: "Browser tab favicon — file metadata from POST /uploads, or null",
+  },
+  {
+    key: "splashImage",
+    value: null,
+    description: "Mobile app splash screen image — file metadata from POST /uploads, or null",
+  },
+  {
+    key: "defaultThumbnail",
+    value: null,
+    description: "Fallback thumbnail used when a lecture has no thumbnail of its own — file metadata from POST /uploads, or null",
+  },
 ];
 
 module.exports = { DEFAULT_SETTINGS };
