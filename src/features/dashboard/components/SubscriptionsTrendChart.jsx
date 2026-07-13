@@ -35,13 +35,15 @@ export default function SubscriptionsTrendChart({
   title = "اتجاه الاشتراكات",
   description = "عدد الاشتراكات النشطة خلال آخر ٦ أشهر",
 }) {
+  if (!data?.length) return null;
+
   const current = data[data.length - 1];
   const previous = data[data.length - 2];
   const delta = previous ? Math.round(((current.value - previous.value) / previous.value) * 100) : 0;
   const isUp = delta >= 0;
 
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>

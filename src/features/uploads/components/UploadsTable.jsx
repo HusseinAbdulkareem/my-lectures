@@ -1,6 +1,6 @@
 import { Eye, Download, Trash2, FileText, Video as VideoIcon } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+import RowActionsMenu from "@/components/RowActionsMenu";
 import SortableHead from "@/components/SortableHead";
 import EmptyState from "@/components/ui-states/EmptyState";
 import TableSkeleton from "@/components/ui-states/TableSkeleton";
@@ -37,7 +37,7 @@ export default function UploadsTable({ uploads, isLoading, sort, onSort, onPrevi
       </TableHeader>
       <TableBody>
         {uploads.length === 0 ? (
-          <EmptyState />
+          <EmptyState colSpan={8} description="لا توجد ملفات مطابقة للبحث أو التصنيف المحدد." />
         ) : (
           uploads.map((upload) => (
             <TableRow key={upload._id}>
@@ -51,24 +51,21 @@ export default function UploadsTable({ uploads, isLoading, sort, onSort, onPrevi
               <TableCell className="text-muted-foreground">{upload.provider}</TableCell>
               <TableCell className="text-muted-foreground">{formatUploadDate(upload.createdAt)}</TableCell>
               <TableCell>
-                <div className="flex items-center">
-                  <Button variant="ghost" size="icon" onClick={() => onPreview(upload)} title="معاينة">
-                    <Eye className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    title="فتح / تنزيل"
-                    onClick={() => window.open(getAssetUrl(upload), "_blank", "noopener,noreferrer")}
-                  >
-                    <Download className="h-4 w-4" />
-                  </Button>
-                  {canManage && (
-                    <Button variant="ghost" size="icon" title="حذف" onClick={() => onDelete(upload)}>
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  )}
-                </div>
+                <RowActionsMenu
+                  actions={[
+                    { label: "معاينة", icon: Eye, onSelect: () => onPreview(upload) },
+                    {
+                      label: "فتح أو تنزيل",
+                      icon: Download,
+                      onSelect: () => window.open(getAssetUrl(upload), "_blank", "noopener,noreferrer"),
+                    },
+                    ...(canManage
+                      ? [{ label: "حذف", icon: Trash2, onSelect: () => onDelete(upload), destructive: true }]
+                      : []),
+                  ]}
+                  canEdit={false}
+                  canDelete={false}
+                />
               </TableCell>
             </TableRow>
           ))

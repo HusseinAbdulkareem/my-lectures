@@ -12,7 +12,7 @@ export default function SortableHead({ field, sort, onSort, children, className 
         type="button"
         onClick={() => onSort(field)}
         className={cn(
-          "flex items-center gap-1 text-right hover:text-foreground",
+          "flex w-full items-center gap-1 text-start hover:text-foreground",
           isActive ? "text-foreground" : "text-muted-foreground",
         )}
       >

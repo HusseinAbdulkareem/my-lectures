@@ -9,19 +9,20 @@ export default function FormDialog({
   submitLabel = "حفظ",
   cancelLabel = "إلغاء",
   isSubmitting = false,
+  className,
   children,
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md" dir="rtl">
-        <DialogHeader className="border-b border-border px-6 py-4 text-right">
+      <DialogContent className={className || "max-w-3xl overflow-hidden"} dir="rtl">
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pe-14 text-start">
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={onSubmit}>
-          <div className="space-y-4 p-6">{children}</div>
+        <form onSubmit={onSubmit} className="flex min-h-0 flex-col overflow-hidden">
+          <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-6">{children}</div>
 
-          <div className="flex flex-col-reverse gap-2 border-t border-border p-4 sm:flex-row sm:justify-end">
+          <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-card p-4 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="outline"

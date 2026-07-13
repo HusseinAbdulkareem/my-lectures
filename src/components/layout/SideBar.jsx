@@ -15,7 +15,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import HandleRoutes from "@/app/router";
 
 export default function SideBar({ children }) {
@@ -36,19 +36,20 @@ export default function SideBar({ children }) {
     <SidebarProvider>
       {/* <AppSidebar side="left" /> */}
       <SidebarInset>
-        <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center gap-2 border-b border-border bg-card px-4 shadow-sm">
-          <SidebarTrigger className="-ml-0" />
-          <Separator
-            orientation="vertical"
-            className="mr-2 data-[orientation=vertical]:h-4"
-          />
-          <Breadcrumb>
-            <BreadcrumbList>
+        <header className="sticky top-0 z-50 h-16 shrink-0 border-b border-border bg-card/95 px-4 shadow-sm backdrop-blur" dir="rtl">
+          <div className="mx-auto flex h-full w-full max-w-[1600px] min-w-0 items-center gap-2">
+            <SidebarTrigger />
+            <Separator
+              orientation="vertical"
+              className="mx-2 data-[orientation=vertical]:h-4"
+            />
+            <Breadcrumb className="min-w-0 overflow-hidden">
+              <BreadcrumbList className="flex-nowrap overflow-hidden">
               <BreadcrumbItem className="hidden md:block">
                 {location.pathname === "/" ? (
                   <BreadcrumbPage>الرئيسية</BreadcrumbPage>
                 ) : (
-                  <BreadcrumbLink href="/">الرئيسية</BreadcrumbLink>
+                  <BreadcrumbLink asChild><Link to="/">الرئيسية</Link></BreadcrumbLink>
                 )}
               </BreadcrumbItem>
               {breadcrumbs.map((crumb, idx) => (
@@ -58,15 +59,14 @@ export default function SideBar({ children }) {
                     {idx === breadcrumbs.length - 1 ? (
                       <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
                     ) : (
-                      <BreadcrumbLink href={crumb.path}>
-                        {crumb.name}
-                      </BreadcrumbLink>
+                      <BreadcrumbLink asChild><Link to={crumb.path}>{crumb.name}</Link></BreadcrumbLink>
                     )}
                   </BreadcrumbItem>
                 </React.Fragment>
               ))}
-            </BreadcrumbList>
-          </Breadcrumb>
+              </BreadcrumbList>
+            </Breadcrumb>
+          </div>
         </header>
         <div className="flex-1 overflow-auto">{children}</div>
       </SidebarInset>

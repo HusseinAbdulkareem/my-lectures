@@ -42,7 +42,9 @@ export default function StatCard({ label, value, delta, direction, icon: Icon, t
         <div className="flex items-start justify-between">
           <div className="space-y-1">
             <p className="text-sm text-muted-foreground">{label}</p>
-            <p className="text-2xl font-semibold">{value.toLocaleString("en-US")}</p>
+            <p className="text-2xl font-semibold text-foreground">
+              {Number(value || 0).toLocaleString("en-US")}
+            </p>
           </div>
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
             {Icon && <Icon className="h-4 w-4 text-primary" />}

@@ -5,11 +5,13 @@ export default function WeeklyActivityChart({
   title = "النشاط الأسبوعي",
   description = "عدد التسجيلات الجديدة خلال آخر ٧ أيام",
 }) {
+  if (!data?.length) return null;
+
   const max = Math.max(...data.map((d) => d.value));
   const peakIndex = data.reduce((best, d, i, arr) => (d.value > arr[best].value ? i : best), 0);
 
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>

@@ -38,9 +38,9 @@
     --ring: 221 83% 53%;
     --disabled: 215 20% 65%;
     --radius: 0.625rem;
-    --shadow-sm: 0 1px 2px rgba(15,23,42,.05);
-    --shadow-md: 0 4px 8px rgba(15,23,42,.08);
-    --shadow-lg: 0 10px 30px rgba(15,23,42,.12);
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 4px 8px rgba(15, 23, 42, 0.08);
+    --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.12);
     --chart-1: 221 83% 53%;
     --chart-2: 142 76% 36%;
     --chart-3: 38 92% 50%;
@@ -64,11 +64,13 @@
 
   body {
     @apply bg-background text-body text-foreground antialiased;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    font-feature-settings:
+      "rlig" 1,
+      "calt" 1;
   }
 
   h1 {
-    @apply text-page tracking-normal text-foreground;
+    @apply text-2xl font-bold tracking-normal text-foreground sm:text-page;
   }
 
   h2 {

@@ -3,9 +3,9 @@ import { Button } from "@/components/ui/button";
 
 function Error({ message, onRetry, showHomeButton = false }) {
   return (
-    <div className="fixed inset-0 flex h-screen w-full items-center justify-center overflow-hidden bg-background p-4">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-lg">
-        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-destructive-light">
+    <div className="flex min-h-[calc(100vh-10rem)] w-full items-center justify-center py-8">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 text-center shadow-sm sm:p-8">
+        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-destructive-light">
           <AlertCircle className="h-8 w-8 text-destructive" />
         </div>
 
@@ -16,7 +16,7 @@ function Error({ message, onRetry, showHomeButton = false }) {
             "لم نتمكن من تحميل البيانات المطلوبة. يرجى المحاولة مرة أخرى."}
         </p>
 
-        <div className="mt-6 rounded-md border border-border bg-muted p-4">
+        <div className="mt-6 rounded-lg border border-border bg-muted/60 p-4">
           <div className="flex items-start gap-3 text-right">
             <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-destructive" />
             <div className="text-xs text-muted-foreground">

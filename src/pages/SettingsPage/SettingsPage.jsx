@@ -68,7 +68,7 @@ export default function SettingsPage() {
       <PageHeader title="الإعدادات" />
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="flex-wrap h-auto">
+        <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto p-1">
           <TabsTrigger value="application">إعدادات التطبيق</TabsTrigger>
           <TabsTrigger value="profile">الملف الشخصي</TabsTrigger>
           <TabsTrigger value="password">كلمة المرور</TabsTrigger>

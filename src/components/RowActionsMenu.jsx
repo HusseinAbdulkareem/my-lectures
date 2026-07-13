@@ -7,17 +7,33 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export default function RowActionsMenu({ onEdit, onDelete, canEdit = true, canDelete = true }) {
-  if (!canEdit && !canDelete) return null;
+export default function RowActionsMenu({
+  actions = [],
+  onEdit,
+  onDelete,
+  canEdit = true,
+  canDelete = true,
+}) {
+  if (actions.length === 0 && !canEdit && !canDelete) return null;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon">
+        <Button variant="ghost" size="icon" aria-label="فتح قائمة الإجراءات" title="الإجراءات">
           <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-36" dir="rtl">
+        {actions.map(({ label, icon: Icon, onSelect, destructive = false }) => (
+          <DropdownMenuItem
+            key={label}
+            onClick={onSelect}
+            className={destructive ? "text-destructive focus:text-destructive" : undefined}
+          >
+            {Icon && <Icon className="h-4 w-4" />}
+            {label}
+          </DropdownMenuItem>
+        ))}
         {canEdit && (
           <DropdownMenuItem onClick={onEdit}>
             <Pencil className="h-4 w-4" />

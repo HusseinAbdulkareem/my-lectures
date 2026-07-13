@@ -22,7 +22,5 @@ export function useDashboard() {
     stats: data?.stats ?? [],
     charts: data?.charts ?? null,
     widgets: data?.widgets ?? {},
-    quickActions: data?.quickActions ?? [],
-    recentActivity: data?.recentActivity ?? [],
   };
 }

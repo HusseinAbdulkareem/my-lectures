@@ -15,7 +15,7 @@ export default function ConfirmDialog({
   return (
     <Dialog open={open} onOpenChange={onCancel}>
       <DialogContent className="max-w-sm" dir="rtl">
-        <DialogHeader className="border-b border-border px-6 py-4 text-right">
+        <DialogHeader className="border-b border-border px-6 py-4 pe-14 text-start">
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
 
