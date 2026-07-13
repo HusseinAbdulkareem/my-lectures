@@ -12,17 +12,15 @@ const doctorSchema = new mongoose.Schema({
   },
   name: bilingualField(true),
   description: bilingualField(false),
-  subjects: {
-    type: [
-      {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Subject",
-      },
-    ],
-    default: [],
-  },
 });
 
 doctorSchema.plugin(auditPlugin);
+doctorSchema.virtual("assignments", {
+  ref: "DoctorAssignment",
+  localField: "_id",
+  foreignField: "doctor",
+});
+doctorSchema.set("toJSON", { virtuals: true });
+doctorSchema.set("toObject", { virtuals: true });
 
 module.exports = mongoose.model("Doctor", doctorSchema);

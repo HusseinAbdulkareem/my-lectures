@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 
 const Student = require("../students/student.model");
 const Doctor = require("../doctors/doctor.model");
+const DoctorAssignment = require("../doctors/doctorAssignment.model");
 const Stage = require("../stages/stage.model");
 const Subject = require("../subjects/subject.model");
 const Lecture = require("../lectures/lecture.model");
@@ -21,7 +22,7 @@ const { SEARCHABLE_FIELDS: QUIZ_SEARCH_FIELDS } = require("../quizzes/quiz.const
 const { SEARCHABLE_FIELDS: NOTIFICATION_SEARCH_FIELDS } = require("../notifications/notification.constants");
 const { SEARCHABLE_FIELDS: SUBSCRIPTION_SEARCH_FIELDS } = require("../subscriptions/subscription.constants");
 
-const { isDoctor, getOwnDoctorId, getOwnLectureIds, getOwnQuizIds } = require("../../utils/doctorScope");
+const { isDoctor, getOwnDoctorId, getOwnAssignmentIds, getOwnLectureIds, getOwnQuizIds } = require("../../utils/doctorScope");
 
 const {
   DEFAULT_LATEST_RECORDS_LIMIT,
@@ -45,15 +46,17 @@ const {
 // excluded — it is not "the authenticated doctor's own content".
 const getDoctorStatistics = async (requester) => {
   const ownDoctorId = await getOwnDoctorId(requester);
+  const ownAssignmentIds = await getOwnAssignmentIds(ownDoctorId);
+  const ownLectureIds = await getOwnLectureIds(ownDoctorId);
   const ownQuizIds = await getOwnQuizIds(ownDoctorId);
 
   const countSpecs = {
-    lecturesTotal: [Lecture, { isDeleted: false, doctor: ownDoctorId }],
-    lecturesActive: [Lecture, { isDeleted: false, doctor: ownDoctorId, isActive: true }],
-    lecturesPublished: [Lecture, { isDeleted: false, doctor: ownDoctorId, isPublished: true }],
-    lecturesDraft: [Lecture, { isDeleted: false, doctor: ownDoctorId, isPublished: false }],
-    lecturesVisible: [Lecture, { isDeleted: false, doctor: ownDoctorId, isVisible: true }],
-    lecturesHidden: [Lecture, { isDeleted: false, doctor: ownDoctorId, isVisible: false }],
+    lecturesTotal: [Lecture, { isDeleted: false, _id: { $in: ownLectureIds } }],
+    lecturesActive: [Lecture, { isDeleted: false, _id: { $in: ownLectureIds }, isActive: true }],
+    lecturesPublished: [Lecture, { isDeleted: false, _id: { $in: ownLectureIds }, isPublished: true }],
+    lecturesDraft: [Lecture, { isDeleted: false, _id: { $in: ownLectureIds }, isPublished: false }],
+    lecturesVisible: [Lecture, { isDeleted: false, _id: { $in: ownLectureIds }, isVisible: true }],
+    lecturesHidden: [Lecture, { isDeleted: false, _id: { $in: ownLectureIds }, isVisible: false }],
 
     quizzesTotal: [Quiz, { isDeleted: false, _id: { $in: ownQuizIds } }],
     quizzesPublished: [Quiz, { isDeleted: false, _id: { $in: ownQuizIds }, isPublished: true }],
@@ -68,7 +71,7 @@ const getDoctorStatistics = async (requester) => {
       { isDeleted: false, quiz: { $in: ownQuizIds }, finishedAt: { $ne: null }, passed: false },
     ],
 
-    uploadsTotal: [Upload, { uploadedBy: requester.id }],
+    uploadsTotal: [Upload, { assignment: { $in: ownAssignmentIds } }],
   };
 
   const entries = Object.entries(countSpecs);
@@ -204,24 +207,24 @@ const getStatistics = async (requester) => {
 // ---------------------------------------------------------------------------
 const getDoctorLatestRecords = async (requester, limit) => {
   const ownDoctorId = await getOwnDoctorId(requester);
+  const ownAssignmentIds = await getOwnAssignmentIds(ownDoctorId);
+  const ownLectureIds = await getOwnLectureIds(ownDoctorId);
   const ownQuizIds = await getOwnQuizIds(ownDoctorId);
 
   const [lectures, quizzes, uploads, attempts] = await Promise.all([
-    Lecture.find({ isDeleted: false, doctor: ownDoctorId })
-      .select("title subject doctor isPublished isVisible createdAt")
-      .populate({ path: "subject", select: "name" })
-      .populate({ path: "doctor", select: "name" })
+    Lecture.find({ isDeleted: false, _id: { $in: ownLectureIds } })
+      .select("title assignment isPublished isVisible createdAt")
+      .populate({ path: "assignment", populate: [{ path: "subject", select: "name" }, { path: "doctor", select: "name" }] })
       .sort("-createdAt")
       .limit(limit)
       .lean(),
     Quiz.find({ isDeleted: false, _id: { $in: ownQuizIds } })
-      .select("title subject lecture totalMarks isPublished createdAt")
-      .populate({ path: "subject", select: "name" })
+      .select("title lecture totalMarks isPublished createdAt")
       .populate({ path: "lecture", select: "title" })
       .sort("-createdAt")
       .limit(limit)
       .lean(),
-    Upload.find({ uploadedBy: requester.id })
+    Upload.find({ assignment: { $in: ownAssignmentIds } })
       .select("originalName category size url createdAt")
       .sort("-createdAt")
       .limit(limit)
@@ -258,15 +261,14 @@ const getLatestRecords = async ({ limit = DEFAULT_LATEST_RECORDS_LIMIT } = {}, r
       .limit(limit)
       .lean(),
     Lecture.find({ isDeleted: false })
-      .select("title subject doctor isPublished isVisible createdAt")
-      .populate({ path: "subject", select: "name" })
-      .populate({ path: "doctor", select: "name" })
+      .select("title assignment isPublished isVisible createdAt")
+      .populate({ path: "assignment", populate: [{ path: "subject", select: "name" }, { path: "doctor", select: "name" }] })
       .sort("-createdAt")
       .limit(limit)
       .lean(),
     Quiz.find({ isDeleted: false })
-      .select("title subject totalMarks isPublished createdAt")
-      .populate({ path: "subject", select: "name" })
+      .select("title lecture totalMarks isPublished createdAt")
+      .populate({ path: "lecture", select: "title assignment", populate: { path: "assignment", populate: { path: "subject", select: "name" } } })
       .sort("-createdAt")
       .limit(limit)
       .lean(),
@@ -328,10 +330,12 @@ const toActivityItem = (doc, type, titleField, subtitle = null) => ({
 
 const getDoctorRecentActivity = async (requester, limit, rangeFilter) => {
   const ownDoctorId = await getOwnDoctorId(requester);
+  const ownAssignmentIds = await getOwnAssignmentIds(ownDoctorId);
+  const ownLectureIds = await getOwnLectureIds(ownDoctorId);
   const ownQuizIds = await getOwnQuizIds(ownDoctorId);
 
   const [lectures, quizzes, uploads] = await Promise.all([
-    Lecture.find({ isDeleted: false, doctor: ownDoctorId, ...rangeFilter("updatedAt") })
+    Lecture.find({ isDeleted: false, _id: { $in: ownLectureIds }, ...rangeFilter("updatedAt") })
       .select("title isPublished createdBy createdAt updatedAt")
       .sort("-updatedAt")
       .limit(limit)
@@ -341,7 +345,7 @@ const getDoctorRecentActivity = async (requester, limit, rangeFilter) => {
       .sort("-updatedAt")
       .limit(limit)
       .lean(),
-    Upload.find({ uploadedBy: requester.id, ...rangeFilter("createdAt") })
+    Upload.find({ assignment: { $in: ownAssignmentIds }, ...rangeFilter("createdAt") })
       .select("originalName category createdBy createdAt")
       .sort("-createdAt")
       .limit(limit)
@@ -463,20 +467,18 @@ const toObjectId = (id) => new mongoose.Types.ObjectId(id);
 // derived from (or influenced by) the `doctor` query param.
 const getDoctorReports = async (requester, { subject, dateFrom, dateTo }) => {
   const ownDoctorId = await getOwnDoctorId(requester);
-  const ownLectureIds = await getOwnLectureIds(ownDoctorId);
-  const ownQuizIds = await getOwnQuizIds(ownDoctorId);
+  const assignmentFilter = { doctor: ownDoctorId };
+  if (subject) assignmentFilter.subject = toObjectId(subject);
+  const ownAssignmentIds = await DoctorAssignment.find(assignmentFilter).distinct("_id");
+  const ownLectureIds = await Lecture.find({ assignment: { $in: ownAssignmentIds }, isDeleted: false }).distinct("_id");
+  const ownQuizIds = await Quiz.find({ lecture: { $in: ownLectureIds }, isDeleted: false }).distinct("_id");
 
   const subjects = await Subject.find({ isDeleted: false }).select("name").lean();
   const subjectMap = new Map(subjects.map((s) => [s._id.toString(), s.name]));
 
-  const lectureMatch = { isDeleted: false, doctor: ownDoctorId };
+  const lectureMatch = { isDeleted: false, assignment: { $in: ownAssignmentIds } };
   const quizMatch = { isDeleted: false, lecture: { $in: ownLectureIds } };
   const attemptMatch = { isDeleted: false, finishedAt: { $ne: null }, quiz: { $in: ownQuizIds } };
-
-  if (subject) {
-    lectureMatch.subject = toObjectId(subject);
-    quizMatch.subject = toObjectId(subject);
-  }
 
   if (dateFrom) {
     attemptMatch.finishedAt.$gte = new Date(dateFrom);
@@ -489,9 +491,11 @@ const getDoctorReports = async (requester, { subject, dateFrom, dateTo }) => {
   const [lecturesPerSubjectAgg, quizzesPerSubjectAgg, quizPerformanceAgg] = await Promise.all([
     Lecture.aggregate([
       { $match: lectureMatch },
+      { $lookup: { from: "doctorassignments", localField: "assignment", foreignField: "_id", as: "assignmentDoc" } },
+      { $unwind: "$assignmentDoc" },
       {
         $group: {
-          _id: "$subject",
+          _id: "$assignmentDoc.subject",
           total: { $sum: 1 },
           published: { $sum: { $cond: ["$isPublished", 1, 0] } },
           draft: { $sum: { $cond: ["$isPublished", 0, 1] } },
@@ -500,9 +504,13 @@ const getDoctorReports = async (requester, { subject, dateFrom, dateTo }) => {
     ]),
     Quiz.aggregate([
       { $match: quizMatch },
+      { $lookup: { from: "lectures", localField: "lecture", foreignField: "_id", as: "lectureDoc" } },
+      { $unwind: "$lectureDoc" },
+      { $lookup: { from: "doctorassignments", localField: "lectureDoc.assignment", foreignField: "_id", as: "assignmentDoc" } },
+      { $unwind: "$assignmentDoc" },
       {
         $group: {
-          _id: "$subject",
+          _id: "$assignmentDoc.subject",
           total: { $sum: 1 },
           published: { $sum: { $cond: ["$isPublished", 1, 0] } },
           draft: { $sum: { $cond: ["$isPublished", 0, 1] } },
@@ -563,25 +571,30 @@ const getReports = async ({ stage, subject, doctor, dateFrom, dateTo } = {}, req
 
   const studentMatch = { isDeleted: false };
   const subjectMatch = { isDeleted: false };
-  const doctorMatch = { isDeleted: false };
-  const lectureMatch = { isDeleted: false };
-  const quizMatch = { isDeleted: false };
+  const assignmentMatch = {};
   const attemptMatch = { isDeleted: false, finishedAt: { $ne: null } };
 
   if (stage) {
     studentMatch.stage = toObjectId(stage);
     subjectMatch.stage = toObjectId(stage);
+    assignmentMatch.stage = toObjectId(stage);
   }
 
   if (subject) {
-    doctorMatch.subjects = toObjectId(subject);
-    lectureMatch.subject = toObjectId(subject);
-    quizMatch.subject = toObjectId(subject);
+    assignmentMatch.subject = toObjectId(subject);
   }
 
   if (doctor) {
-    lectureMatch.doctor = toObjectId(doctor);
+    assignmentMatch.doctor = toObjectId(doctor);
   }
+
+  const scopedAssignmentIds = await DoctorAssignment.find(assignmentMatch).distinct("_id");
+  const scopedLectureIds = await Lecture.find({
+    assignment: { $in: scopedAssignmentIds },
+    isDeleted: false,
+  }).distinct("_id");
+  const lectureMatch = { isDeleted: false, _id: { $in: scopedLectureIds } };
+  const quizMatch = { isDeleted: false, lecture: { $in: scopedLectureIds } };
 
   if (dateFrom) {
     attemptMatch.finishedAt.$gte = new Date(dateFrom);
@@ -601,16 +614,18 @@ const getReports = async ({ stage, subject, doctor, dateFrom, dateTo } = {}, req
   ] = await Promise.all([
     Student.aggregate([{ $match: studentMatch }, { $group: { _id: "$stage", count: { $sum: 1 } } }]),
     Subject.aggregate([{ $match: subjectMatch }, { $group: { _id: "$stage", count: { $sum: 1 } } }]),
-    Doctor.aggregate([
-      { $match: doctorMatch },
-      { $unwind: "$subjects" },
-      { $group: { _id: "$subjects", count: { $sum: 1 } } },
+    DoctorAssignment.aggregate([
+      { $match: assignmentMatch },
+      { $group: { _id: "$subject", doctors: { $addToSet: "$doctor" } } },
+      { $project: { count: { $size: "$doctors" } } },
     ]),
     Lecture.aggregate([
       { $match: lectureMatch },
+      { $lookup: { from: "doctorassignments", localField: "assignment", foreignField: "_id", as: "assignmentDoc" } },
+      { $unwind: "$assignmentDoc" },
       {
         $group: {
-          _id: "$subject",
+          _id: "$assignmentDoc.subject",
           total: { $sum: 1 },
           published: { $sum: { $cond: ["$isPublished", 1, 0] } },
           draft: { $sum: { $cond: ["$isPublished", 0, 1] } },
@@ -619,9 +634,13 @@ const getReports = async ({ stage, subject, doctor, dateFrom, dateTo } = {}, req
     ]),
     Quiz.aggregate([
       { $match: quizMatch },
+      { $lookup: { from: "lectures", localField: "lecture", foreignField: "_id", as: "lectureDoc" } },
+      { $unwind: "$lectureDoc" },
+      { $lookup: { from: "doctorassignments", localField: "lectureDoc.assignment", foreignField: "_id", as: "assignmentDoc" } },
+      { $unwind: "$assignmentDoc" },
       {
         $group: {
-          _id: "$subject",
+          _id: "$assignmentDoc.subject",
           total: { $sum: 1 },
           published: { $sum: { $cond: ["$isPublished", 1, 0] } },
           draft: { $sum: { $cond: ["$isPublished", 0, 1] } },
@@ -1014,13 +1033,13 @@ const buildDoctorDashboardView = ({ statistics, recentActivity, latestRecords, r
     recentLectures: latestRecords.lectures.map((l) => ({
       id: l._id,
       title: bilingualText(l.title),
-      subject: bilingualText(l.subject?.name),
+      subject: bilingualText(l.assignment?.subject?.name),
       status: l.isPublished ? "منشور" : "مسودة",
     })),
     recentQuizzes: latestRecords.quizzes.map((q) => ({
       id: q._id,
       title: bilingualText(q.title),
-      lecture: q.lecture ? bilingualText(q.lecture.title) : bilingualText(q.subject?.name),
+      lecture: q.lecture ? bilingualText(q.lecture.title) : "-",
       status: q.isPublished ? "منشور" : "مسودة",
     })),
     recentAttempts: latestRecords.attempts.map((a) => ({

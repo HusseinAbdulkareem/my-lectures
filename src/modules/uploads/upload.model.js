@@ -13,8 +13,15 @@ const uploadSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
     },
+    assignment: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "DoctorAssignment",
+      required: true,
+    },
   },
   { timestamps: true }
 );
+
+uploadSchema.index({ assignment: 1 });
 
 module.exports = mongoose.model("Upload", uploadSchema);

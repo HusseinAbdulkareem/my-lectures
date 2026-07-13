@@ -62,7 +62,7 @@ const router = Router();
  *         application/json:
  *           schema:
  *             type: object
- *             required: [title, stage, subject, duration, passingScore]
+ *             required: [title, lecture, duration, passingScore]
  *             properties:
  *               title:
  *                 type: object
@@ -74,9 +74,7 @@ const router = Router();
  *                 properties:
  *                   ar: { type: string }
  *                   en: { type: string }
- *               stage: { type: string }
- *               subject: { type: string }
- *               lecture: { type: string }
+ *               lecture: { type: string, description: Lecture ID; assignment, stage, subject, and doctor are derived server-side }
  *               duration: { type: number, description: Minutes }
  *               passingScore: { type: number, description: Percentage 0-100 }
  *               totalMarks: { type: number }

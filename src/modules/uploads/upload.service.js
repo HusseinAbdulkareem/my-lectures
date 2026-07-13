@@ -5,7 +5,8 @@ const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
 const { paginate } = require("../../utils/queryBuilder");
-const { isDoctor } = require("../../utils/doctorScope");
+const { isDoctor, getOwnDoctorId, getOwnAssignmentIds } = require("../../utils/doctorScope");
+const { getAssignmentForRequester } = require("../doctors/doctorAssignment.service");
 const { getStorageProvider } = require("./providers");
 const { ALLOWED_EXTENSIONS } = require("./upload.constants");
 
@@ -23,7 +24,8 @@ const detectCategory = (originalname) => {
   return category;
 };
 
-const uploadFile = async (file, userId) => {
+const uploadFile = async (file, assignmentId, requester) => {
+  const assignment = await getAssignmentForRequester(assignmentId, requester);
   const category = detectCategory(file.originalname);
   const provider = getStorageProvider();
 
@@ -37,14 +39,12 @@ const uploadFile = async (file, userId) => {
     originalName: file.originalname,
     mimeType: file.mimetype,
     size: file.size,
-    uploadedBy: userId,
+    uploadedBy: requester.id,
+    assignment: assignment._id,
   });
 };
 
-// Upload has no lecture/doctor relation in its schema — `uploadedBy` (the
-// User who performed the upload) is the only ownership signal available, so
-// it is used as the practical proxy for "this doctor's uploads".
-const buildFilter = (query, requester) => {
+const buildFilter = async (query, requester) => {
   const filter = {};
 
   if (query.category !== undefined) {
@@ -55,8 +55,17 @@ const buildFilter = (query, requester) => {
     filter.provider = query.provider;
   }
 
+  if (query.assignmentId !== undefined) {
+    filter.assignment = query.assignmentId;
+  }
+
   if (isDoctor(requester)) {
-    filter.uploadedBy = requester.id;
+    const ownAssignmentIds = await getOwnAssignmentIds(await getOwnDoctorId(requester));
+    if (filter.assignment && !ownAssignmentIds.some((id) => String(id) === String(filter.assignment))) {
+      filter.assignment = { $in: [] };
+    } else {
+      filter.assignment = { $in: ownAssignmentIds };
+    }
   }
 
   return filter;
@@ -65,7 +74,7 @@ const buildFilter = (query, requester) => {
 const listUploads = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
   const sort = buildSortQuery(query.sort);
-  const filter = buildFilter(query, requester);
+  const filter = await buildFilter(query, requester);
 
   const { results, totalResults } = await paginate(Upload, { filter, sort, skip, limit });
 
@@ -79,8 +88,11 @@ const getUploadById = async (id, requester) => {
     throw ApiError.notFound("Upload not found");
   }
 
-  if (isDoctor(requester) && (!upload.uploadedBy || upload.uploadedBy.toString() !== requester.id)) {
-    throw ApiError.forbidden("You do not have access to this upload");
+  if (isDoctor(requester)) {
+    const ownAssignmentIds = await getOwnAssignmentIds(await getOwnDoctorId(requester));
+    if (!upload.assignment || !ownAssignmentIds.some((id) => String(id) === String(upload.assignment))) {
+      throw ApiError.forbidden("You do not have access to this upload");
+    }
   }
 
   return upload;
@@ -93,8 +105,11 @@ const deleteUpload = async (id, requester) => {
     throw ApiError.notFound("Upload not found");
   }
 
-  if (isDoctor(requester) && (!upload.uploadedBy || upload.uploadedBy.toString() !== requester.id)) {
-    throw ApiError.forbidden("You do not have access to this upload");
+  if (isDoctor(requester)) {
+    const ownAssignmentIds = await getOwnAssignmentIds(await getOwnDoctorId(requester));
+    if (!upload.assignment || !ownAssignmentIds.some((assignmentId) => String(assignmentId) === String(upload.assignment))) {
+      throw ApiError.forbidden("You do not have access to this upload");
+    }
   }
 
   const provider = getStorageProvider();

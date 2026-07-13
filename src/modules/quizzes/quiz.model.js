@@ -6,19 +6,10 @@ const auditPlugin = require("../../utils/auditPlugin");
 const quizSchema = new mongoose.Schema({
   title: bilingualField(true),
   description: bilingualField(false),
-  stage: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "Stage",
-    required: true,
-  },
-  subject: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "Subject",
-    required: true,
-  },
   lecture: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "Lecture",
+    required: true,
   },
   duration: {
     type: Number, // minutes
@@ -70,7 +61,7 @@ const quizSchema = new mongoose.Schema({
 
 quizSchema.plugin(auditPlugin);
 
-quizSchema.index({ stage: 1, subject: 1 });
+quizSchema.index({ lecture: 1 });
 quizSchema.index({ isDeleted: 1, isPublished: 1 });
 
 module.exports = mongoose.model("Quiz", quizSchema);

@@ -61,11 +61,14 @@ const recalculateQuizTotalMarks = async (quizId) => {
 };
 
 // A question's owner is derived by traversing question.quiz -> quiz.lecture
-// -> lecture.doctor. Returns null when no owner can be derived (quiz missing
+// -> lecture.assignment -> doctor. Returns null when no owner can be derived (quiz missing
 // or quiz has no lecture) — callers must treat null as "not owned".
 const getQuizOwnerDoctorId = async (quizId) => {
-  const quiz = await Quiz.findOne({ _id: quizId, isDeleted: false }).populate("lecture");
-  return quiz && quiz.lecture ? quiz.lecture.doctor : null;
+  const quiz = await Quiz.findOne({ _id: quizId, isDeleted: false }).populate({
+    path: "lecture",
+    populate: { path: "assignment", select: "doctor" },
+  });
+  return quiz?.lecture?.assignment?.doctor || null;
 };
 
 const listQuestions = async (query, requester, { includeAnswerKey }) => {
@@ -162,7 +165,10 @@ const getQuestionById = async (id, requester, { includeAnswerKey }) => {
 };
 
 const createQuestion = async (data, requester) => {
-  const quiz = await Quiz.findOne({ _id: data.quiz, isDeleted: false }).populate("lecture");
+  const quiz = await Quiz.findOne({ _id: data.quiz, isDeleted: false }).populate({
+    path: "lecture",
+    populate: { path: "assignment", select: "doctor" },
+  });
 
   if (!quiz) {
     throw ApiError.badRequest("Quiz not found");
@@ -170,7 +176,7 @@ const createQuestion = async (data, requester) => {
 
   if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
-    const ownsQuiz = quiz.lecture && quiz.lecture.doctor && quiz.lecture.doctor.toString() === ownDoctorId.toString();
+    const ownsQuiz = quiz.lecture?.assignment?.doctor && String(quiz.lecture.assignment.doctor) === String(ownDoctorId);
 
     if (!ownsQuiz) {
       throw ApiError.forbidden("You do not have access to this quiz");

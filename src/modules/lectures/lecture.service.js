@@ -1,25 +1,30 @@
 const Lecture = require("./lecture.model");
+const DoctorAssignment = require("../doctors/doctorAssignment.model");
 const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
-const { isDoctor, getOwnDoctorId } = require("../../utils/doctorScope");
+const { isDoctor, getOwnDoctorId, getOwnAssignmentIds } = require("../../utils/doctorScope");
+const { assignmentPopulate, getAssignmentForRequester } = require("../doctors/doctorAssignment.service");
 const { applyStudentVisibility } = require("../../utils/contentAccess");
 const { SEARCHABLE_FIELDS } = require("./lecture.constants");
 
-const POPULATE_FIELDS = ["stage", "subject", "doctor"];
-const RELATION_FILTERS = ["stage", "subject", "doctor"];
+const POPULATE_FIELDS = [{ path: "assignment", populate: assignmentPopulate }];
 const FLAG_FILTERS = ["isFree", "isPremium", "isPublished", "isActive", "isVisible"];
 
-const buildFilter = (query) => {
+const buildFilter = async (query) => {
   const filter = { isDeleted: false };
 
-  RELATION_FILTERS.forEach((field) => {
-    if (query[field] !== undefined) {
-      filter[field] = query[field];
-    }
-  });
+  if (query.assignmentId !== undefined) {
+    filter.assignment = query.assignmentId;
+  } else if (query.stage !== undefined || query.subject !== undefined || query.doctor !== undefined) {
+    const assignmentFilter = {};
+    if (query.stage !== undefined) assignmentFilter.stage = query.stage;
+    if (query.subject !== undefined) assignmentFilter.subject = query.subject;
+    if (query.doctor !== undefined) assignmentFilter.doctor = query.doctor;
+    filter.assignment = { $in: await DoctorAssignment.find(assignmentFilter).distinct("_id") };
+  }
 
   FLAG_FILTERS.forEach((field) => {
     if (query[field] !== undefined) {
@@ -35,12 +40,23 @@ const buildFilter = (query) => {
 const listLectures = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
   const sort = buildSortQuery(query.sort, "order");
-  const filter = buildFilter(query);
+  const filter = await buildFilter(query);
 
   // Never trust a `doctor` query param from a doctor caller — always derive
   // ownership from the authenticated user, overriding anything requested.
   if (isDoctor(requester)) {
-    filter.doctor = await getOwnDoctorId(requester);
+    const ownDoctorId = await getOwnDoctorId(requester);
+    const ownAssignmentIds = await getOwnAssignmentIds(ownDoctorId);
+    const requestedAssignmentIds = filter.assignment?.$in || (filter.assignment ? [filter.assignment] : ownAssignmentIds);
+    const allowedAssignmentIds = ownAssignmentIds.filter((ownId) =>
+      requestedAssignmentIds.some((requestedId) => String(requestedId) === String(ownId))
+    );
+
+    if (!allowedAssignmentIds.length) {
+      return { results: [], meta: buildPaginationMeta(page, limit, 0) };
+    }
+
+    filter.assignment = { $in: allowedAssignmentIds };
   } else {
     applyStudentVisibility(filter, requester, { published: true });
   }
@@ -67,7 +83,7 @@ const getLectureById = async (id, requester) => {
   if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
 
-    if (lecture.doctor._id.toString() !== ownDoctorId.toString()) {
+    if (!lecture.assignment?.doctor || String(lecture.assignment.doctor._id) !== String(ownDoctorId)) {
       throw ApiError.forbidden("You do not have access to this lecture");
     }
   }
@@ -76,34 +92,30 @@ const getLectureById = async (id, requester) => {
 };
 
 const createLecture = async (data, requester) => {
-  const payload = { ...data };
-
-  // A doctor can never set/spoof another doctor as the owner of a new lecture.
-  if (isDoctor(requester)) {
-    payload.doctor = await getOwnDoctorId(requester);
-  }
-
-  return Lecture.create({ ...payload, createdBy: requester.id, updatedBy: requester.id });
+  const { assignmentId, doctor, stage, subject, ...payload } = data;
+  const assignment = await getAssignmentForRequester(assignmentId, requester);
+  return Lecture.create({ ...payload, assignment: assignment._id, createdBy: requester.id, updatedBy: requester.id });
 };
 
 const updateLecture = async (id, data, requester) => {
-  const existing = await Lecture.findOne({ _id: id, isDeleted: false });
+  const existing = await Lecture.findOne({ _id: id, isDeleted: false }).populate(POPULATE_FIELDS);
 
   if (!existing) {
     throw ApiError.notFound("Lecture not found");
   }
 
-  const payload = { ...data };
+  const { assignmentId, doctor, stage, subject, ...payload } = data;
 
   if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
 
-    if (existing.doctor.toString() !== ownDoctorId.toString()) {
+    if (!existing.assignment?.doctor || String(existing.assignment.doctor._id) !== String(ownDoctorId)) {
       throw ApiError.forbidden("You do not have access to this lecture");
     }
+  }
 
-    // A doctor can never reassign one of their lectures to another doctor.
-    delete payload.doctor;
+  if (assignmentId !== undefined) {
+    payload.assignment = (await getAssignmentForRequester(assignmentId, requester))._id;
   }
 
   const lecture = await Lecture.findOneAndUpdate(
@@ -120,7 +132,7 @@ const updateLecture = async (id, data, requester) => {
 };
 
 const deleteLecture = async (id, requester) => {
-  const existing = await Lecture.findOne({ _id: id, isDeleted: false });
+  const existing = await Lecture.findOne({ _id: id, isDeleted: false }).populate(POPULATE_FIELDS);
 
   if (!existing) {
     throw ApiError.notFound("Lecture not found");
@@ -129,7 +141,7 @@ const deleteLecture = async (id, requester) => {
   if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
 
-    if (existing.doctor.toString() !== ownDoctorId.toString()) {
+    if (!existing.assignment?.doctor || String(existing.assignment.doctor._id) !== String(ownDoctorId)) {
       throw ApiError.forbidden("You do not have access to this lecture");
     }
   }

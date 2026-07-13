@@ -69,7 +69,7 @@ const router = Router();
  *         application/json:
  *           schema:
  *             type: object
- *             required: [title, stage, subject, doctor]
+ *             required: [title, assignmentId]
  *             properties:
  *               title:
  *                 type: object
@@ -81,9 +81,7 @@ const router = Router();
  *                 properties:
  *                   ar: { type: string }
  *                   en: { type: string }
- *               stage: { type: string, description: Stage ID }
- *               subject: { type: string, description: Subject ID }
- *               doctor: { type: string, description: Doctor ID }
+ *               assignmentId: { type: string, description: DoctorAssignment ID; stage, subject, and doctor are derived server-side }
  *               order: { type: integer }
  *               thumbnail:
  *                 type: object
@@ -194,9 +192,7 @@ router.post(
  *                 properties:
  *                   ar: { type: string }
  *                   en: { type: string }
- *               stage: { type: string }
- *               subject: { type: string }
- *               doctor: { type: string }
+ *               assignmentId: { type: string, description: DoctorAssignment ID }
  *               order: { type: integer }
  *               estimatedDuration: { type: number }
  *               isFree: { type: boolean }

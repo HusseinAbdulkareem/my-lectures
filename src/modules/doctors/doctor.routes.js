@@ -35,6 +35,10 @@ const router = Router();
  *         schema: { type: string }
  *         description: Filter by Subject ID
  *       - in: query
+ *         name: stage
+ *         schema: { type: string }
+ *         description: Filter by assigned Stage ID
+ *       - in: query
  *         name: isActive
  *         schema: { type: boolean }
  *       - in: query
@@ -54,22 +58,36 @@ const router = Router();
  *         application/json:
  *           schema:
  *             type: object
- *             required: [name]
+ *             required: [name, email, password, assignments]
  *             properties:
  *               name:
- *                 type: object
- *                 properties:
- *                   ar: { type: string }
- *                   en: { type: string }
+ *                 oneOf:
+ *                   - type: string
+ *                   - type: object
+ *                     required: [ar, en]
+ *                     properties:
+ *                       ar: { type: string }
+ *                       en: { type: string }
+ *               email:
+ *                 type: string
+ *                 format: email
+ *               password:
+ *                 type: string
+ *                 format: password
+ *                 minLength: 8
  *               description:
  *                 type: object
  *                 properties:
  *                   ar: { type: string }
  *                   en: { type: string }
- *               subjects:
+ *               assignments:
  *                 type: array
- *                 items: { type: string }
- *                 description: Subject IDs
+ *                 items:
+ *                   type: object
+ *                   required: [stage, subject]
+ *                   properties:
+ *                     stage: { type: string }
+ *                     subject: { type: string }
  *     responses:
  *       201:
  *         description: Doctor created successfully
@@ -127,18 +145,27 @@ router.post(
  *             type: object
  *             properties:
  *               name:
- *                 type: object
- *                 properties:
- *                   ar: { type: string }
- *                   en: { type: string }
+ *                 oneOf:
+ *                   - type: string
+ *                   - type: object
+ *                     properties:
+ *                       ar: { type: string }
+ *                       en: { type: string }
+ *               email:
+ *                 type: string
+ *                 format: email
  *               description:
  *                 type: object
  *                 properties:
  *                   ar: { type: string }
  *                   en: { type: string }
- *               subjects:
+ *               assignments:
  *                 type: array
- *                 items: { type: string }
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     stage: { type: string }
+ *                     subject: { type: string }
  *               isActive: { type: boolean }
  *               isVisible: { type: boolean }
  *     responses:
@@ -147,7 +174,7 @@ router.post(
  *       404:
  *         description: Doctor not found
  *   delete:
- *     summary: Soft delete a doctor
+ *     summary: Delete a doctor account and unreferenced assignments
  *     tags: [Doctors]
  *     security:
  *       - bearerAuth: []

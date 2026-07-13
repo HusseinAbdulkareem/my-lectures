@@ -7,19 +7,9 @@ const auditPlugin = require("../../utils/auditPlugin");
 const lectureSchema = new mongoose.Schema({
   title: bilingualField(true),
   description: bilingualField(false),
-  stage: {
+  assignment: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "Stage",
-    required: true,
-  },
-  subject: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "Subject",
-    required: true,
-  },
-  doctor: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "Doctor",
+    ref: "DoctorAssignment",
     required: true,
   },
   order: {
@@ -51,5 +41,6 @@ const lectureSchema = new mongoose.Schema({
 });
 
 lectureSchema.plugin(auditPlugin);
+lectureSchema.index({ assignment: 1 });
 
 module.exports = mongoose.model("Lecture", lectureSchema);

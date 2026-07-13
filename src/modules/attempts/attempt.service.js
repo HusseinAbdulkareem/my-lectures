@@ -9,7 +9,10 @@ const { buildSortQuery } = require("../../utils/sort");
 const { paginate } = require("../../utils/queryBuilder");
 
 const STUDENT_POPULATE = { path: "student", populate: { path: "user", select: "name email" } };
-const QUIZ_LECTURE_POPULATE = { path: "quiz", populate: { path: "lecture" } };
+const QUIZ_LECTURE_POPULATE = {
+  path: "quiz",
+  populate: { path: "lecture", populate: { path: "assignment", select: "doctor" } },
+};
 
 const getOwnStudentProfile = async (userId) => {
   const student = await Student.findOne({ user: userId, isActive: true, isDeleted: false });
@@ -153,7 +156,7 @@ const getAttemptResult = async (attemptId, requester) => {
     const ownDoctorId = await getOwnDoctorId(requester);
     const quizLecture = attempt.quiz && attempt.quiz.lecture;
     const ownsAttempt = Boolean(
-      quizLecture && quizLecture.doctor && quizLecture.doctor.toString() === ownDoctorId.toString()
+      quizLecture?.assignment?.doctor && String(quizLecture.assignment.doctor) === String(ownDoctorId)
     );
 
     if (!ownsAttempt) {

@@ -1,5 +1,6 @@
 const Quiz = require("./quiz.model");
 const Lecture = require("../lectures/lecture.model");
+const DoctorAssignment = require("../doctors/doctorAssignment.model");
 const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
@@ -9,18 +10,24 @@ const { isDoctor, getOwnDoctorId, getOwnLectureIds } = require("../../utils/doct
 const { applyStudentVisibility } = require("../../utils/contentAccess");
 const { SEARCHABLE_FIELDS } = require("./quiz.constants");
 
-const POPULATE_FIELDS = ["stage", "subject", "lecture"];
-const RELATION_FILTERS = ["stage", "subject", "lecture"];
+const POPULATE_FIELDS = [
+  { path: "lecture", populate: { path: "assignment", populate: ["doctor", "stage", "subject"] } },
+];
 const FLAG_FILTERS = ["isPublished", "isActive", "isVisible"];
 
-const buildFilter = (query) => {
+const buildFilter = async (query) => {
   const filter = { isDeleted: false };
 
-  RELATION_FILTERS.forEach((field) => {
-    if (query[field] !== undefined) {
-      filter[field] = query[field];
-    }
-  });
+  if (query.lecture !== undefined) {
+    filter.lecture = query.lecture;
+  } else if (query.stage !== undefined || query.subject !== undefined || query.doctor !== undefined) {
+    const assignmentFilter = {};
+    if (query.stage !== undefined) assignmentFilter.stage = query.stage;
+    if (query.subject !== undefined) assignmentFilter.subject = query.subject;
+    if (query.doctor !== undefined) assignmentFilter.doctor = query.doctor;
+    const assignmentIds = await DoctorAssignment.find(assignmentFilter).distinct("_id");
+    filter.lecture = { $in: await Lecture.find({ assignment: { $in: assignmentIds }, isDeleted: false }).distinct("_id") };
+  }
 
   FLAG_FILTERS.forEach((field) => {
     if (query[field] !== undefined) {
@@ -33,27 +40,35 @@ const buildFilter = (query) => {
   return filter;
 };
 
-// A quiz's owner is derived by traversing quiz.lecture -> lecture.doctor.
+// A quiz's owner is derived by traversing quiz.lecture -> lecture.assignment -> doctor.
 // Quizzes with no lecture set have no derivable owner and are never
 // returned to a doctor caller (fail closed).
 const ownsQuiz = (quiz, ownDoctorId) =>
-  Boolean(quiz.lecture && quiz.lecture.doctor && quiz.lecture.doctor.toString() === ownDoctorId.toString());
+  Boolean(
+    quiz.lecture?.assignment?.doctor &&
+      String(quiz.lecture.assignment.doctor._id || quiz.lecture.assignment.doctor) === String(ownDoctorId)
+  );
 
 const listQuizzes = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
   const sort = buildSortQuery(query.sort, "order");
-  const filter = buildFilter(query);
+  const filter = await buildFilter(query);
 
   if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
     const ownLectureIds = await getOwnLectureIds(ownDoctorId);
 
     if (filter.lecture !== undefined) {
-      const requestedIsOwn = ownLectureIds.some((lectureId) => lectureId.toString() === filter.lecture.toString());
+      const requestedLectureIds = filter.lecture?.$in || [filter.lecture];
+      const allowedLectureIds = ownLectureIds.filter((ownId) =>
+        requestedLectureIds.some((requestedId) => String(requestedId) === String(ownId))
+      );
 
-      if (!requestedIsOwn) {
+      if (!allowedLectureIds.length) {
         return { results: [], meta: buildPaginationMeta(page, limit, 0) };
       }
+
+      filter.lecture = { $in: allowedLectureIds };
     } else {
       filter.lecture = { $in: ownLectureIds };
     }
@@ -92,24 +107,29 @@ const getQuizById = async (id, requester) => {
 };
 
 const createQuiz = async (data, requester) => {
+  const { doctor, stage, subject, ...payload } = data;
+  const lecture = await Lecture.findOne({ _id: payload.lecture, isDeleted: false }).populate({
+    path: "assignment",
+    populate: "doctor",
+  });
+
+  if (!lecture || !lecture.assignment) {
+    throw ApiError.badRequest("Lecture not found");
+  }
+
   if (isDoctor(requester)) {
-    if (!data.lecture) {
-      throw ApiError.badRequest("A quiz must be linked to one of your lectures");
-    }
-
     const ownDoctorId = await getOwnDoctorId(requester);
-    const lecture = await Lecture.findOne({ _id: data.lecture, isDeleted: false });
 
-    if (!lecture || lecture.doctor.toString() !== ownDoctorId.toString()) {
+    if (String(lecture.assignment.doctor._id || lecture.assignment.doctor) !== String(ownDoctorId)) {
       throw ApiError.forbidden("You do not have access to this lecture");
     }
   }
 
-  return Quiz.create({ ...data, createdBy: requester.id, updatedBy: requester.id });
+  return Quiz.create({ ...payload, createdBy: requester.id, updatedBy: requester.id });
 };
 
 const updateQuiz = async (id, data, requester) => {
-  const existing = await Quiz.findOne({ _id: id, isDeleted: false }).populate("lecture");
+  const existing = await Quiz.findOne({ _id: id, isDeleted: false }).populate(POPULATE_FIELDS);
 
   if (!existing) {
     throw ApiError.notFound("Quiz not found");
@@ -123,17 +143,21 @@ const updateQuiz = async (id, data, requester) => {
     }
 
     if (data.lecture !== undefined) {
-      const newLecture = await Lecture.findOne({ _id: data.lecture, isDeleted: false });
+      const newLecture = await Lecture.findOne({ _id: data.lecture, isDeleted: false }).populate({
+        path: "assignment",
+        populate: "doctor",
+      });
 
-      if (!newLecture || newLecture.doctor.toString() !== ownDoctorId.toString()) {
+      if (!newLecture?.assignment || String(newLecture.assignment.doctor._id || newLecture.assignment.doctor) !== String(ownDoctorId)) {
         throw ApiError.forbidden("You do not have access to this lecture");
       }
     }
   }
 
+  const { doctor, stage, subject, ...payload } = data;
   const quiz = await Quiz.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { ...data, updatedBy: requester.id },
+    { ...payload, updatedBy: requester.id },
     { returnDocument: "after", runValidators: true }
   );
 
@@ -145,7 +169,7 @@ const updateQuiz = async (id, data, requester) => {
 };
 
 const deleteQuiz = async (id, requester) => {
-  const existing = await Quiz.findOne({ _id: id, isDeleted: false }).populate("lecture");
+  const existing = await Quiz.findOne({ _id: id, isDeleted: false }).populate(POPULATE_FIELDS);
 
   if (!existing) {
     throw ApiError.notFound("Quiz not found");

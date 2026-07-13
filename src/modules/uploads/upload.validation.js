@@ -2,6 +2,12 @@ const Joi = require("joi");
 
 const id = Joi.string().hex().length(24);
 
+const create = {
+  body: Joi.object({
+    assignmentId: id.required(),
+  }),
+};
+
 const getById = {
   params: Joi.object({ id: id.required() }),
 };
@@ -13,7 +19,8 @@ const list = {
     sort: Joi.string(),
     category: Joi.string(),
     provider: Joi.string(),
+    assignmentId: id,
   }),
 };
 
-module.exports = { getById, remove: getById, list };
+module.exports = { create, getById, remove: getById, list };

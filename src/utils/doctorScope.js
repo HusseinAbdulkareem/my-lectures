@@ -1,4 +1,5 @@
 const Doctor = require("../modules/doctors/doctor.model");
+const DoctorAssignment = require("../modules/doctors/doctorAssignment.model");
 const Lecture = require("../modules/lectures/lecture.model");
 const Quiz = require("../modules/quizzes/quiz.model");
 const ApiError = require("./ApiError");
@@ -20,7 +21,10 @@ const getOwnDoctorId = async (requester) => {
 };
 
 const getOwnLectureIds = async (doctorId) =>
-  Lecture.find({ doctor: doctorId, isDeleted: false }).distinct("_id");
+  Lecture.find({ assignment: { $in: await getOwnAssignmentIds(doctorId) }, isDeleted: false }).distinct("_id");
+
+const getOwnAssignmentIds = (doctorId) =>
+  DoctorAssignment.find({ doctor: doctorId }).distinct("_id");
 
 // Quizzes with no `lecture` set have no derivable doctor owner and are
 // intentionally excluded here (fail closed rather than guess an owner).
@@ -29,4 +33,4 @@ const getOwnQuizIds = async (doctorId) => {
   return Quiz.find({ lecture: { $in: lectureIds }, isDeleted: false }).distinct("_id");
 };
 
-module.exports = { isAdmin, isDoctor, getOwnDoctorId, getOwnLectureIds, getOwnQuizIds };
+module.exports = { isAdmin, isDoctor, getOwnDoctorId, getOwnAssignmentIds, getOwnLectureIds, getOwnQuizIds };

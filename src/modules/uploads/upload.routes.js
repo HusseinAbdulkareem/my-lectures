@@ -25,6 +25,9 @@ const router = Router();
  *           schema:
  *             type: object
  *             properties:
+ *               assignmentId:
+ *                 type: string
+ *                 description: Required DoctorAssignment ID
  *               file:
  *                 type: string
  *                 format: binary
@@ -63,6 +66,7 @@ router.post(
   authenticate,
   can(PERMISSIONS.MANAGE_CONTENT),
   upload.single("file"),
+  validate(uploadValidation.create),
   uploadController.uploadFile
 );
 router.get(
