@@ -3,8 +3,7 @@ import { useForm } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAxios } from "@/lib/axios";
-import { usePermissions } from "@/hooks/usePermissions";
-import { DASHBOARD_ROLES } from "@/lib/permissions";
+import { useSystemUploadRollback } from "@/hooks/useSystemUploadRollback";
 import {
   SETTINGS_FIELD_KEYS,
   SETTINGS_UPLOAD_CATEGORIES,
@@ -14,17 +13,9 @@ import {
 export function useSettings() {
   const api = useAxios();
   const queryClient = useQueryClient();
-  const { role } = usePermissions();
-  const canEditSettings = role === DASHBOARD_ROLES.ADMIN;
-
-  const [activeTab, setActiveTab] = useState("application");
-  const [confirmDialog, setConfirmDialog] = useState(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
+  const { trackUpload, rollbackUploads, commitUploads } = useSystemUploadRollback(api);
   const [uploadState, setUploadState] = useState({});
   const [isSavingSettings, setIsSavingSettings] = useState(false);
-
-  const openConfirm = (config) => setConfirmDialog(config);
-  const closeConfirm = () => setConfirmDialog(null);
 
   const {
     data: settings,
@@ -49,7 +40,7 @@ export function useSettings() {
     return acc;
   }, {});
 
-  const { register, control, handleSubmit, setValue, formState } = useForm({
+  const { register, control, handleSubmit, setValue, getValues, formState } = useForm({
     values: buildSettingsFormValues(settingsMap),
   });
 
@@ -85,11 +76,31 @@ export function useSettings() {
     }
 
     setIsSavingSettings(true);
+    const savedMediaKeys = [];
     try {
-      await Promise.all(changedKeys.map((key) => patchSetting({ key, value: formValues[key] })));
+      const mediaKeys = changedKeys.filter((key) => SETTINGS_UPLOAD_CATEGORIES[key]);
+      const nonMediaKeys = changedKeys.filter((key) => !SETTINGS_UPLOAD_CATEGORIES[key]);
+
+      for (const key of [...nonMediaKeys, ...mediaKeys]) {
+        await patchSetting({ key, value: formValues[key] });
+        if (SETTINGS_UPLOAD_CATEGORIES[key]) savedMediaKeys.push(key);
+      }
+
+      await commitUploads({
+        selected: mediaKeys.map((key) => formValues[key]).filter(Boolean),
+        previous: mediaKeys.map((key) => settingsMap[key]).filter(Boolean),
+      });
       await queryClient.invalidateQueries({ queryKey: ["settings"] });
       toast.success("تم حفظ الإعدادات بنجاح");
     } catch (submitError) {
+      try {
+        await commitUploads({
+          selected: savedMediaKeys.map((key) => getValues(key)).filter(Boolean),
+          previous: savedMediaKeys.map((key) => settingsMap[key]).filter(Boolean),
+        });
+      } catch {
+        await rollbackUploads().catch(() => undefined);
+      }
       toast.error(submitError.message);
     } finally {
       setIsSavingSettings(false);
@@ -106,6 +117,9 @@ export function useSettings() {
     setUploadState((previous) => ({ ...previous, [field]: true }));
     try {
       const uploaded = await uploadSettingsFile({ file, category });
+      trackUpload(uploaded, () => {
+        setValue(field, settingsMap[field] ?? null, { shouldDirty: true });
+      });
       setValue(field, uploaded, { shouldDirty: true });
     } catch (uploadError) {
       toast.error(uploadError.message);
@@ -127,15 +141,6 @@ export function useSettings() {
   }, [formState.isDirty]);
 
   return {
-    activeTab,
-    setActiveTab,
-    confirmDialog,
-    openConfirm,
-    closeConfirm,
-    previewOpen,
-    setPreviewOpen,
-
-    canEditSettings,
     settingsIsLoading,
     settingsIsError,
     settingsError,

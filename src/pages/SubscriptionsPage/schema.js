@@ -43,7 +43,7 @@ export const getSubscriptionFormValues = (subscription = {}) => ({
 
 const getImageMetadata = (image) => image && ({ url: image.url, provider: image.provider, key: image.key, originalName: image.originalName, mimeType: image.mimeType, size: image.size });
 
-export const getSubscriptionPayload = ({ name, description, price, currency, durationInDays, displayOrder, color, badge, image, features, isRecommended, isVisible, isActive }) => ({
+export const getSubscriptionPayload = ({ name, description, price, currency, durationInDays, displayOrder, color, badge, image, features, isRecommended, isVisible, isActive }, cleared = {}) => ({
   name,
   description,
   price,
@@ -52,7 +52,7 @@ export const getSubscriptionPayload = ({ name, description, price, currency, dur
   displayOrder,
   ...(color && { color }),
   ...(badge && { badge }),
-  ...(image && { image: getImageMetadata(image) }),
+  ...(image ? { image: getImageMetadata(image) } : cleared.image ? { image: null } : {}),
   features,
   isRecommended,
   isVisible,

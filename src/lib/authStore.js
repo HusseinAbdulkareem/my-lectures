@@ -1,4 +1,11 @@
 const STORAGE_KEYS = { token: "token", refreshToken: "refreshToken", user: "user" };
+const LEGACY_AUTH_KEYS = [
+  "remember-me",
+  "rememberMe",
+  "currentUser",
+  "permissions",
+  "cachedProfile",
+];
 
 const readStoredUser = () => {
   try {
@@ -30,6 +37,17 @@ const persist = () => {
   else localStorage.removeItem(STORAGE_KEYS.user);
 };
 
+const clearPersistedAuthState = () => {
+  Object.values(STORAGE_KEYS).forEach((key) => {
+    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
+  });
+  LEGACY_AUTH_KEYS.forEach((key) => {
+    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
+  });
+};
+
 const commit = (next) => {
   state = next;
   persist();
@@ -48,9 +66,11 @@ export const authStore = {
     commit({ token: accessToken, refreshToken, user, sessionExpired: false });
   },
   clear: () => {
+    clearPersistedAuthState();
     commit({ token: null, refreshToken: null, user: null, sessionExpired: false });
   },
   expire: () => {
+    clearPersistedAuthState();
     commit({ token: null, refreshToken: null, user: null, sessionExpired: true });
   },
 };

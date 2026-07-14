@@ -1,13 +1,14 @@
 import axios from "axios";
 import { authStore } from "@/lib/authStore";
+import { clearAuthenticatedSession } from "@/lib/session";
 
-const AUTH_EXEMPT_PATHS = ["/auth/login", "/auth/register", "/auth/refresh"];
+const AUTH_EXEMPT_PATHS = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"];
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5050/api";
 
 let refreshPromise = null;
 
 const expireSession = () => {
-  authStore.expire();
+  clearAuthenticatedSession({ expired: true });
 };
 
 const refreshAccessToken = async () => {
@@ -16,6 +17,10 @@ const refreshAccessToken = async () => {
 
   const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
   if (!data?.success) throw new Error(data?.message || "Token refresh failed");
+
+  if (authStore.getRefreshToken() !== refreshToken) {
+    throw new Error("Session ended while token refresh was in progress");
+  }
 
   const auth = data.data;
   authStore.setSession({
@@ -59,6 +64,18 @@ export const useAxios = () => {
     async (response) => {
       const isExempt = AUTH_EXEMPT_PATHS.some((path) => response.config.url?.includes(path));
       if (response.status !== 401 || isExempt) return response;
+
+      const requestToken = response.config.headers?.Authorization?.replace(/^Bearer\s+/i, "");
+      const currentToken = authStore.getToken();
+      if (requestToken && currentToken && requestToken !== currentToken) {
+        response.config.headers.Authorization = `Bearer ${currentToken}`;
+        return api(response.config);
+      }
+
+      if (response.data?.message === "Session expired") {
+        expireSession();
+        throw new Error("Session expired");
+      }
 
       const originalRequest = response.config;
       if (originalRequest._retry) {

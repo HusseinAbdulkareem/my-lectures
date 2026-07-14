@@ -1,18 +1,11 @@
-import { useContext } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import StatusScreen from "@/components/StatusScreen";
-import { Context } from "@/hooks/Context";
+import { useLogout } from "@/hooks/useLogout";
 
 export default function AccessDenied() {
-  const navigate = useNavigate();
-  const { clearSession } = useContext(Context);
-
-  const loginWithAnotherAccount = () => {
-    clearSession();
-    navigate("/login", { replace: true });
-  };
+  const { logout, isLoggingOut } = useLogout();
 
   return (
     <StatusScreen
@@ -23,8 +16,8 @@ export default function AccessDenied() {
       <Button asChild>
         <Link to="/">العودة للرئيسية</Link>
       </Button>
-      <Button type="button" variant="outline" onClick={loginWithAnotherAccount}>
-        تسجيل الدخول بحساب آخر
+      <Button type="button" variant="outline" onClick={logout} disabled={isLoggingOut}>
+        {isLoggingOut ? "جاري تسجيل الخروج..." : "تسجيل الدخول بحساب آخر"}
       </Button>
     </StatusScreen>
   );

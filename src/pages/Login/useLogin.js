@@ -2,7 +2,8 @@ import { useContext, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAxios, request } from "@/lib/axios";
-import { Context } from "@/hooks/Context";
+import { Context } from "@/hooks/AuthContext";
+import { canAccessDashboard } from "@/lib/permissions";
 
 export function useLogin() {
   const api = useAxios();
@@ -26,8 +27,13 @@ export function useLogin() {
       const { data } = await request(api, {
         method: "post",
         url: "/auth/login",
-        data: form,
+        data: { ...form, platform: "dashboard" },
       });
+
+      if (!canAccessDashboard(data.user)) {
+        await api.post("/auth/logout", { refreshToken: data.refreshToken });
+        throw new Error("هذا الحساب غير مصرح له بالدخول إلى لوحة التحكم");
+      }
 
       setSession({
         accessToken: data.accessToken,

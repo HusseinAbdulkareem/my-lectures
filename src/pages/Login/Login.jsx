@@ -3,9 +3,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useLogin } from "./useLogin";
+import { useContext } from "react";
+import { Context } from "@/hooks/AuthContext";
 
 export default function Login() {
   const { form, updateField, submit, isSubmitting, error } = useLogin();
+  const { sessionExpired } = useContext(Context);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4" dir="rtl">
@@ -36,7 +39,11 @@ export default function Login() {
               />
             </div>
 
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {(error || sessionExpired) && (
+              <p className="text-sm text-destructive">
+                {error || "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى."}
+              </p>
+            )}
 
             <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? "جاري تسجيل الدخول..." : "تسجيل الدخول"}

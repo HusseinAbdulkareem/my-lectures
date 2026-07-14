@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { Context } from "@/hooks/Context";
+import { Context } from "@/hooks/AuthContext";
 
 export function usePermissions() {
   const { userToken } = useContext(Context);

@@ -1,7 +1,7 @@
-import { createContext, useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { authStore } from "@/lib/authStore";
-
-export const Context = createContext(null);
+import { clearAuthenticatedSession } from "@/lib/session";
+import { Context } from "@/hooks/AuthContext";
 
 export const ContextProvider = ({ children }) => {
   const { token, refreshToken, user, sessionExpired } = useSyncExternalStore(
@@ -10,7 +10,7 @@ export const ContextProvider = ({ children }) => {
   );
 
   const setSession = useCallback((session) => authStore.setSession(session), []);
-  const clearSession = useCallback(() => authStore.clear(), []);
+  const clearSession = useCallback((options) => clearAuthenticatedSession(options), []);
 
   const value = useMemo(
     () => ({

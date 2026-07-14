@@ -49,7 +49,7 @@ export const getQuizFormValues = (quiz = {}) => ({
   isPublished: quiz.isPublished ?? quizDefaultValues.isPublished,
 });
 
-export const getQuizPayload = ({ title, description, lecture, duration, passingScore, totalMarks, maxAttempts, randomizeQuestions, randomizeAnswers, showResultImmediately, showCorrectAnswers, startDate, endDate, order, isPublished }) => ({
+export const getQuizPayload = ({ title, description, lecture, duration, passingScore, totalMarks, maxAttempts, randomizeQuestions, randomizeAnswers, showResultImmediately, showCorrectAnswers, startDate, endDate, order, isPublished }, cleared = {}) => ({
   title,
   description,
   lecture,
@@ -63,8 +63,8 @@ export const getQuizPayload = ({ title, description, lecture, duration, passingS
   showCorrectAnswers,
   order,
   isPublished,
-  ...(startDate && { startDate: new Date(startDate).toISOString() }),
-  ...(endDate && { endDate: new Date(endDate).toISOString() }),
+  ...(startDate ? { startDate: new Date(startDate).toISOString() } : cleared.startDate ? { startDate: null } : {}),
+  ...(endDate ? { endDate: new Date(endDate).toISOString() } : cleared.endDate ? { endDate: null } : {}),
 });
 
 export const questionDefaultValues = {

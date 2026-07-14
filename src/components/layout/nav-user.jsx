@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDown, LogOut, Settings, User } from "lucide-react";
+import { ChevronsUpDown, LogOut, User } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -19,17 +19,14 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { Context } from "@/hooks/Context";
+import { Context } from "@/hooks/AuthContext";
 import React from "react";
-import { canAccessModule } from "@/lib/permissions";
+import { useLogout } from "@/hooks/useLogout";
 
 export function NavUser() {
   const { isMobile } = useSidebar();
-  const { userToken, clearSession } = React.useContext(Context);
-  const canAccessSettings = canAccessModule(userToken, "settings");
-  const handleLogout = () => {
-    clearSession();
-  };
+  const { userToken } = React.useContext(Context);
+  const { logout, isLoggingOut } = useLogout();
 
   return (
     <SidebarMenu>
@@ -77,21 +74,17 @@ export function NavUser() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
 
-            {canAccessSettings && (
-              <>
-                <DropdownMenuItem asChild>
-                  <Link to="/settings">
-                    <Settings />
-                    الإعدادات
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-              </>
-            )}
+            <DropdownMenuItem asChild>
+              <Link to="/profile">
+                <User />
+                الملف الشخصي
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
 
-            <DropdownMenuItem onClick={handleLogout}>
+            <DropdownMenuItem onClick={logout} disabled={isLoggingOut}>
               <LogOut />
-              تسجيل الخروج
+              {isLoggingOut ? "جاري تسجيل الخروج..." : "تسجيل الخروج"}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

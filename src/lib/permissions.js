@@ -1,7 +1,4 @@
 export const PERMISSIONS = {
-  MANAGE_USERS: "manage_users",
-  MANAGE_ROLES: "manage_roles",
-  MANAGE_SETTINGS: "manage_settings",
   MANAGE_CONTENT: "manage_content",
   VIEW_CONTENT: "view_content",
 };
@@ -15,7 +12,7 @@ const DASHBOARD_MODULES = {
   [DASHBOARD_ROLES.ADMIN]: [
     "dashboard",
     "students",
-    "doctors",
+    "administrative-accounts",
     "stages",
     "subjects",
     "lectures",
@@ -26,16 +23,17 @@ const DASHBOARD_MODULES = {
     "notifications",
     "subscriptions",
     "settings",
-    "users",
+    "profile",
   ],
   [DASHBOARD_ROLES.DOCTOR]: [
     "dashboard",
+    "my-students",
     "lectures",
     "uploads",
     "quizzes",
     "questions",
     "attempts",
-    "notifications",
+    "profile",
   ],
 };
 
@@ -46,6 +44,3 @@ export const canAccessDashboard = (user) => {
     role.permissions?.includes(PERMISSIONS.VIEW_CONTENT),
   );
 };
-
-export const canAccessModule = (user, module) =>
-  canAccessDashboard(user) && DASHBOARD_MODULES[user.role.name].includes(module);

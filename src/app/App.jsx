@@ -1,31 +1,24 @@
-import { useContext, lazy, useEffect, useRef, Suspense } from "react";
+import { useContext, lazy, useEffect, Suspense } from "react";
 import Layout from "@/components/layout/Layout";
-import { Context } from "@/hooks/Context";
+import { Context } from "@/hooks/AuthContext";
 import Login from "@/pages/Login/Login";
 import { Route, Routes, Navigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import { canAccessDashboard } from "@/lib/permissions";
 import LoadingScreen from "@/components/ui-states/LoadingScreen";
+import { useLogout } from "@/hooks/useLogout";
 
-const SessionExpired = lazy(() => import("@/pages/SessionExpired/SessionExpired"));
 const AccessDenied = lazy(() => import("@/pages/AccessDenied/AccessDenied"));
 
 function App() {
-  const { token, userToken, sessionExpired, clearSession } = useContext(Context);
-  const queryClient = useQueryClient();
+  const { token, userToken } = useContext(Context);
+  const { logout } = useLogout();
   const hasDashboardAccess = Boolean(token) && canAccessDashboard(userToken);
-  const wasAuthenticated = useRef(Boolean(token));
 
   useEffect(() => {
     if (token && userToken && !canAccessDashboard(userToken)) {
-      clearSession();
+      logout();
     }
-  }, [token, userToken, clearSession]);
-
-  useEffect(() => {
-    if (wasAuthenticated.current && !token) queryClient.clear();
-    wasAuthenticated.current = Boolean(token);
-  }, [token, queryClient]);
+  }, [token, userToken, logout]);
 
   return (
     <Suspense fallback={<LoadingScreen />}>
@@ -34,7 +27,6 @@ function App() {
         {hasDashboardAccess ? (
           <>
             <Route path="/login" element={<Navigate to="/" replace />} />
-            <Route path="/session-expired" element={<Navigate to="/" replace />} />
             <Route path="/*" element={<Layout />} />
           </>
         ) : token ? (
@@ -42,10 +34,9 @@ function App() {
         ) : (
           <>
             <Route path="/login" element={<Login />} />
-            <Route path="/session-expired" element={<SessionExpired />} />
             <Route
               path="*"
-              element={<Navigate to={sessionExpired ? "/session-expired" : "/login"} replace />}
+              element={<Navigate to="/login" replace />}
             />
           </>
         )}

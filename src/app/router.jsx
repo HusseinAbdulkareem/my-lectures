@@ -1,5 +1,4 @@
 import { lazy, useContext } from "react";
-import Login from "@/pages/Login/Login";
 import {
   LayoutDashboard,
   GraduationCap,
@@ -14,15 +13,13 @@ import {
   Upload,
   CircleHelp,
   History,
+  UserRound,
 } from "lucide-react";
 
-import UsersIcon from "@/assets/icons/users.svg?react";
-import BarChartIcon from "@/assets/icons/bar-chart.svg?react";
-import { Context } from "@/hooks/Context";
+import { Context } from "@/hooks/AuthContext";
 import { DASHBOARD_ROLES } from "@/lib/permissions";
 
 const DashboardPage = lazy(() => import("@/pages/Dashboard/Dashboard"));
-const UsersPage = lazy(() => import("@/pages/UsersPage/UsersPage"));
 const StudentsPage = lazy(() => import("@/pages/StudentsPage/StudentsPage"));
 const MyStudentsPage = lazy(
   () => import("@/pages/MyStudentsPage/MyStudentsPage"),
@@ -53,12 +50,7 @@ const NotificationsPage = lazy(
   () => import("@/pages/NotificationsPage/NotificationsPage"),
 );
 const SettingsPage = lazy(() => import("@/pages/SettingsPage/SettingsPage"));
-const AccessDenied = lazy(() => import("@/pages/AccessDenied/AccessDenied"));
-const Maintenance = lazy(() => import("@/pages/Maintenance/Maintenance"));
-const SessionExpired = lazy(
-  () => import("@/pages/SessionExpired/SessionExpired"),
-);
-
+const ProfilePage = lazy(() => import("@/pages/ProfilePage/ProfilePage"));
 // مسارات مشتركة بين كل الأدوار (غير ظاهرة بالسايد بار)
 const HIDDEN_ROUTES = [
   {
@@ -83,31 +75,10 @@ const HIDDEN_ROUTES = [
     hidden: true,
   },
   {
-    path: "/login",
-    component: Login,
-    icon: UsersIcon,
-    name: "تسجيل الدخول",
-    hidden: true,
-  },
-  {
-    path: "/403",
-    component: AccessDenied,
-    icon: UsersIcon,
-    name: "غير مصرح",
-    hidden: true,
-  },
-  {
-    path: "/maintenance",
-    component: Maintenance,
-    icon: UsersIcon,
-    name: "الصيانة",
-    hidden: true,
-  },
-  {
-    path: "/session-expired",
-    component: SessionExpired,
-    icon: UsersIcon,
-    name: "انتهاء الجلسة",
+    path: "/profile",
+    component: ProfilePage,
+    icon: UserRound,
+    name: "الملف الشخصي",
     hidden: true,
   },
 ];
@@ -197,15 +168,6 @@ const HandleRoutes = () => {
         name: "الحسابات الإدارية",
         group: "الأشخاص",
       },
-      {
-        path: "/users",
-        component: UsersPage,
-        icon: UsersIcon,
-        name: "المستخدمون",
-        group: "الأشخاص",
-        hidden: true,
-      },
-
       // الإدارة
       {
         path: "/subscriptions",
@@ -289,22 +251,6 @@ const HandleRoutes = () => {
         name: "طلابي",
         group: "الأشخاص",
       },
-      {
-        path: "/notifications",
-        component: NotificationsPage,
-        icon: Bell,
-        name: "الإشعارات",
-        group: "الإدارة",
-      },
-
-      {
-        path: "/settings",
-        component: SettingsPage,
-        icon: Settings,
-        name: "الإعدادات",
-        group: "النظام",
-      },
-
       ...HIDDEN_ROUTES,
     ];
   }

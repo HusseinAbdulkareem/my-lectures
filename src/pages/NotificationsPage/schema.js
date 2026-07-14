@@ -59,18 +59,22 @@ export const getNotificationFormValues = (notification = {}) => ({
 
 const getImageMetadata = (image) => image && ({ url: image.url, provider: image.provider, key: image.key, originalName: image.originalName, mimeType: image.mimeType, size: image.size });
 
-export const getNotificationPayload = ({ title, body, image, type, targetAudience, publishImmediately, scheduledPublishDate, expirationDate, isPublished, isVisible, isActive }) => ({
+export const getNotificationPayload = ({ title, body, image, type, targetAudience, publishImmediately, scheduledPublishDate, expirationDate, isPublished, isVisible, isActive }, cleared = {}) => ({
   title,
   body,
-  ...(image && { image: getImageMetadata(image) }),
+  ...(image ? { image: getImageMetadata(image) } : cleared.image ? { image: null } : {}),
   type,
   targetAudience: {
     type: targetAudience.type,
     ...(targetAudience.type === "specific_stage" && { stage: targetAudience.stage }),
   },
   publishImmediately,
-  ...(!publishImmediately && scheduledPublishDate && { scheduledPublishDate: new Date(scheduledPublishDate).toISOString() }),
-  ...(expirationDate && { expirationDate: new Date(expirationDate).toISOString() }),
+  ...(!publishImmediately && scheduledPublishDate
+    ? { scheduledPublishDate: new Date(scheduledPublishDate).toISOString() }
+    : cleared.scheduledPublishDate ? { scheduledPublishDate: null } : {}),
+  ...(expirationDate
+    ? { expirationDate: new Date(expirationDate).toISOString() }
+    : cleared.expirationDate ? { expirationDate: null } : {}),
   isPublished,
   isVisible,
   isActive,

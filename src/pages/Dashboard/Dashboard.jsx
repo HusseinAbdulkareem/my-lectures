@@ -10,9 +10,7 @@ import {
   CheckCircle2,
   FileEdit,
 } from "lucide-react";
-import { useContext } from "react";
 import { useDashboard } from "./useDashboard";
-import { Context } from "@/hooks/Context";
 import { DASHBOARD_ROLES } from "@/lib/permissions";
 import { AUDIENCE_TYPES } from "@/pages/NotificationsPage/schema";
 import StatCard from "@/features/dashboard/components/StatCard";
@@ -70,7 +68,6 @@ function DashboardChart({ chart }) {
 }
 
 export default function Dashboard() {
-  const { userToken } = useContext(Context);
   const { isLoading, isError, error, refetch, role, stats, charts, widgets } =
     useDashboard();
 
