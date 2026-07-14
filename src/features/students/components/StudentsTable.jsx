@@ -12,22 +12,21 @@ import SortableHead from "@/components/SortableHead";
 import { Switch } from "@/components/ui/switch";
 import EmptyState from "@/components/ui-states/EmptyState";
 import TableSkeleton from "@/components/ui-states/TableSkeleton";
-import { usePermissions } from "@/hooks/usePermissions";
-import { PERMISSIONS } from "@/lib/permissions";
+import { Eye } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export default function StudentsTable({
   students,
   isLoading,
   sort,
   onSort,
+  onDetails,
   onEdit,
   onDelete,
   onToggleActive,
   onToggleVisible,
+  canManage,
 }) {
-  const { can } = usePermissions();
-  const canManage = can(PERMISSIONS.MANAGE_CONTENT);
-
   if (isLoading) return <TableSkeleton cols={6} rows={5} />;
 
   return (
@@ -77,12 +76,24 @@ export default function StudentsTable({
                 {student.createdAt ? new Date(student.createdAt).toLocaleDateString("ar-EG") : "-"}
               </TableCell>
               <TableCell>
-                <RowActionsMenu
-                  onEdit={() => onEdit(student)}
-                  onDelete={() => onDelete(student)}
-                  canEdit={canManage}
-                  canDelete={canManage}
-                />
+                <div className="flex items-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    title="عرض تفاصيل الطالب"
+                    aria-label="عرض تفاصيل الطالب"
+                    onClick={() => onDetails(student)}
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                  <RowActionsMenu
+                    onEdit={() => onEdit(student)}
+                    onDelete={() => onDelete(student)}
+                    canEdit={canManage}
+                    canDelete={canManage}
+                  />
+                </div>
               </TableCell>
             </TableRow>
           ))

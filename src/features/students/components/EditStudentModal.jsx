@@ -6,11 +6,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useStageOptions } from "@/hooks/useStageOptions";
 import { studentEditDefaultValues, studentValidationRules } from "@/pages/StudentsPage/schema";
 
-export default function EditStudentModal({ student, onClose, onSave, isSubmitting }) {
-  const { stages } = useStageOptions();
+export default function EditStudentModal({ student, stages, onClose, onSave, isSubmitting }) {
   const {
     register,
     handleSubmit,

@@ -5,13 +5,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useStageOptions } from "@/hooks/useStageOptions";
-
 const STATUSES = ["الكل", "نشط", "غير نشط"];
+const VISIBILITIES = ["الكل", "ظاهر", "مخفي"];
 
-export default function StudentsFilters({ stage, onStageChange, status, onStatusChange }) {
-  const { stages } = useStageOptions();
-
+export default function StudentsFilters({
+  stages,
+  stage,
+  onStageChange,
+  status,
+  onStatusChange,
+  visibility,
+  onVisibilityChange,
+}) {
   return (
     <>
       <Select value={stage} onValueChange={onStageChange}>
@@ -36,6 +41,19 @@ export default function StudentsFilters({ stage, onStageChange, status, onStatus
           {STATUSES.map((s) => (
             <SelectItem key={s} value={s}>
               {s}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select value={visibility} onValueChange={onVisibilityChange}>
+        <SelectTrigger className="w-36">
+          <SelectValue placeholder="الظهور" />
+        </SelectTrigger>
+        <SelectContent>
+          {VISIBILITIES.map((item) => (
+            <SelectItem key={item} value={item}>
+              {item}
             </SelectItem>
           ))}
         </SelectContent>

@@ -1,4 +1,3 @@
-import { UserPlus } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import DataToolbar from "@/components/DataToolbar";
 import DataPagination from "@/components/DataPagination";
@@ -7,11 +6,9 @@ import Error from "@/components/ui-states/Error";
 import { useStudents } from "./useStudents";
 import StudentsTable from "@/features/students/components/StudentsTable";
 import StudentsFilters from "@/features/students/components/StudentsFilters";
-import AddStudentModal from "@/features/students/components/AddStudentModal";
 import EditStudentModal from "@/features/students/components/EditStudentModal";
+import StudentDetailsModal from "@/features/students/components/StudentDetailsModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { usePermissions } from "@/hooks/usePermissions";
-import { PERMISSIONS } from "@/lib/permissions";
 
 export default function StudentsPage() {
   const {
@@ -25,17 +22,23 @@ export default function StudentsPage() {
     setSearch,
     stage,
     setStage,
+    stages,
     status,
     setStatus,
+    visibility,
+    setVisibility,
     sort,
     setSortField,
     page,
     totalPages,
     setPage,
-    showAddModal,
-    setShowAddModal,
-    addStudent,
-    isAdding,
+    canManage,
+    detailTarget,
+    setDetailTarget,
+    isLoadingDetails,
+    studentAttempts,
+    attemptsTotalCount,
+    isLoadingAttempts,
     editTarget,
     setEditTarget,
     updateStudent,
@@ -49,9 +52,6 @@ export default function StudentsPage() {
     toggleVisible,
   } = useStudents();
 
-  const { can } = usePermissions();
-  const canManage = can(PERMISSIONS.MANAGE_CONTENT);
-
   if (isError) {
     return <Error message={error?.message} onRetry={refetch} />;
   }
@@ -61,9 +61,6 @@ export default function StudentsPage() {
       <PageHeader
         title="الطلاب"
         count={totalCount}
-        actionLabel={canManage ? "إضافة طالب" : undefined}
-        actionIcon={UserPlus}
-        onAction={() => setShowAddModal(true)}
       />
 
       <DataPanel
@@ -74,10 +71,13 @@ export default function StudentsPage() {
             searchPlaceholder="ابحث بالاسم..."
           >
             <StudentsFilters
+              stages={stages}
               stage={stage}
               onStageChange={setStage}
               status={status}
               onStatusChange={setStatus}
+              visibility={visibility}
+              onVisibilityChange={setVisibility}
             />
           </DataToolbar>
         }
@@ -88,22 +88,27 @@ export default function StudentsPage() {
           isLoading={isLoading}
           sort={sort}
           onSort={setSortField}
+          onDetails={setDetailTarget}
           onEdit={setEditTarget}
           onDelete={confirmDelete}
           onToggleActive={toggleActive}
           onToggleVisible={toggleVisible}
+          canManage={canManage}
         />
       </DataPanel>
 
-      <AddStudentModal
-        open={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        onAdd={addStudent}
-        isSubmitting={isAdding}
+      <StudentDetailsModal
+        student={detailTarget}
+        attempts={studentAttempts}
+        attemptsTotalCount={attemptsTotalCount}
+        isLoading={isLoadingDetails}
+        isLoadingAttempts={isLoadingAttempts}
+        onClose={() => setDetailTarget(null)}
       />
 
       <EditStudentModal
         student={editTarget}
+        stages={stages}
         onClose={() => setEditTarget(null)}
         onSave={updateStudent}
         isSubmitting={isUpdating}
