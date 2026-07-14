@@ -1,11 +1,10 @@
 export const AUDIENCE_TYPES = [
-  { value: "all", label: "جميع المستخدمين" },
-  { value: "students", label: "الطلاب" },
-  { value: "doctors", label: "المدرسون" },
+  { value: "students", label: "جميع الطلاب" },
+  { value: "doctors", label: "جميع المدرسين" },
   { value: "specific_stage", label: "مرحلة محددة" },
-  { value: "specific_users", label: "مستخدمون محددون" },
-  { value: "specific_subscription", label: "اشتراك محدد" },
 ];
+
+const ACTIVE_AUDIENCE_TYPES = new Set(AUDIENCE_TYPES.map((item) => item.value));
 
 export const NOTIFICATION_TYPES = [
   { value: "general", label: "عام" },
@@ -22,7 +21,7 @@ export const notificationDefaultValues = {
   body: { ar: "", en: "" },
   image: null,
   type: "general",
-  targetAudience: { type: "all", stage: "", subscription: "", users: [] },
+  targetAudience: { type: "students", stage: "" },
   publishImmediately: true,
   scheduledPublishDate: "",
   expirationDate: "",
@@ -45,10 +44,10 @@ export const getNotificationFormValues = (notification = {}) => ({
   image: notification.image || null,
   type: notification.type || "general",
   targetAudience: {
-    type: notification.targetAudience?.type || "all",
+    type: ACTIVE_AUDIENCE_TYPES.has(notification.targetAudience?.type)
+      ? notification.targetAudience.type
+      : "students",
     stage: notification.targetAudience?.stage?._id || notification.targetAudience?.stage || "",
-    subscription: notification.targetAudience?.subscription?._id || notification.targetAudience?.subscription || "",
-    users: (notification.targetAudience?.users || []).map((user) => user._id || user),
   },
   publishImmediately: notification.publishImmediately ?? true,
   scheduledPublishDate: notification.scheduledPublishDate ? new Date(notification.scheduledPublishDate).toISOString().slice(0, 16) : "",
@@ -68,8 +67,6 @@ export const getNotificationPayload = ({ title, body, image, type, targetAudienc
   targetAudience: {
     type: targetAudience.type,
     ...(targetAudience.type === "specific_stage" && { stage: targetAudience.stage }),
-    ...(targetAudience.type === "specific_subscription" && { subscription: targetAudience.subscription }),
-    ...(targetAudience.type === "specific_users" && { users: targetAudience.users }),
   },
   publishImmediately,
   ...(!publishImmediately && scheduledPublishDate && { scheduledPublishDate: new Date(scheduledPublishDate).toISOString() }),

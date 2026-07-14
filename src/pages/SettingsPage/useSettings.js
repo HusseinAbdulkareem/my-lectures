@@ -5,7 +5,11 @@ import { toast } from "sonner";
 import { useAxios } from "@/lib/axios";
 import { usePermissions } from "@/hooks/usePermissions";
 import { DASHBOARD_ROLES } from "@/lib/permissions";
-import { SETTINGS_FIELD_KEYS, buildSettingsFormValues } from "./schema";
+import {
+  SETTINGS_FIELD_KEYS,
+  SETTINGS_UPLOAD_CATEGORIES,
+  buildSettingsFormValues,
+} from "./schema";
 
 export function useSettings() {
   const api = useAxios();
@@ -58,9 +62,10 @@ export function useSettings() {
   });
 
   const { mutateAsync: uploadSettingsFile } = useMutation({
-    mutationFn: async (file) => {
+    mutationFn: async ({ file, category }) => {
       const body = new FormData();
       body.append("file", file);
+      body.append("category", category);
       const { data } = await api.post("/uploads", body, {
         headers: { "Content-Type": "multipart/form-data" },
       });
@@ -93,9 +98,14 @@ export function useSettings() {
 
   const uploadFile = async (field, file) => {
     if (!file) return;
+    const category = SETTINGS_UPLOAD_CATEGORIES[field];
+    if (!category) {
+      toast.error("فئة الملف غير مدعومة");
+      return;
+    }
     setUploadState((previous) => ({ ...previous, [field]: true }));
     try {
-      const uploaded = await uploadSettingsFile(file);
+      const uploaded = await uploadSettingsFile({ file, category });
       setValue(field, uploaded, { shouldDirty: true });
     } catch (uploadError) {
       toast.error(uploadError.message);

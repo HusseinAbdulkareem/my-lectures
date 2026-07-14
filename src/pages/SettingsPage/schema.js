@@ -47,11 +47,15 @@ export const GENERAL_TOGGLES = [
 ];
 
 export const MEDIA_FIELDS = [
-  { key: "appLogo", label: "شعار التطبيق" },
-  { key: "favicon", label: "أيقونة المتصفح (Favicon)" },
-  { key: "splashImage", label: "صورة شاشة البداية" },
-  { key: "defaultThumbnail", label: "الصورة المصغرة الافتراضية" },
+  { key: "appLogo", label: "شعار التطبيق", uploadCategory: "logo" },
+  { key: "favicon", label: "أيقونة المتصفح (Favicon)", uploadCategory: "favicon" },
+  { key: "splashImage", label: "صورة شاشة البداية", uploadCategory: "splash" },
+  { key: "defaultThumbnail", label: "الصورة المصغرة الافتراضية", uploadCategory: "app_asset" },
 ];
+
+export const SETTINGS_UPLOAD_CATEGORIES = Object.fromEntries(
+  MEDIA_FIELDS.map((field) => [field.key, field.uploadCategory]),
+);
 
 const TEXT_KEYS = [
   ...APPLICATION_FIELDS,
