@@ -8,7 +8,11 @@ const uploadFile = catchAsync(async (req, res) => {
     throw ApiError.badRequest("No file provided");
   }
 
-  const upload = await uploadService.uploadFile(req.file, req.body.assignmentId, req.user);
+  const upload = await uploadService.uploadFile(
+    req.file,
+    { category: req.body.category, assignmentId: req.body.assignmentId },
+    req.user
+  );
 
   return new ApiResponse(201, upload, "File uploaded successfully").send(res);
 });

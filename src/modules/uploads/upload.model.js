@@ -13,10 +13,13 @@ const uploadSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
     },
+    // Required for teaching uploads (lecture PDFs/videos/images/attachments),
+    // absent for system-asset uploads (logo, favicon, splash, notification
+    // images, subscription images, etc.) which are not tied to any
+    // DoctorAssignment. See upload.service.js for which is which.
     assignment: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "DoctorAssignment",
-      required: true,
     },
   },
   { timestamps: true }

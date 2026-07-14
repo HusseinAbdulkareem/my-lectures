@@ -1,10 +1,17 @@
 const Joi = require("joi");
 
+const { TEACHING_CATEGORIES, SYSTEM_CATEGORY_VALUES } = require("./upload.constants");
+
 const id = Joi.string().hex().length(24);
 
+// `category` stays optional: every existing caller (e.g. lecture uploads)
+// sends none and gets the file-type auto-detected exactly as before.
+// `assignmentId` stays optional at this layer too — whether it's required
+// depends on the resolved category, which the service decides.
 const create = {
   body: Joi.object({
-    assignmentId: id.required(),
+    category: Joi.string().valid(...TEACHING_CATEGORIES, ...SYSTEM_CATEGORY_VALUES),
+    assignmentId: id,
   }),
 };
 

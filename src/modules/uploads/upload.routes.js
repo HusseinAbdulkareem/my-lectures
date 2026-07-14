@@ -14,7 +14,13 @@ const router = Router();
  * @swagger
  * /uploads:
  *   post:
- *     summary: Upload a file (image, video, or PDF) and get back its stored metadata
+ *     summary: >
+ *       Upload a file. Two upload types share this one endpoint:
+ *       Teaching upload (category omitted, or one of image/video/document) —
+ *       assignmentId is required and ownership is enforced as before.
+ *       System upload (category is one of logo/banner/favicon/splash/
+ *       notification_image/subscription_image/app_asset) — assignmentId is
+ *       not required and is ignored if sent; admin only.
  *     tags: [Uploads]
  *     security:
  *       - bearerAuth: []
@@ -25,17 +31,26 @@ const router = Router();
  *           schema:
  *             type: object
  *             properties:
- *               assignmentId:
- *                 type: string
- *                 description: Required DoctorAssignment ID
  *               file:
  *                 type: string
  *                 format: binary
+ *               category:
+ *                 type: string
+ *                 description: >
+ *                   Optional. image/video/document for a teaching upload
+ *                   (auto-detected from the file extension if omitted), or a
+ *                   system category (logo, banner, favicon, splash,
+ *                   notification_image, subscription_image, app_asset).
+ *               assignmentId:
+ *                 type: string
+ *                 description: Required DoctorAssignment ID for teaching uploads; not used for system uploads.
  *     responses:
  *       201:
  *         description: File uploaded successfully
  *       400:
- *         description: Unsupported file extension, file too large, or missing file
+ *         description: Unsupported file extension, file too large, missing file, or missing assignmentId for a teaching upload
+ *       403:
+ *         description: A non-admin attempted a system upload
  *   get:
  *     summary: List uploaded assets
  *     tags: [Uploads]
@@ -53,7 +68,7 @@ const router = Router();
  *         schema: { type: string }
  *       - in: query
  *         name: category
- *         schema: { type: string, enum: [image, video, document] }
+ *         schema: { type: string, enum: [image, video, document, logo, banner, favicon, splash, notification_image, subscription_image, app_asset] }
  *       - in: query
  *         name: provider
  *         schema: { type: string }

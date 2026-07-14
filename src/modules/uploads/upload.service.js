@@ -5,30 +5,33 @@ const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
 const { paginate } = require("../../utils/queryBuilder");
-const { isDoctor, getOwnDoctorId, getOwnAssignmentIds } = require("../../utils/doctorScope");
+const { isAdmin, isDoctor, getOwnDoctorId, getOwnAssignmentIds } = require("../../utils/doctorScope");
 const { getAssignmentForRequester } = require("../doctors/doctorAssignment.service");
 const { getStorageProvider } = require("./providers");
-const { ALLOWED_EXTENSIONS } = require("./upload.constants");
+const { ALLOWED_EXTENSIONS, SYSTEM_CATEGORY_VALUES, SYSTEM_CATEGORY_FILE_TYPE } = require("./upload.constants");
 
-const detectCategory = (originalname) => {
+const SYSTEM_CATEGORY_SET = new Set(SYSTEM_CATEGORY_VALUES);
+const isSystemCategory = (category) => SYSTEM_CATEGORY_SET.has(category);
+
+// Auto-detects the underlying file type (image/video/document) from the
+// extension and validates it's an allowed one — unchanged from before this
+// module supported system uploads. Every category, teaching or system,
+// still has its extension checked; system categories are just checked
+// against SYSTEM_CATEGORY_FILE_TYPE instead of being required to equal it.
+const detectFileType = (originalname) => {
   const ext = path.extname(originalname).toLowerCase();
 
-  const category = Object.keys(ALLOWED_EXTENSIONS).find((key) =>
-    ALLOWED_EXTENSIONS[key].includes(ext)
-  );
+  const fileType = Object.keys(ALLOWED_EXTENSIONS).find((key) => ALLOWED_EXTENSIONS[key].includes(ext));
 
-  if (!category) {
+  if (!fileType) {
     throw ApiError.badRequest(`Unsupported file extension: ${ext}`);
   }
 
-  return category;
+  return fileType;
 };
 
-const uploadFile = async (file, assignmentId, requester) => {
-  const assignment = await getAssignmentForRequester(assignmentId, requester);
-  const category = detectCategory(file.originalname);
+const persistUpload = async ({ file, category, assignment, requester }) => {
   const provider = getStorageProvider();
-
   const stored = await provider.upload(file, category);
 
   return Upload.create({
@@ -40,8 +43,52 @@ const uploadFile = async (file, assignmentId, requester) => {
     mimeType: file.mimetype,
     size: file.size,
     uploadedBy: requester.id,
-    assignment: assignment._id,
+    assignment: assignment ? assignment._id : undefined,
   });
+};
+
+// Type 1 — Teaching upload: category is a file type (image/video/document),
+// explicit or auto-detected exactly as before. assignmentId is required and
+// ownership is enforced by the existing, unmodified
+// getAssignmentForRequester (doctors: own assignment only; admin: any).
+const uploadTeachingFile = async (file, category, assignmentId, requester) => {
+  if (!assignmentId) {
+    throw ApiError.badRequest("assignmentId is required for teaching uploads");
+  }
+
+  const assignment = await getAssignmentForRequester(assignmentId, requester);
+
+  return persistUpload({ file, category, assignment, requester });
+};
+
+// Type 2 — System upload: never tied to a DoctorAssignment. Admin only;
+// assignmentId is intentionally never read here even if the client sends
+// one — it has no bearing on a system asset.
+const uploadSystemFile = async (file, category, detectedFileType, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators may upload system assets");
+  }
+
+  const expectedFileType = SYSTEM_CATEGORY_FILE_TYPE[category];
+
+  if (expectedFileType && detectedFileType !== expectedFileType) {
+    throw ApiError.badRequest(`"${category}" uploads must be a ${expectedFileType} file`);
+  }
+
+  return persistUpload({ file, category, assignment: null, requester });
+};
+
+const uploadFile = async (file, { category, assignmentId }, requester) => {
+  const detectedFileType = detectFileType(file.originalname);
+
+  if (category && isSystemCategory(category)) {
+    return uploadSystemFile(file, category, detectedFileType, requester);
+  }
+
+  // No category, or an explicit teaching (file-type) category: teaching
+  // upload. Falls back to the auto-detected type exactly like before system
+  // uploads existed, so every existing caller is unaffected.
+  return uploadTeachingFile(file, category || detectedFileType, assignmentId, requester);
 };
 
 const buildFilter = async (query, requester) => {
