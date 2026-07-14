@@ -24,6 +24,9 @@ import { DASHBOARD_ROLES } from "@/lib/permissions";
 const DashboardPage = lazy(() => import("@/pages/Dashboard/Dashboard"));
 const UsersPage = lazy(() => import("@/pages/UsersPage/UsersPage"));
 const StudentsPage = lazy(() => import("@/pages/StudentsPage/StudentsPage"));
+const MyStudentsPage = lazy(
+  () => import("@/pages/MyStudentsPage/MyStudentsPage"),
+);
 const StagesPage = lazy(() => import("@/pages/StagesPage/StagesPage"));
 const SubjectsPage = lazy(() => import("@/pages/SubjectsPage/SubjectsPage"));
 const DoctorsPage = lazy(() => import("@/pages/DoctorsPage/DoctorsPage"));
@@ -276,6 +279,13 @@ const HandleRoutes = () => {
         name: "المحاولات",
         group: "الأكاديمية",
         initialView: "attempts",
+      },
+      {
+        path: "/my-students",
+        component: MyStudentsPage,
+        icon: GraduationCap,
+        name: "طلابي",
+        group: "الأشخاص",
       },
       {
         path: "/notifications",
