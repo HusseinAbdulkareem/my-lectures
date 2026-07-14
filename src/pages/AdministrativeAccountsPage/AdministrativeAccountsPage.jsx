@@ -5,24 +5,20 @@ import DataPagination from "@/components/DataPagination";
 import DataPanel from "@/components/DataPanel";
 import Error from "@/components/ui-states/Error";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import DoctorsTable from "@/features/doctors/components/DoctorsTable";
-import DoctorsFilters from "@/features/doctors/components/DoctorsFilters";
-import AddDoctorModal from "@/features/doctors/components/AddDoctorModal";
-import EditDoctorModal from "@/features/doctors/components/EditDoctorModal";
-import DoctorDetailsDialog from "@/features/doctors/components/DoctorDetailsDialog";
+import AdministrativeAccountsFilters from "@/features/administrativeAccounts/components/AdministrativeAccountsFilters";
+import AdministrativeAccountsTable from "@/features/administrativeAccounts/components/AdministrativeAccountsTable";
+import AdministrativeAccountDetailsDialog from "@/features/administrativeAccounts/components/AdministrativeAccountDetailsDialog";
+import AddAdministrativeAccountModal from "@/features/administrativeAccounts/components/AddAdministrativeAccountModal";
+import EditAdministrativeAccountModal from "@/features/administrativeAccounts/components/EditAdministrativeAccountModal";
 import { useStageOptions } from "@/hooks/useStageOptions";
 import { useSubjectOptions } from "@/hooks/useSubjectOptions";
-import { usePermissions } from "@/hooks/usePermissions";
-import { PERMISSIONS } from "@/lib/permissions";
-import { getDoctorDisplayName } from "./schema";
-import { useDoctors } from "./useDoctors";
+import { getAdministrativeAccountName } from "./schema";
+import { useAdministrativeAccounts } from "./useAdministrativeAccounts";
 
-export default function DoctorsPage() {
-  const page = useDoctors();
+export default function AdministrativeAccountsPage() {
+  const page = useAdministrativeAccounts();
   const { stages, isLoading: isLoadingStages } = useStageOptions();
   const { subjects, isLoading: isLoadingSubjects } = useSubjectOptions();
-  const { can } = usePermissions();
-  const canManage = can(PERMISSIONS.MANAGE_CONTENT);
   const isLoadingOptions = isLoadingStages || isLoadingSubjects;
 
   if (page.isError) {
@@ -32,9 +28,9 @@ export default function DoctorsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="المدرسون"
+        title="الحسابات الإدارية"
         count={page.totalCount}
-        actionLabel={canManage ? "إضافة مدرس" : undefined}
+        actionLabel="إضافة حساب"
         actionIcon={UserPlus}
         onAction={() => page.setShowAddModal(true)}
       />
@@ -44,15 +40,11 @@ export default function DoctorsPage() {
           <DataToolbar
             searchValue={page.search}
             onSearchChange={page.setSearch}
-            searchPlaceholder="ابحث باسم المدرس..."
+            searchPlaceholder="ابحث بالاسم أو البريد الإلكتروني..."
           >
-            <DoctorsFilters
-              stages={stages}
-              subjects={subjects}
-              stage={page.stage}
-              onStageChange={page.setStage}
-              subject={page.subject}
-              onSubjectChange={page.setSubject}
+            <AdministrativeAccountsFilters
+              role={page.role}
+              onRoleChange={page.setRole}
               status={page.status}
               onStatusChange={page.setStatus}
             />
@@ -66,46 +58,45 @@ export default function DoctorsPage() {
           />
         }
       >
-        <DoctorsTable
-          doctors={page.doctors}
+        <AdministrativeAccountsTable
+          accounts={page.accounts}
           isLoading={page.isLoading}
           sort={page.sort}
           onSort={page.setSortField}
-          onView={page.setViewTarget}
+          onView={page.setDetailTarget}
           onEdit={page.setEditTarget}
           onDelete={page.confirmDelete}
           onToggleActive={page.toggleActive}
-          canManage={canManage}
         />
       </DataPanel>
 
-      <AddDoctorModal
+      <AddAdministrativeAccountModal
         open={page.showAddModal}
         onClose={() => page.setShowAddModal(false)}
-        onAdd={page.addDoctor}
+        onAdd={page.addAccount}
         isSubmitting={page.isAdding}
         stages={stages}
         subjects={subjects}
         isLoadingOptions={isLoadingOptions}
       />
 
-      <EditDoctorModal
+      <EditAdministrativeAccountModal
         open={Boolean(page.editTarget)}
-        doctor={page.editDoctor}
+        account={page.editAccount}
         onClose={() => page.setEditTarget(null)}
-        onSave={page.updateDoctor}
-        isLoading={page.isLoadingEditDoctor}
+        onSave={page.updateAccount}
+        isLoading={page.isLoadingEditAccount}
         isSubmitting={page.isUpdating}
         stages={stages}
         subjects={subjects}
         isLoadingOptions={isLoadingOptions}
       />
 
-      <DoctorDetailsDialog
-        open={Boolean(page.viewTarget)}
-        doctor={page.viewDoctor}
-        isLoading={page.isLoadingViewDoctor}
-        onClose={() => page.setViewTarget(null)}
+      <AdministrativeAccountDetailsDialog
+        open={Boolean(page.detailTarget)}
+        account={page.detailAccount}
+        isLoading={page.isLoadingDetailAccount}
+        onClose={() => page.setDetailTarget(null)}
       />
 
       <ConfirmDialog
@@ -113,16 +104,16 @@ export default function DoctorsPage() {
         title="تأكيد الحذف"
         description={
           <>
-            هل أنت متأكد من حذف المدرس{" "}
+            هل أنت متأكد من حذف الحساب الإداري{" "}
             <span className="font-semibold text-foreground">
-              {getDoctorDisplayName(page.deleteTarget)}
+              {getAdministrativeAccountName(page.deleteTarget)}
             </span>
             ؟ لا يمكن التراجع عن هذا الإجراء.
           </>
         }
         confirmLabel="حذف"
         variant="destructive"
-        onConfirm={page.deleteDoctor}
+        onConfirm={page.deleteAccount}
         onCancel={page.cancelDelete}
         isLoading={page.isDeleting}
       />

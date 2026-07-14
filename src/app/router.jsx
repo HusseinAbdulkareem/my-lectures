@@ -5,7 +5,7 @@ import {
   GraduationCap,
   Layers,
   BookOpen,
-  Stethoscope,
+  UserCog,
   Video,
   ClipboardList,
   CreditCard,
@@ -29,7 +29,9 @@ const MyStudentsPage = lazy(
 );
 const StagesPage = lazy(() => import("@/pages/StagesPage/StagesPage"));
 const SubjectsPage = lazy(() => import("@/pages/SubjectsPage/SubjectsPage"));
-const DoctorsPage = lazy(() => import("@/pages/DoctorsPage/DoctorsPage"));
+const AdministrativeAccountsPage = lazy(
+  () => import("@/pages/AdministrativeAccountsPage/AdministrativeAccountsPage"),
+);
 const LecturesPage = lazy(() => import("@/pages/LecturesPage/LecturesPage"));
 const LectureDetailsPage = lazy(
   () => import("@/pages/LecturesPage/LectureDetailsPage"),
@@ -189,10 +191,10 @@ const HandleRoutes = () => {
         group: "الأشخاص",
       },
       {
-        path: "/doctors",
-        component: DoctorsPage,
-        icon: Stethoscope,
-        name: "المدرسون",
+        path: "/administrative-accounts",
+        component: AdministrativeAccountsPage,
+        icon: UserCog,
+        name: "الحسابات الإدارية",
         group: "الأشخاص",
       },
       {

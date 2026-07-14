@@ -1,14 +1,14 @@
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import FormDialog from "@/components/FormDialog";
-import DoctorFormFields from "./DoctorFormFields";
+import AdministrativeAccountFormFields from "./AdministrativeAccountFormFields";
 import {
-  doctorCreateDefaultValues,
-  getCreateDoctorPayload,
-  validateDoctorAssignments,
-} from "@/pages/DoctorsPage/schema";
+  administrativeAccountCreateDefaultValues,
+  getCreateAdministrativeAccountPayload,
+  validateAdministrativeAccountAssignments,
+} from "@/pages/AdministrativeAccountsPage/schema";
 
-export default function AddDoctorModal({
+export default function AddAdministrativeAccountModal({
   open,
   onClose,
   onAdd,
@@ -27,33 +27,36 @@ export default function AddDoctorModal({
     setError,
     clearErrors,
     formState: { errors },
-  } = useForm({ defaultValues: doctorCreateDefaultValues });
+  } = useForm({ defaultValues: administrativeAccountCreateDefaultValues });
 
   useEffect(() => {
-    if (open) reset(doctorCreateDefaultValues);
+    if (open) reset(administrativeAccountCreateDefaultValues);
   }, [open, reset]);
 
   const onSubmit = (values) => {
-    const assignmentsError = validateDoctorAssignments(values.assignments);
+    const assignmentsError = validateAdministrativeAccountAssignments(
+      values.role,
+      values.assignments,
+    );
     if (assignmentsError !== true) {
       setError("assignments.root", { type: "validate", message: assignmentsError });
       return;
     }
 
-    onAdd(getCreateDoctorPayload(values));
+    onAdd(getCreateAdministrativeAccountPayload(values));
   };
 
   return (
     <FormDialog
       open={open}
       onOpenChange={onClose}
-      title="إضافة مدرس جديد"
+      title="إضافة حساب إداري"
       onSubmit={handleSubmit(onSubmit)}
-      submitLabel="إضافة المدرس"
+      submitLabel="إضافة الحساب"
       isSubmitting={isSubmitting}
       className="max-w-4xl overflow-hidden"
     >
-      <DoctorFormFields
+      <AdministrativeAccountFormFields
         register={register}
         control={control}
         errors={errors}

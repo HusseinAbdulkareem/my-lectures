@@ -2,17 +2,17 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import FormDialog from "@/components/FormDialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import DoctorFormFields from "./DoctorFormFields";
+import AdministrativeAccountFormFields from "./AdministrativeAccountFormFields";
 import {
-  doctorEditDefaultValues,
-  getDoctorEditValues,
-  getUpdateDoctorPayload,
-  validateDoctorAssignments,
-} from "@/pages/DoctorsPage/schema";
+  administrativeAccountEditDefaultValues,
+  getAdministrativeAccountEditValues,
+  getUpdateAdministrativeAccountPayload,
+  validateAdministrativeAccountAssignments,
+} from "@/pages/AdministrativeAccountsPage/schema";
 
-export default function EditDoctorModal({
+export default function EditAdministrativeAccountModal({
   open,
-  doctor,
+  account,
   onClose,
   onSave,
   isLoading,
@@ -31,40 +31,43 @@ export default function EditDoctorModal({
     setError,
     clearErrors,
     formState: { errors },
-  } = useForm({ defaultValues: doctorEditDefaultValues });
+  } = useForm({ defaultValues: administrativeAccountEditDefaultValues });
 
   useEffect(() => {
-    if (doctor) reset(getDoctorEditValues(doctor));
-  }, [doctor, reset]);
+    if (account) reset(getAdministrativeAccountEditValues(account));
+  }, [account, reset]);
 
   const onSubmit = (values) => {
-    const assignmentsError = validateDoctorAssignments(values.assignments);
+    const assignmentsError = validateAdministrativeAccountAssignments(
+      values.role,
+      values.assignments,
+    );
     if (assignmentsError !== true) {
       setError("assignments.root", { type: "validate", message: assignmentsError });
       return;
     }
 
-    onSave(getUpdateDoctorPayload(values));
+    onSave(getUpdateAdministrativeAccountPayload(values));
   };
 
   return (
     <FormDialog
       open={open}
       onOpenChange={onClose}
-      title="تعديل بيانات المدرس"
+      title="تعديل الحساب الإداري"
       onSubmit={handleSubmit(onSubmit)}
-      submitLabel="حفظ التعديلات"
-      isSubmitting={isSubmitting || isLoading}
+      submitLabel="حفظ التغييرات"
+      isSubmitting={isSubmitting}
       className="max-w-4xl overflow-hidden"
     >
-      {isLoading && !doctor ? (
+      {isLoading && !account ? (
         <div className="space-y-4">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-10 w-full" />
         </div>
       ) : (
-        <DoctorFormFields
+        <AdministrativeAccountFormFields
           register={register}
           control={control}
           errors={errors}
@@ -74,6 +77,7 @@ export default function EditDoctorModal({
           stages={stages}
           subjects={subjects}
           isLoadingOptions={isLoadingOptions}
+          roleReadOnly
         />
       )}
     </FormDialog>

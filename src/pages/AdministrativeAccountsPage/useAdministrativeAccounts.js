@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAxios } from "@/lib/axios";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { getAdministrativeAccountId } from "./schema";
 
 const PAGE_SIZE = 10;
 const ALL = "all";
@@ -23,19 +24,18 @@ const requireSuccess = (body) => {
   return body;
 };
 
-export function useDoctors() {
+export function useAdministrativeAccounts() {
   const api = useAxios();
   const queryClient = useQueryClient();
 
   const [search, setSearchRaw] = useState("");
-  const [stage, setStageRaw] = useState(ALL);
-  const [subject, setSubjectRaw] = useState(ALL);
+  const [role, setRoleRaw] = useState(ALL);
   const [status, setStatusRaw] = useState(ALL);
   const [sort, setSort] = useState({ field: "createdAt", direction: "desc" });
   const [page, setPage] = useState(1);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
-  const [viewTarget, setViewTarget] = useState(null);
+  const [detailTarget, setDetailTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const debouncedSearch = useDebouncedValue(search, 400);
@@ -43,8 +43,7 @@ export function useDoctors() {
     page,
     limit: PAGE_SIZE,
     search: debouncedSearch || undefined,
-    stage: stage === ALL ? undefined : stage,
-    subject: subject === ALL ? undefined : subject,
+    role: role === ALL ? undefined : role,
     isActive: BOOLEAN_FILTER[status],
     sort: buildSort(sort),
   };
@@ -53,12 +52,8 @@ export function useDoctors() {
     setSearchRaw(value);
     setPage(1);
   };
-  const setStage = (value) => {
-    setStageRaw(value);
-    setPage(1);
-  };
-  const setSubject = (value) => {
-    setSubjectRaw(value);
+  const setRole = (value) => {
+    setRoleRaw(value);
     setPage(1);
   };
   const setStatus = (value) => {
@@ -75,87 +70,93 @@ export function useDoctors() {
   };
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["doctors", queryParams],
+    queryKey: ["administrative-accounts", queryParams],
     queryFn: async () => {
-      const response = await api.get("/doctors", { params: queryParams });
+      const response = await api.get("/administrative-accounts", { params: queryParams });
       const body = requireSuccess(response.data);
       return { data: body.data, meta: body.meta };
     },
     placeholderData: (previous) => previous,
   });
 
-  const { data: editDoctor, isLoading: isLoadingEditDoctor } = useQuery({
-    queryKey: ["doctors", "details", editTarget?._id],
+  const editId = getAdministrativeAccountId(editTarget);
+  const detailId = getAdministrativeAccountId(detailTarget);
+
+  const { data: editAccount, isLoading: isLoadingEditAccount } = useQuery({
+    queryKey: ["administrative-accounts", "details", editId],
     queryFn: async () => {
-      const response = await api.get(`/doctors/${editTarget._id}`);
+      const response = await api.get(`/administrative-accounts/${editId}`);
       return requireSuccess(response.data).data;
     },
-    enabled: Boolean(editTarget?._id),
+    enabled: Boolean(editId),
   });
 
-  const { data: viewDoctor, isLoading: isLoadingViewDoctor } = useQuery({
-    queryKey: ["doctors", "details", viewTarget?._id],
+  const { data: detailAccount, isLoading: isLoadingDetailAccount } = useQuery({
+    queryKey: ["administrative-accounts", "details", detailId],
     queryFn: async () => {
-      const response = await api.get(`/doctors/${viewTarget._id}`);
+      const response = await api.get(`/administrative-accounts/${detailId}`);
       return requireSuccess(response.data).data;
     },
-    enabled: Boolean(viewTarget?._id),
+    enabled: Boolean(detailId),
   });
 
-  const { mutate: addDoctor, isPending: isAdding } = useMutation({
+  const { mutate: addAccount, isPending: isAdding } = useMutation({
     mutationFn: async (body) => {
-      const response = await api.post("/doctors", body);
+      const response = await api.post("/administrative-accounts", body);
       return requireSuccess(response.data).data;
     },
     onSuccess: () => {
-      toast.success("تمت إضافة المدرس بنجاح");
+      toast.success("تمت إضافة الحساب الإداري بنجاح");
       setShowAddModal(false);
-      queryClient.invalidateQueries({ queryKey: ["doctors"] });
+      queryClient.invalidateQueries({ queryKey: ["administrative-accounts"] });
     },
     onError: (mutationError) => toast.error(getBackendMessage(mutationError)),
   });
 
-  const { mutate: updateDoctor, isPending: isUpdating } = useMutation({
+  const { mutate: updateAccount, isPending: isUpdating } = useMutation({
     mutationFn: async (body) => {
-      const response = await api.patch(`/doctors/${editTarget._id}`, body);
+      const response = await api.patch(`/administrative-accounts/${editId}`, body);
       return requireSuccess(response.data).data;
     },
     onSuccess: () => {
-      toast.success("تم تحديث بيانات المدرس بنجاح");
+      toast.success("تم تحديث الحساب الإداري بنجاح");
       setEditTarget(null);
-      queryClient.invalidateQueries({ queryKey: ["doctors"] });
+      queryClient.invalidateQueries({ queryKey: ["administrative-accounts"] });
     },
     onError: (mutationError) => toast.error(getBackendMessage(mutationError)),
   });
 
-  const { mutate: deleteDoctor, isPending: isDeleting } = useMutation({
+  const { mutate: deleteAccount, isPending: isDeleting } = useMutation({
     mutationFn: async () => {
-      const response = await api.delete(`/doctors/${deleteTarget._id}`);
+      const id = getAdministrativeAccountId(deleteTarget);
+      const response = await api.delete(`/administrative-accounts/${id}`);
       return requireSuccess(response.data).data;
     },
     onSuccess: () => {
-      toast.success("تم حذف المدرس بنجاح");
+      toast.success("تم حذف الحساب الإداري بنجاح");
       setDeleteTarget(null);
-      queryClient.invalidateQueries({ queryKey: ["doctors"] });
+      queryClient.invalidateQueries({ queryKey: ["administrative-accounts"] });
     },
     onError: (mutationError) => toast.error(getBackendMessage(mutationError)),
   });
 
-  const { mutate: toggleDoctor } = useMutation({
-    mutationFn: async ({ id, body }) => {
-      const response = await api.patch(`/doctors/${id}`, body);
+  const { mutate: toggleAccount } = useMutation({
+    mutationFn: async ({ id, isActive }) => {
+      const response = await api.patch(`/administrative-accounts/${id}`, { isActive });
       return requireSuccess(response.data).data;
     },
-    onMutate: async ({ id, body }) => {
-      await queryClient.cancelQueries({ queryKey: ["doctors"] });
-      const previous = queryClient.getQueriesData({ queryKey: ["doctors"] });
+    onMutate: async ({ id, isActive }) => {
+      await queryClient.cancelQueries({ queryKey: ["administrative-accounts"] });
+      const previous = queryClient.getQueriesData({ queryKey: ["administrative-accounts"] });
 
-      queryClient.setQueriesData({ queryKey: ["doctors"] }, (old) => {
-        if (!old?.data || !Array.isArray(old.data)) return old;
+      queryClient.setQueriesData({ queryKey: ["administrative-accounts"] }, (old) => {
+        if (!Array.isArray(old?.data)) return old;
         return {
           ...old,
-          data: old.data.map((doctor) =>
-            doctor._id === id ? { ...doctor, ...body } : doctor,
+          data: old.data.map((account) =>
+            getAdministrativeAccountId(account) === id
+              ? { ...account, isActive, status: isActive ? "active" : "inactive" }
+              : account,
           ),
         };
       });
@@ -166,11 +167,11 @@ export function useDoctors() {
       context?.previous?.forEach(([key, value]) => queryClient.setQueryData(key, value));
       toast.error(getBackendMessage(mutationError));
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["doctors"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["administrative-accounts"] }),
   });
 
   return {
-    doctors: data?.data ?? [],
+    accounts: data?.data ?? [],
     totalCount: data?.meta?.totalResults ?? 0,
     totalPages: data?.meta?.totalPages || 1,
     isLoading,
@@ -179,10 +180,8 @@ export function useDoctors() {
     refetch,
     search,
     setSearch,
-    stage,
-    setStage,
-    subject,
-    setSubject,
+    role,
+    setRole,
     status,
     setStatus,
     sort,
@@ -191,24 +190,27 @@ export function useDoctors() {
     setPage,
     showAddModal,
     setShowAddModal,
-    addDoctor,
+    addAccount,
     isAdding,
     editTarget,
-    editDoctor: editDoctor || editTarget,
-    isLoadingEditDoctor,
+    editAccount: editAccount || editTarget,
+    isLoadingEditAccount,
     setEditTarget,
-    updateDoctor,
+    updateAccount,
     isUpdating,
-    viewTarget,
-    viewDoctor: viewDoctor || viewTarget,
-    isLoadingViewDoctor,
-    setViewTarget,
+    detailTarget,
+    detailAccount: detailAccount || detailTarget,
+    isLoadingDetailAccount,
+    setDetailTarget,
     deleteTarget,
     confirmDelete: setDeleteTarget,
     cancelDelete: () => setDeleteTarget(null),
-    deleteDoctor,
+    deleteAccount,
     isDeleting,
-    toggleActive: (doctor) =>
-      toggleDoctor({ id: doctor._id, body: { isActive: !doctor.isActive } }),
+    toggleActive: (account) =>
+      toggleAccount({
+        id: getAdministrativeAccountId(account),
+        isActive: !account.isActive,
+      }),
   };
 }
