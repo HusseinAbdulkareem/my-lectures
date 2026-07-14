@@ -16,7 +16,10 @@ const router = Router();
  * @swagger
  * /auth/register:
  *   post:
- *     summary: Register a new user
+ *     summary: >
+ *       Self-registration for students only (Dashboard never creates students).
+ *       Creates the User, the linked Student profile, and the Student->Stage
+ *       link atomically in one transaction — all three succeed or none do.
  *     tags: [Auth]
  *     requestBody:
  *       required: true
@@ -24,7 +27,7 @@ const router = Router();
  *         application/json:
  *           schema:
  *             type: object
- *             required: [name, email, password]
+ *             required: [name, email, password, stageId]
  *             properties:
  *               name:
  *                 type: string
@@ -32,9 +35,14 @@ const router = Router();
  *                 type: string
  *               password:
  *                 type: string
+ *               stageId:
+ *                 type: string
+ *                 description: Must reference an active, visible, non-deleted Stage.
  *     responses:
  *       201:
  *         description: Registration successful
+ *       400:
+ *         description: Stage does not exist, is inactive, or is not visible
  *       409:
  *         description: A user with this email already exists
  */

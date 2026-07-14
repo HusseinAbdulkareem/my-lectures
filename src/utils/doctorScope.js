@@ -2,6 +2,7 @@ const Doctor = require("../modules/doctors/doctor.model");
 const DoctorAssignment = require("../modules/doctors/doctorAssignment.model");
 const Lecture = require("../modules/lectures/lecture.model");
 const Quiz = require("../modules/quizzes/quiz.model");
+const Attempt = require("../modules/attempts/attempt.model");
 const ApiError = require("./ApiError");
 
 const isAdmin = (requester) => requester.role === "admin";
@@ -33,4 +34,20 @@ const getOwnQuizIds = async (doctorId) => {
   return Quiz.find({ lecture: { $in: lectureIds }, isDeleted: false }).distinct("_id");
 };
 
-module.exports = { isAdmin, isDoctor, getOwnDoctorId, getOwnAssignmentIds, getOwnLectureIds, getOwnQuizIds };
+// Ownership chain: DoctorAssignment -> Lectures -> Quizzes -> Attempts -> Student.
+// A doctor "owns" a student only through an actual Attempt on one of their own
+// quizzes; no direct doctor-student relation exists. No attempts -> no students.
+const getOwnStudentIds = async (doctorId) => {
+  const quizIds = await getOwnQuizIds(doctorId);
+  return Attempt.find({ quiz: { $in: quizIds }, isDeleted: false }).distinct("student");
+};
+
+module.exports = {
+  isAdmin,
+  isDoctor,
+  getOwnDoctorId,
+  getOwnAssignmentIds,
+  getOwnLectureIds,
+  getOwnQuizIds,
+  getOwnStudentIds,
+};

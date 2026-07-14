@@ -13,10 +13,12 @@ const router = Router();
  * @swagger
  * /stages:
  *   get:
- *     summary: List stages
+ *     summary: >
+ *       List stages. Public (no token required) so the mobile app can offer a
+ *       stage picker before registration; anonymous and student callers only
+ *       ever receive active, visible, non-deleted stages. An authenticated
+ *       admin/doctor token additionally sees inactive/hidden stages.
  *     tags: [Stages]
- *     security:
- *       - bearerAuth: []
  *     parameters:
  *       - in: query
  *         name: page
@@ -73,8 +75,7 @@ const router = Router();
  */
 router.get(
   "/",
-  authenticate,
-  can(PERMISSIONS.VIEW_CONTENT),
+  authenticate.optional,
   validate(stageValidation.list),
   stageController.getStages
 );
@@ -90,10 +91,8 @@ router.post(
  * @swagger
  * /stages/{id}:
  *   get:
- *     summary: Get a stage by ID
+ *     summary: Get a stage by ID. Public; same visibility rules as the list endpoint.
  *     tags: [Stages]
- *     security:
- *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -158,8 +157,7 @@ router.post(
  */
 router.get(
   "/:id",
-  authenticate,
-  can(PERMISSIONS.VIEW_CONTENT),
+  authenticate.optional,
   validate(stageValidation.getById),
   stageController.getStage
 );

@@ -2,20 +2,14 @@ const catchAsync = require("../../utils/catchAsync");
 const ApiResponse = require("../../utils/ApiResponse");
 const studentService = require("./student.service");
 
-const createStudent = catchAsync(async (req, res) => {
-  const student = await studentService.createStudent(req.body, req.user.id);
-
-  return new ApiResponse(201, student, "Student created successfully").send(res);
-});
-
 const getStudents = catchAsync(async (req, res) => {
-  const { results, meta } = await studentService.listStudents(req.query);
+  const { results, meta } = await studentService.listStudents(req.query, req.user);
 
   return new ApiResponse(200, results, "Students retrieved successfully", meta).send(res);
 });
 
 const getStudent = catchAsync(async (req, res) => {
-  const student = await studentService.getStudentById(req.params.id);
+  const student = await studentService.getStudentById(req.params.id, req.user);
 
   return new ApiResponse(200, student, "Student retrieved successfully").send(res);
 });
@@ -32,4 +26,10 @@ const deleteStudent = catchAsync(async (req, res) => {
   return new ApiResponse(200, null, "Student deleted successfully").send(res);
 });
 
-module.exports = { createStudent, getStudents, getStudent, updateStudent, deleteStudent };
+const restoreStudent = catchAsync(async (req, res) => {
+  const student = await studentService.restoreStudent(req.params.id, req.user.id);
+
+  return new ApiResponse(200, student, "Student restored successfully").send(res);
+});
+
+module.exports = { getStudents, getStudent, updateStudent, deleteStudent, restoreStudent };

@@ -4,17 +4,6 @@ const { bilingualJoiSchema } = require("../../utils/bilingualField");
 
 const id = Joi.string().hex().length(24);
 
-const create = {
-  body: Joi.object({
-    user: id.required(),
-    name: bilingualJoiSchema(true).required(),
-    description: bilingualJoiSchema(false),
-    stage: id.required(),
-    isActive: Joi.boolean(),
-    isVisible: Joi.boolean(),
-  }),
-};
-
 const update = {
   params: Joi.object({ id: id.required() }),
   body: Joi.object({
@@ -42,4 +31,4 @@ const list = {
   }),
 };
 
-module.exports = { create, update, getById, remove: getById, list };
+module.exports = { update, getById, remove: getById, restore: getById, list };

@@ -1,7 +1,7 @@
 const { Router } = require("express");
 
 const authenticate = require("../../middleware/auth");
-const { can } = require("../../middleware/roles");
+const { authorize, can } = require("../../middleware/roles");
 const validate = require("../../middleware/validate");
 const { PERMISSIONS } = require("../auth/role.constants");
 const studentValidation = require("./student.validation");
@@ -13,7 +13,12 @@ const router = Router();
  * @swagger
  * /students:
  *   get:
- *     summary: List students
+ *     summary: >
+ *       List students. Admins see every student. Doctors only see students
+ *       reachable through their own ownership chain (DoctorAssignment ->
+ *       Lectures -> Quizzes -> Attempts -> Student) — never the full roster.
+ *       Students are never created here; they self-register via
+ *       POST /auth/register.
  *     tags: [Students]
  *     security:
  *       - bearerAuth: []
@@ -43,47 +48,6 @@ const router = Router();
  *     responses:
  *       200:
  *         description: Students retrieved successfully
- *   post:
- *     summary: Create a student
- *     tags: [Students]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [user, name, stage]
- *             properties:
- *               user:
- *                 type: string
- *                 description: >
- *                   ID of the User account this profile belongs to. Must have the
- *                   "student" role and must not already be linked to another
- *                   student profile.
- *               name:
- *                 type: object
- *                 properties:
- *                   ar: { type: string }
- *                   en: { type: string }
- *               description:
- *                 type: object
- *                 properties:
- *                   ar: { type: string }
- *                   en: { type: string }
- *               stage:
- *                 type: string
- *                 description: Stage ID
- *     responses:
- *       201:
- *         description: Student created successfully
- *       400:
- *         description: Linked user not found, or the user does not have the student role
- *       403:
- *         description: Forbidden
- *       409:
- *         description: This user is already linked to a student profile
  */
 router.get(
   "/",
@@ -92,19 +56,12 @@ router.get(
   validate(studentValidation.list),
   studentController.getStudents
 );
-router.post(
-  "/",
-  authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
-  validate(studentValidation.create),
-  studentController.createStudent
-);
 
 /**
  * @swagger
  * /students/{id}:
  *   get:
- *     summary: Get a student by ID
+ *     summary: Get a student by ID, including stage, user, attempts, and subscription (null if none)
  *     tags: [Students]
  *     security:
  *       - bearerAuth: []
@@ -117,9 +74,9 @@ router.post(
  *       200:
  *         description: Student retrieved successfully
  *       404:
- *         description: Student not found
+ *         description: Student not found (or, for a doctor, not within their ownership scope)
  *   patch:
- *     summary: Update a student
+ *     summary: Update a student. Admin only.
  *     tags: [Students]
  *     security:
  *       - bearerAuth: []
@@ -152,10 +109,12 @@ router.post(
  *     responses:
  *       200:
  *         description: Student updated successfully
+ *       403:
+ *         description: Forbidden (admin only)
  *       404:
  *         description: Student not found
  *   delete:
- *     summary: Soft delete a student
+ *     summary: Soft delete a student. Admin only.
  *     tags: [Students]
  *     security:
  *       - bearerAuth: []
@@ -167,6 +126,8 @@ router.post(
  *     responses:
  *       200:
  *         description: Student deleted successfully
+ *       403:
+ *         description: Forbidden (admin only)
  *       404:
  *         description: Student not found
  */
@@ -180,16 +141,45 @@ router.get(
 router.patch(
   "/:id",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(studentValidation.update),
   studentController.updateStudent
 );
 router.delete(
   "/:id",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(studentValidation.remove),
   studentController.deleteStudent
+);
+
+/**
+ * @swagger
+ * /students/{id}/restore:
+ *   patch:
+ *     summary: Restore a soft-deleted student. Admin only.
+ *     tags: [Students]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Student restored successfully
+ *       403:
+ *         description: Forbidden (admin only)
+ *       404:
+ *         description: Deleted student not found
+ */
+router.patch(
+  "/:id/restore",
+  authenticate,
+  authorize("admin"),
+  validate(studentValidation.restore),
+  studentController.restoreStudent
 );
 
 module.exports = router;

@@ -3,9 +3,9 @@ const ApiResponse = require("../../utils/ApiResponse");
 const authService = require("./auth.service");
 
 const register = catchAsync(async (req, res) => {
-  const { user, tokens } = await authService.register(req.body);
+  const { user, student, tokens } = await authService.register(req.body);
 
-  return new ApiResponse(201, { user, ...tokens }, "Registration successful").send(res);
+  return new ApiResponse(201, { user, student, ...tokens }, "Registration successful").send(res);
 });
 
 const login = catchAsync(async (req, res) => {
