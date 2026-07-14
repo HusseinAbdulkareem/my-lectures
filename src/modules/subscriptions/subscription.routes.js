@@ -1,7 +1,7 @@
 const { Router } = require("express");
 
 const authenticate = require("../../middleware/auth");
-const { can } = require("../../middleware/roles");
+const { can, authorize } = require("../../middleware/roles");
 const validate = require("../../middleware/validate");
 const { PERMISSIONS } = require("../auth/role.constants");
 const subscriptionValidation = require("./subscription.validation");
@@ -102,7 +102,7 @@ router.get(
 router.post(
   "/",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(subscriptionValidation.create),
   subscriptionController.createSubscription
 );
@@ -126,7 +126,10 @@ router.post(
  *       404:
  *         description: Subscription not found
  *   patch:
- *     summary: Update a subscription plan
+ *     summary: >
+ *       Update a subscription plan. image, color, and badge accept explicit
+ *       null to clear the stored value — omitting a field leaves it
+ *       unchanged.
  *     tags: [Subscriptions]
  *     security:
  *       - bearerAuth: []
@@ -172,14 +175,14 @@ router.get(
 router.patch(
   "/:id",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(subscriptionValidation.update),
   subscriptionController.updateSubscription
 );
 router.delete(
   "/:id",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(subscriptionValidation.remove),
   subscriptionController.deleteSubscription
 );

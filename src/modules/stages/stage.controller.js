@@ -3,7 +3,7 @@ const ApiResponse = require("../../utils/ApiResponse");
 const stageService = require("./stage.service");
 
 const createStage = catchAsync(async (req, res) => {
-  const stage = await stageService.createStage(req.body, req.user.id);
+  const stage = await stageService.createStage(req.body, req.user);
 
   return new ApiResponse(201, stage, "Stage created successfully").send(res);
 });
@@ -21,13 +21,13 @@ const getStage = catchAsync(async (req, res) => {
 });
 
 const updateStage = catchAsync(async (req, res) => {
-  const stage = await stageService.updateStage(req.params.id, req.body, req.user.id);
+  const stage = await stageService.updateStage(req.params.id, req.body, req.user);
 
   return new ApiResponse(200, stage, "Stage updated successfully").send(res);
 });
 
 const deleteStage = catchAsync(async (req, res) => {
-  await stageService.deleteStage(req.params.id, req.user.id);
+  await stageService.deleteStage(req.params.id, req.user);
 
   return new ApiResponse(200, null, "Stage deleted successfully").send(res);
 });

@@ -24,4 +24,10 @@ const studentSchema = new mongoose.Schema({
 
 studentSchema.plugin(auditPlugin);
 
+// Every doctor-scoped and admin-filtered student list/lookup queries by
+// stage (see student.service.js, studentScope.js) — without this, that's a
+// full collection scan on what is typically the largest collection in the
+// system (every student is also a User row).
+studentSchema.index({ stage: 1 });
+
 module.exports = mongoose.model("Student", studentSchema);

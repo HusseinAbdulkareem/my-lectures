@@ -9,8 +9,7 @@ const startAttempt = catchAsync(async (req, res) => {
 });
 
 const submitAttempt = catchAsync(async (req, res) => {
-  await attemptService.submitAttempt(req.params.id, req.user.id, req.body.answers);
-  const result = await attemptService.getAttemptResult(req.params.id, req.user);
+  const result = await attemptService.submitAttempt(req.params.id, req.user.id, req.body.answers);
 
   return new ApiResponse(200, result, "Attempt submitted successfully").send(res);
 });

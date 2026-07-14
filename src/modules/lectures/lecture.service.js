@@ -7,16 +7,25 @@ const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { isDoctor, getOwnDoctorId, getOwnAssignmentIds } = require("../../utils/doctorScope");
 const { assignmentPopulate, getAssignmentForRequester } = require("../doctors/doctorAssignment.service");
-const { applyStudentVisibility } = require("../../utils/contentAccess");
+const { isStudent, applyStudentVisibility } = require("../../utils/contentAccess");
+const studentScope = require("../../utils/studentScope");
 const { SEARCHABLE_FIELDS } = require("./lecture.constants");
 
 const POPULATE_FIELDS = [{ path: "assignment", populate: assignmentPopulate }];
 const FLAG_FILTERS = ["isFree", "isPremium", "isPublished", "isActive", "isVisible"];
 
-const buildFilter = async (query) => {
+// A student's `stage` query param (or any assignmentId outside their own
+// stage) is never honored — their own enrolled stage always wins. subject/
+// doctor may still narrow within that stage.
+const buildFilter = async (query, requester) => {
   const filter = { isDeleted: false };
 
-  if (query.assignmentId !== undefined) {
+  if (isStudent(requester)) {
+    const assignmentFilter = {};
+    if (query.subject !== undefined) assignmentFilter.subject = query.subject;
+    if (query.doctor !== undefined) assignmentFilter.doctor = query.doctor;
+    filter.assignment = { $in: await studentScope.getOwnAssignmentIds(requester, assignmentFilter) };
+  } else if (query.assignmentId !== undefined) {
     filter.assignment = query.assignmentId;
   } else if (query.stage !== undefined || query.subject !== undefined || query.doctor !== undefined) {
     const assignmentFilter = {};
@@ -40,7 +49,7 @@ const buildFilter = async (query) => {
 const listLectures = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
   const sort = buildSortQuery(query.sort, "order");
-  const filter = await buildFilter(query);
+  const filter = await buildFilter(query, requester);
 
   // Never trust a `doctor` query param from a doctor caller — always derive
   // ownership from the authenticated user, overriding anything requested.
@@ -85,6 +94,13 @@ const getLectureById = async (id, requester) => {
 
     if (!lecture.assignment?.doctor || String(lecture.assignment.doctor._id) !== String(ownDoctorId)) {
       throw ApiError.forbidden("You do not have access to this lecture");
+    }
+  } else if (isStudent(requester)) {
+    const ownStageId = await studentScope.getOwnStageId(requester);
+    const lectureStageId = lecture.assignment?.stage?._id || lecture.assignment?.stage;
+
+    if (!lectureStageId || String(lectureStageId) !== String(ownStageId)) {
+      throw ApiError.notFound("Lecture not found");
     }
   }
 

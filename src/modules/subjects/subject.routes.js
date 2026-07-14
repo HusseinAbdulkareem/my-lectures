@@ -1,7 +1,7 @@
 const { Router } = require("express");
 
 const authenticate = require("../../middleware/auth");
-const { can } = require("../../middleware/roles");
+const { can, authorize } = require("../../middleware/roles");
 const validate = require("../../middleware/validate");
 const { PERMISSIONS } = require("../auth/role.constants");
 const subjectValidation = require("./subject.validation");
@@ -85,7 +85,7 @@ router.get(
 router.post(
   "/",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(subjectValidation.create),
   subjectController.createSubject
 );
@@ -170,14 +170,14 @@ router.get(
 router.patch(
   "/:id",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(subjectValidation.update),
   subjectController.updateSubject
 );
 router.delete(
   "/:id",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(subjectValidation.remove),
   subjectController.deleteSubject
 );

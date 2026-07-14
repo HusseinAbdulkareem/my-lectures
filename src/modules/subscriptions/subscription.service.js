@@ -5,6 +5,7 @@ const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { applyStudentVisibility } = require("../../utils/contentAccess");
+const { isAdmin } = require("../../utils/doctorScope");
 const { SEARCHABLE_FIELDS } = require("./subscription.constants");
 
 const buildFilter = (query) => {
@@ -49,14 +50,26 @@ const getSubscriptionById = async (id, requester) => {
   return subscription;
 };
 
-const createSubscription = async (data, userId) => {
-  return Subscription.create({ ...data, createdBy: userId, updatedBy: userId });
+// Subscription plans are platform-wide pricing/business data, not a
+// doctor's own content — admin only. Enforced here in addition to the route
+// guard (authorize("admin")) so this holds even if a route is ever
+// re-wired to a shared permission.
+const createSubscription = async (data, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can create subscription plans");
+  }
+
+  return Subscription.create({ ...data, createdBy: requester.id, updatedBy: requester.id });
 };
 
-const updateSubscription = async (id, data, userId) => {
+const updateSubscription = async (id, data, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can update subscription plans");
+  }
+
   const subscription = await Subscription.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { ...data, updatedBy: userId },
+    { ...data, updatedBy: requester.id },
     { returnDocument: "after", runValidators: true }
   );
 
@@ -67,12 +80,16 @@ const updateSubscription = async (id, data, userId) => {
   return subscription;
 };
 
-const deleteSubscription = async (id, userId) => {
+const deleteSubscription = async (id, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can delete subscription plans");
+  }
+
   // Soft delete only — subscriptions must never be hard-removed, even when
   // globally hidden via the showSubscriptions feature flag (see Settings).
   const subscription = await Subscription.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { isDeleted: true, deletedAt: new Date(), updatedBy: userId },
+    { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
     { returnDocument: "after" }
   );
 

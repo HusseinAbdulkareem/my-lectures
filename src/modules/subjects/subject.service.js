@@ -5,6 +5,7 @@ const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { applyStudentVisibility } = require("../../utils/contentAccess");
+const { isAdmin } = require("../../utils/doctorScope");
 const { SEARCHABLE_FIELDS } = require("./subject.constants");
 
 const buildFilter = (query) => {
@@ -55,14 +56,26 @@ const getSubjectById = async (id, requester) => {
   return subject;
 };
 
-const createSubject = async (data, userId) => {
-  return Subject.create({ ...data, createdBy: userId, updatedBy: userId });
+// Subjects are platform-wide curriculum structure, not a doctor's own
+// content — admin only. Enforced here in addition to the route guard
+// (authorize("admin")) so this holds even if a route is ever re-wired to a
+// shared permission.
+const createSubject = async (data, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can create subjects");
+  }
+
+  return Subject.create({ ...data, createdBy: requester.id, updatedBy: requester.id });
 };
 
-const updateSubject = async (id, data, userId) => {
+const updateSubject = async (id, data, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can update subjects");
+  }
+
   const subject = await Subject.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { ...data, updatedBy: userId },
+    { ...data, updatedBy: requester.id },
     { returnDocument: "after", runValidators: true }
   );
 
@@ -73,10 +86,14 @@ const updateSubject = async (id, data, userId) => {
   return subject;
 };
 
-const deleteSubject = async (id, userId) => {
+const deleteSubject = async (id, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can delete subjects");
+  }
+
   const subject = await Subject.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { isDeleted: true, deletedAt: new Date(), updatedBy: userId },
+    { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
     { returnDocument: "after" }
   );
 

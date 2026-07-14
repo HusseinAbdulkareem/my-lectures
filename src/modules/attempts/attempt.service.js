@@ -24,6 +24,8 @@ const getOwnStudentProfile = async (userId) => {
   return student;
 };
 
+const MAX_START_RETRIES = 5;
+
 const startAttempt = async (quizId, userId) => {
   const quiz = await Quiz.findOne({
     _id: quizId,
@@ -31,7 +33,7 @@ const startAttempt = async (quizId, userId) => {
     isActive: true,
     isVisible: true,
     isPublished: true,
-  });
+  }).populate({ path: "lecture", select: "assignment", populate: { path: "assignment", select: "stage" } });
 
   if (!quiz) {
     throw ApiError.notFound("Quiz not found");
@@ -49,24 +51,56 @@ const startAttempt = async (quizId, userId) => {
 
   const studentProfile = await getOwnStudentProfile(userId);
 
-  const previousAttempts = await Attempt.countDocuments({ quiz: quizId, student: studentProfile._id });
+  // A student may only attempt quizzes belonging to their own enrolled
+  // stage, even if the quiz is otherwise published/active/visible.
+  const quizStageId = quiz.lecture?.assignment?.stage;
 
-  if (quiz.maxAttempts && previousAttempts >= quiz.maxAttempts) {
-    throw ApiError.badRequest("Maximum number of attempts reached for this quiz");
+  if (!quizStageId || String(quizStageId) !== String(studentProfile.stage)) {
+    throw ApiError.notFound("Quiz not found");
   }
 
-  return Attempt.create({
-    student: studentProfile._id,
-    quiz: quizId,
-    attemptNumber: previousAttempts + 1,
-    startedAt: now,
-    createdBy: userId,
-    updatedBy: userId,
-  });
+  // Atomic against concurrent start-attempt races: the unique index on
+  // {student, quiz, attemptNumber} (attempt.model.js) guarantees two
+  // concurrent requests can never be persisted with the same attemptNumber,
+  // and re-reading the count on every retry (rather than trusting the first
+  // read) guarantees maxAttempts can never be exceeded either — a request
+  // that loses the race simply recomputes the count, which now reflects the
+  // winner's insert, and re-checks the limit against that fresh value.
+  for (let retry = 0; retry < MAX_START_RETRIES; retry += 1) {
+    const previousAttempts = await Attempt.countDocuments({ quiz: quizId, student: studentProfile._id });
+
+    if (quiz.maxAttempts && previousAttempts >= quiz.maxAttempts) {
+      throw ApiError.badRequest("Maximum number of attempts reached for this quiz");
+    }
+
+    try {
+      return await Attempt.create({
+        student: studentProfile._id,
+        quiz: quizId,
+        attemptNumber: previousAttempts + 1,
+        startedAt: now,
+        createdBy: userId,
+        updatedBy: userId,
+      });
+    } catch (err) {
+      const isDuplicateAttemptNumber = err?.code === 11000;
+
+      if (!isDuplicateAttemptNumber || retry === MAX_START_RETRIES - 1) {
+        throw err;
+      }
+      // Another concurrent request took this attemptNumber first — loop
+      // around and retry with a freshly-read count.
+    }
+  }
+
+  throw ApiError.conflict("Could not start this attempt due to a concurrent request — please try again");
 };
 
 const submitAttempt = async (attemptId, userId, submittedAnswers) => {
-  const attempt = await Attempt.findOne({ _id: attemptId, isDeleted: false });
+  // Populated up front (rather than left as a bare ObjectId) so the response
+  // built at the end of this function matches getAttemptResult's shape
+  // exactly, without a second full re-fetch of the attempt.
+  const attempt = await Attempt.findOne({ _id: attemptId, isDeleted: false }).populate(STUDENT_POPULATE);
 
   if (!attempt) {
     throw ApiError.notFound("Attempt not found");
@@ -74,7 +108,7 @@ const submitAttempt = async (attemptId, userId, submittedAnswers) => {
 
   const studentProfile = await getOwnStudentProfile(userId);
 
-  if (attempt.student.toString() !== studentProfile._id.toString()) {
+  if (String(attempt.student._id) !== String(studentProfile._id)) {
     throw ApiError.forbidden("You do not have access to this attempt");
   }
 
@@ -118,7 +152,34 @@ const submitAttempt = async (attemptId, userId, submittedAnswers) => {
 
   await attempt.save();
 
-  return attempt;
+  // Builds the exact same response shape as getAttemptResult's
+  // manager=false/owner=true path — the only path reachable here, since the
+  // caller is always the submitting student — without a second full
+  // re-fetch of the attempt or a second Question query.
+  if (!quiz.showResultImmediately) {
+    return {
+      _id: attempt._id,
+      quiz: quiz._id,
+      student: attempt.student,
+      attemptNumber: attempt.attemptNumber,
+      finishedAt: attempt.finishedAt,
+      status: "submitted",
+    };
+  }
+
+  return {
+    _id: attempt._id,
+    quiz: quiz._id,
+    student: attempt.student,
+    attemptNumber: attempt.attemptNumber,
+    score: attempt.score,
+    percentage: attempt.percentage,
+    passed: attempt.passed,
+    startedAt: attempt.startedAt,
+    finishedAt: attempt.finishedAt,
+    duration: attempt.duration,
+    answers: attempt.answers.map((answer) => buildAnswerDetail(answer, questionMap, quiz.showCorrectAnswers)),
+  };
 };
 
 const buildAnswerDetail = (attemptAnswer, questionMap, revealCorrectAnswers) => {

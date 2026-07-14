@@ -8,39 +8,72 @@ const Stage = require("../stages/stage.model");
 const Role = require("./role.model");
 const RefreshToken = require("./auth.model");
 const ApiError = require("../../utils/ApiError");
+const { PLATFORMS } = require("./auth.constants");
+
+// ---------------------------------------------------------------------------
+// Session architecture
+// ---------------------------------------------------------------------------
+// Dashboard and mobile logins are entirely separate session types, tracked
+// on the same RefreshToken model via `platform`:
+//
+// - Dashboard: refresh token lives JWT_DASHBOARD_REFRESH_EXPIRES_HOURS
+//   (24h default). Disable/delete/password-change/logout invalidate every
+//   dashboard session *immediately* — not at next token expiry — because
+//   `authenticate` re-checks the account's live isActive/existence and
+//   dashboardSessionVersion on every single request (see middleware/auth.js).
+// - Mobile: refresh token lives JWT_MOBILE_REFRESH_EXPIRES_DAYS (365h
+//   default) and is rotated + pushed forward on every silent refresh, so a
+//   session never dies from time alone. Only manual logout, disable/delete,
+//   or a login from another mobile device end it — the latter by bumping
+//   mobileSessionVersion and revoking every other mobile refresh token in
+//   one atomic step, at login time.
+//
+// The two are fully independent: a dashboard action never touches
+// mobileSessionVersion or mobile RefreshToken rows, and vice versa.
+// ---------------------------------------------------------------------------
 
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
-const generateAccessToken = (user) => {
+const sessionVersionField = (platform) =>
+  platform === PLATFORMS.DASHBOARD ? "dashboardSessionVersion" : "mobileSessionVersion";
+
+const refreshExpiryMs = (platform) =>
+  platform === PLATFORMS.DASHBOARD
+    ? Number(process.env.JWT_DASHBOARD_REFRESH_EXPIRES_HOURS) * 60 * 60 * 1000
+    : Number(process.env.JWT_MOBILE_REFRESH_EXPIRES_DAYS) * 24 * 60 * 60 * 1000;
+
+const generateAccessToken = (user, platform) => {
   return jwt.sign(
     {
       sub: user._id.toString(),
       role: user.role.name,
       permissions: user.role.permissions,
+      platform,
+      sv: user[sessionVersionField(platform)],
     },
     process.env.JWT_ACCESS_SECRET,
     { expiresIn: process.env.JWT_ACCESS_EXPIRES_IN }
   );
 };
 
-const generateRefreshToken = async (userId) => {
+const generateRefreshToken = async (userId, platform, deviceId) => {
   const token = crypto.randomBytes(40).toString("hex");
-  const expiresAt = new Date(
-    Date.now() + Number(process.env.JWT_REFRESH_EXPIRES_DAYS) * 24 * 60 * 60 * 1000
-  );
+  const expiresAt = new Date(Date.now() + refreshExpiryMs(platform));
 
   await RefreshToken.create({
     user: userId,
     tokenHash: hashToken(token),
+    platform,
+    deviceId: deviceId || null,
     expiresAt,
   });
 
   return token;
 };
 
-const buildAuthTokens = async (user) => {
-  const accessToken = generateAccessToken(user);
-  const refreshToken = await generateRefreshToken(user._id);
+const buildAuthTokens = async (user, platform, deviceId) => {
+  const accessToken = generateAccessToken(user, platform);
+  const refreshToken = await generateRefreshToken(user._id, platform, deviceId);
 
   return { accessToken, refreshToken };
 };
@@ -65,6 +98,9 @@ const runInTransaction = async (callback) => {
 
 const toBilingualName = (name) => (typeof name === "string" ? { ar: name, en: name } : name);
 
+// Registration is mobile-only by business rule (students self-register from
+// the mobile app — see the Student architecture) — the platform is never a
+// client-supplied value here.
 const register = async ({ name, email, password, stageId }) => {
   try {
     const { userId, studentId } = await runInTransaction(async (session) => {
@@ -114,7 +150,7 @@ const register = async ({ name, email, password, stageId }) => {
 
     const user = await User.findById(userId).populate("role");
     const student = await Student.findById(studentId).populate("stage");
-    const tokens = await buildAuthTokens(user);
+    const tokens = await buildAuthTokens(user, PLATFORMS.MOBILE);
 
     return { user, student, tokens };
   } catch (error) {
@@ -126,7 +162,7 @@ const register = async ({ name, email, password, stageId }) => {
   }
 };
 
-const login = async ({ email, password }) => {
+const login = async ({ email, password, platform, deviceId }) => {
   const user = await User.findOne({ email }).select("+password").populate("role");
 
   if (!user || !(await user.comparePassword(password))) {
@@ -137,7 +173,23 @@ const login = async ({ email, password }) => {
     throw ApiError.forbidden("This account has been deactivated");
   }
 
-  const tokens = await buildAuthTokens(user);
+  if (platform === PLATFORMS.MOBILE) {
+    // A new mobile login invalidates every previous mobile session in one
+    // atomic step: the version bump kills any still-valid access token from
+    // another device on its very next request, and revoking the refresh
+    // tokens blocks any future silent-refresh attempt from it too. That
+    // other device gets 401 "Session expired" (see middleware/auth.js).
+    await RefreshToken.updateMany({ user: user._id, platform: PLATFORMS.MOBILE, revoked: false }, { revoked: true });
+
+    const updated = await User.findByIdAndUpdate(
+      user._id,
+      { $inc: { mobileSessionVersion: 1 } },
+      { new: true }
+    ).select("mobileSessionVersion");
+    user.mobileSessionVersion = updated.mobileSessionVersion;
+  }
+
+  const tokens = await buildAuthTokens(user, platform, deviceId);
 
   return { user, tokens };
 };
@@ -159,14 +211,45 @@ const refresh = async (refreshToken) => {
   storedToken.revoked = true;
   await storedToken.save();
 
-  const tokens = await buildAuthTokens(user);
+  // Platform and device identity carry over from the token being refreshed
+  // — never re-derived from client input, so a refresh call can't switch a
+  // session's platform.
+  const tokens = await buildAuthTokens(user, storedToken.platform, storedToken.deviceId);
 
   return { user, tokens };
 };
 
 const logout = async (refreshToken) => {
   const tokenHash = hashToken(refreshToken);
-  await RefreshToken.updateOne({ tokenHash }, { revoked: true });
+
+  // Only a currently active session may trigger a logout — an expired,
+  // already-revoked, rotated-away-from, or previously-logged-out token must
+  // never be accepted here. Without this filter, any refresh token the
+  // account ever held (however old) could be replayed forever to force a
+  // logout on demand. A token that fails this check gets 401 "Session
+  // expired" and touches nothing: no revocation, no session-version bump —
+  // current sessions are never invalidated by a historical token.
+  const storedToken = await RefreshToken.findOne({
+    tokenHash,
+    revoked: false,
+    expiresAt: { $gt: new Date() },
+  });
+
+  if (!storedToken) {
+    throw ApiError.unauthorized("Session expired");
+  }
+
+  // Logging out invalidates every session of that same platform for this
+  // account immediately — not just this one refresh token — including
+  // already-issued access tokens, via the version bump. Dashboard and
+  // mobile logout never affect each other's sessions.
+  await RefreshToken.updateMany(
+    { user: storedToken.user, platform: storedToken.platform, revoked: false },
+    { revoked: true }
+  );
+  await User.findByIdAndUpdate(storedToken.user, {
+    $inc: { [sessionVersionField(storedToken.platform)]: 1 },
+  });
 };
 
 module.exports = { register, login, refresh, logout };

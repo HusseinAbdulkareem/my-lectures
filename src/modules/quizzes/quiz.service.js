@@ -7,7 +7,8 @@ const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { isDoctor, getOwnDoctorId, getOwnLectureIds } = require("../../utils/doctorScope");
-const { applyStudentVisibility } = require("../../utils/contentAccess");
+const { isStudent, applyStudentVisibility } = require("../../utils/contentAccess");
+const studentScope = require("../../utils/studentScope");
 const { SEARCHABLE_FIELDS } = require("./quiz.constants");
 
 const POPULATE_FIELDS = [
@@ -15,10 +16,17 @@ const POPULATE_FIELDS = [
 ];
 const FLAG_FILTERS = ["isPublished", "isActive", "isVisible"];
 
-const buildFilter = async (query) => {
+// A student's `stage`/`lecture` query params are never honored — their own
+// enrolled stage always wins. subject/doctor may still narrow within it.
+const buildFilter = async (query, requester) => {
   const filter = { isDeleted: false };
 
-  if (query.lecture !== undefined) {
+  if (isStudent(requester)) {
+    const assignmentFilter = {};
+    if (query.subject !== undefined) assignmentFilter.subject = query.subject;
+    if (query.doctor !== undefined) assignmentFilter.doctor = query.doctor;
+    filter.lecture = { $in: await studentScope.getOwnLectureIds(requester, assignmentFilter) };
+  } else if (query.lecture !== undefined) {
     filter.lecture = query.lecture;
   } else if (query.stage !== undefined || query.subject !== undefined || query.doctor !== undefined) {
     const assignmentFilter = {};
@@ -52,7 +60,7 @@ const ownsQuiz = (quiz, ownDoctorId) =>
 const listQuizzes = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
   const sort = buildSortQuery(query.sort, "order");
-  const filter = await buildFilter(query);
+  const filter = await buildFilter(query, requester);
 
   if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
@@ -100,6 +108,13 @@ const getQuizById = async (id, requester) => {
 
     if (!ownsQuiz(quiz, ownDoctorId)) {
       throw ApiError.forbidden("You do not have access to this quiz");
+    }
+  } else if (isStudent(requester)) {
+    const ownStageId = await studentScope.getOwnStageId(requester);
+    const quizStageId = quiz.lecture?.assignment?.stage?._id || quiz.lecture?.assignment?.stage;
+
+    if (!quizStageId || String(quizStageId) !== String(ownStageId)) {
+      throw ApiError.notFound("Quiz not found");
     }
   }
 
@@ -155,6 +170,21 @@ const updateQuiz = async (id, data, requester) => {
   }
 
   const { doctor, stage, subject, ...payload } = data;
+
+  // startDate/endDate may each be omitted (keep existing), explicit null
+  // (clear), or a new date. Joi only ever validates this one PATCH payload,
+  // so ordering has to be re-checked here against the FINAL merged state —
+  // not the raw payload — otherwise clearing just one side, or patching a
+  // date against an existing one from a previous request, could silently
+  // leave endDate before startDate. Two dates cleared (or only one present)
+  // is always valid — there's no ordering to violate.
+  const finalStartDate = "startDate" in payload ? payload.startDate : existing.startDate;
+  const finalEndDate = "endDate" in payload ? payload.endDate : existing.endDate;
+
+  if (finalStartDate && finalEndDate && finalEndDate < finalStartDate) {
+    throw ApiError.badRequest("endDate must be on or after startDate");
+  }
+
   const quiz = await Quiz.findOneAndUpdate(
     { _id: id, isDeleted: false },
     { ...payload, updatedBy: requester.id },

@@ -3,8 +3,8 @@ const mongoose = require("mongoose");
 const Doctor = require("./doctor.model");
 const DoctorAssignment = require("./doctorAssignment.model");
 const User = require("../users/user.model");
-const Role = require("../auth/role.model");
 const RefreshToken = require("../auth/auth.model");
+const administrativeAccountService = require("../administrativeAccounts/administrativeAccount.service");
 const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
@@ -116,57 +116,24 @@ const getDoctorById = async (id, requester) => {
   return doctor;
 };
 
+// Deprecated: POST /administrative-accounts (role: "doctor") is now the one
+// canonical way to create a doctor account. This route is kept for backward
+// compatibility and delegates into that same service — so there is exactly
+// one implementation that creates a User + Doctor + DoctorAssignments —
+// only the request/response shape is adapted here for existing callers.
 const createDoctor = async (data, requester) => {
   if (!isAdmin(requester)) {
     throw ApiError.forbidden("Only administrators can create doctor profiles");
   }
 
-  const { email, password, assignments, name, ...doctorData } = data;
-  const normalizedEmail = normalizeEmail(email);
+  const { name, email, password, assignments, description, isActive, isVisible } = data;
 
-  try {
-    const doctorId = await runInTransaction(async (session) => {
-      const existingUser = await User.exists({ email: normalizedEmail }).session(session);
-      const doctorRole = await Role.findOne({ name: "doctor" }).session(session);
+  const account = await administrativeAccountService.createAccount(
+    { name, email, password, role: "doctor", assignments, description, isActive, isVisible },
+    requester
+  );
 
-      if (existingUser) {
-        throw ApiError.conflict("A user with this email already exists");
-      }
-      if (!doctorRole) {
-        throw ApiError.internal("The doctor role is not configured");
-      }
-
-      await validateAssignments(assignments, { session });
-
-      const user = new User({
-        name: getUserDisplayName(name),
-        email: normalizedEmail,
-        password,
-        role: doctorRole._id,
-      });
-      await user.save({ session });
-
-      const [doctor] = await Doctor.create(
-        [
-          {
-            ...doctorData,
-            name: normalizeDoctorName(name),
-            user: user._id,
-            createdBy: requester.id,
-            updatedBy: requester.id,
-          },
-        ],
-        { session }
-      );
-
-      await syncDoctorAssignments(doctor._id, assignments, { session });
-      return doctor._id;
-    });
-
-    return Doctor.findById(doctorId).populate(DOCTOR_POPULATE);
-  } catch (error) {
-    return throwEmailConflict(error);
-  }
+  return Doctor.findOne({ user: account.id }).populate(DOCTOR_POPULATE);
 };
 
 const updateDoctor = async (id, data, requester) => {

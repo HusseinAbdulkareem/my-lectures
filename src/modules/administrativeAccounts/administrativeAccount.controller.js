@@ -3,7 +3,7 @@ const ApiResponse = require("../../utils/ApiResponse");
 const administrativeAccountService = require("./administrativeAccount.service");
 
 const createAccount = catchAsync(async (req, res) => {
-  const account = await administrativeAccountService.createAccount(req.body);
+  const account = await administrativeAccountService.createAccount(req.body, req.user);
 
   return new ApiResponse(201, account, "Administrative account created successfully").send(res);
 });
@@ -21,13 +21,13 @@ const getAccount = catchAsync(async (req, res) => {
 });
 
 const updateAccount = catchAsync(async (req, res) => {
-  const account = await administrativeAccountService.updateAccount(req.params.id, req.body);
+  const account = await administrativeAccountService.updateAccount(req.params.id, req.body, req.user);
 
   return new ApiResponse(200, account, "Administrative account updated successfully").send(res);
 });
 
 const deleteAccount = catchAsync(async (req, res) => {
-  await administrativeAccountService.deleteAccount(req.params.id);
+  await administrativeAccountService.deleteAccount(req.params.id, req.user);
 
   return new ApiResponse(200, null, "Administrative account deleted successfully").send(res);
 });

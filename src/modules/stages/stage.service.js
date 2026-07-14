@@ -5,6 +5,7 @@ const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { applyPublicVisibility } = require("../../utils/contentAccess");
+const { isAdmin } = require("../../utils/doctorScope");
 const { SEARCHABLE_FIELDS } = require("./stage.constants");
 
 const buildFilter = (query) => {
@@ -45,14 +46,25 @@ const getStageById = async (id, requester) => {
   return stage;
 };
 
-const createStage = async (data, userId) => {
-  return Stage.create({ ...data, createdBy: userId, updatedBy: userId });
+// Stages are platform-wide curriculum structure, not a doctor's own content —
+// admin only. Enforced here in addition to the route guard (authorize("admin"))
+// so this holds even if a route is ever re-wired to a shared permission.
+const createStage = async (data, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can create stages");
+  }
+
+  return Stage.create({ ...data, createdBy: requester.id, updatedBy: requester.id });
 };
 
-const updateStage = async (id, data, userId) => {
+const updateStage = async (id, data, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can update stages");
+  }
+
   const stage = await Stage.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { ...data, updatedBy: userId },
+    { ...data, updatedBy: requester.id },
     { returnDocument: "after", runValidators: true }
   );
 
@@ -63,10 +75,14 @@ const updateStage = async (id, data, userId) => {
   return stage;
 };
 
-const deleteStage = async (id, userId) => {
+const deleteStage = async (id, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can delete stages");
+  }
+
   const stage = await Stage.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { isDeleted: true, deletedAt: new Date(), updatedBy: userId },
+    { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
     { returnDocument: "after" }
   );
 

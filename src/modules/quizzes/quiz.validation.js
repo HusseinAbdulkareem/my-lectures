@@ -46,8 +46,12 @@ const update = {
     randomizeAnswers: Joi.boolean(),
     showResultImmediately: Joi.boolean(),
     showCorrectAnswers: Joi.boolean(),
-    startDate: Joi.date(),
-    endDate: Joi.date(),
+    // Explicit null clears the stored date; an omitted key leaves it
+    // untouched. Ordering (endDate >= startDate) is re-checked in the
+    // service against the final merged state, since Joi only ever sees
+    // this one PATCH payload, not the existing document.
+    startDate: Joi.date().allow(null),
+    endDate: Joi.date().allow(null),
     order: Joi.number().integer(),
     isPublished: Joi.boolean(),
     isActive: Joi.boolean(),

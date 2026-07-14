@@ -3,7 +3,7 @@ const ApiResponse = require("../../utils/ApiResponse");
 const subscriptionService = require("./subscription.service");
 
 const createSubscription = catchAsync(async (req, res) => {
-  const subscription = await subscriptionService.createSubscription(req.body, req.user.id);
+  const subscription = await subscriptionService.createSubscription(req.body, req.user);
 
   return new ApiResponse(201, subscription, "Subscription created successfully").send(res);
 });
@@ -21,13 +21,13 @@ const getSubscription = catchAsync(async (req, res) => {
 });
 
 const updateSubscription = catchAsync(async (req, res) => {
-  const subscription = await subscriptionService.updateSubscription(req.params.id, req.body, req.user.id);
+  const subscription = await subscriptionService.updateSubscription(req.params.id, req.body, req.user);
 
   return new ApiResponse(200, subscription, "Subscription updated successfully").send(res);
 });
 
 const deleteSubscription = catchAsync(async (req, res) => {
-  await subscriptionService.deleteSubscription(req.params.id, req.user.id);
+  await subscriptionService.deleteSubscription(req.params.id, req.user);
 
   return new ApiResponse(200, null, "Subscription deleted successfully").send(res);
 });

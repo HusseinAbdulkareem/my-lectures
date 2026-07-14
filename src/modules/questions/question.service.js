@@ -9,6 +9,7 @@ const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { isDoctor, getOwnDoctorId, getOwnQuizIds } = require("../../utils/doctorScope");
 const { isStudent, applyStudentVisibility } = require("../../utils/contentAccess");
+const studentScope = require("../../utils/studentScope");
 const { SEARCHABLE_FIELDS } = require("./question.constants");
 
 const buildFilter = (query) => {
@@ -90,7 +91,9 @@ const listQuestions = async (query, requester, { includeAnswerKey }) => {
       filter.quiz = { $in: ownQuizIds };
     }
   } else if (isStudent(requester)) {
+    const ownQuizIds = await studentScope.getOwnQuizIds(requester);
     const visibleQuizIds = await Quiz.find({
+      _id: { $in: ownQuizIds },
       isDeleted: false,
       isActive: true,
       isVisible: true,
@@ -148,13 +151,18 @@ const getQuestionById = async (id, requester, { includeAnswerKey }) => {
       throw ApiError.forbidden("You do not have access to this question");
     }
   } else if (isStudent(requester)) {
-    const visibleQuiz = await Quiz.exists({
-      _id: question.quiz,
-      isDeleted: false,
-      isActive: true,
-      isVisible: true,
-      isPublished: true,
-    });
+    const ownQuizIds = await studentScope.getOwnQuizIds(requester);
+    const inOwnStage = ownQuizIds.some((quizId) => String(quizId) === String(question.quiz));
+
+    const visibleQuiz =
+      inOwnStage &&
+      (await Quiz.exists({
+        _id: question.quiz,
+        isDeleted: false,
+        isActive: true,
+        isVisible: true,
+        isPublished: true,
+      }));
 
     if (!visibleQuiz) {
       throw ApiError.notFound("Question not found");

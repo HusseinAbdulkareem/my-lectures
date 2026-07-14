@@ -127,7 +127,11 @@ router.post(
  *       404:
  *         description: Quiz not found
  *   patch:
- *     summary: Update a quiz
+ *     summary: >
+ *       Update a quiz. startDate and endDate accept explicit null to clear
+ *       the stored date — omitting a field leaves it unchanged. Ordering
+ *       (endDate on/after startDate) is validated against the final state
+ *       after this patch is applied.
  *     tags: [Quizzes]
  *     security:
  *       - bearerAuth: []

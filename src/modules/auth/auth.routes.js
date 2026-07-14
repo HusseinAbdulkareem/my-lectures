@@ -5,6 +5,7 @@ const {
   loginLimiter,
   registerLimiter,
   refreshLimiter,
+  logoutLimiter,
   passwordResetLimiter,
 } = require("../../middleware/authRateLimit");
 const authValidation = require("./auth.validation");
@@ -52,7 +53,13 @@ router.post("/register", registerLimiter, validate(authValidation.register), aut
  * @swagger
  * /auth/login:
  *   post:
- *     summary: Log in with email and password
+ *     summary: >
+ *       Log in with email and password. `platform` selects the session type:
+ *       "dashboard" (default, for backward compatibility — 24h session,
+ *       revoked instantly on disable/delete/password-change/logout) or
+ *       "mobile" (persistent via silent refresh; a new mobile login
+ *       invalidates every other mobile session immediately). Dashboard and
+ *       mobile sessions never affect each other.
  *     tags: [Auth]
  *     requestBody:
  *       required: true
@@ -66,6 +73,13 @@ router.post("/register", registerLimiter, validate(authValidation.register), aut
  *                 type: string
  *               password:
  *                 type: string
+ *               platform:
+ *                 type: string
+ *                 enum: [dashboard, mobile]
+ *                 default: dashboard
+ *               deviceId:
+ *                 type: string
+ *                 description: Optional device/session identifier, recorded on the refresh token.
  *     responses:
  *       200:
  *         description: Login successful
@@ -106,7 +120,12 @@ router.use(["/forgot-password", "/reset-password"], passwordResetLimiter);
  * @swagger
  * /auth/logout:
  *   post:
- *     summary: Revoke a refresh token
+ *     summary: >
+ *       Revoke a refresh token and immediately invalidate every other active
+ *       session on the same platform for this account. Only a currently
+ *       active (non-expired, non-revoked) refresh token is accepted — an
+ *       expired, already-revoked, rotated-away-from, or previously-used
+ *       token is rejected and has no effect on any session.
  *     tags: [Auth]
  *     requestBody:
  *       required: true
@@ -121,7 +140,9 @@ router.use(["/forgot-password", "/reset-password"], passwordResetLimiter);
  *     responses:
  *       200:
  *         description: Logout successful
+ *       401:
+ *         description: Session expired — the refresh token is expired, revoked, or unknown
  */
-router.post("/logout", validate(authValidation.logout), authController.logout);
+router.post("/logout", logoutLimiter, validate(authValidation.logout), authController.logout);
 
 module.exports = router;

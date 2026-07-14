@@ -17,10 +17,6 @@ const targetAudienceSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Stage",
     },
-    subscription: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Subscription",
-    },
     users: {
       type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
       default: [],

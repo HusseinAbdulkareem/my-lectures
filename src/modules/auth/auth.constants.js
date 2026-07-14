@@ -1,6 +1,6 @@
-const TOKEN_TYPES = {
-  ACCESS: "access",
-  REFRESH: "refresh",
+const PLATFORMS = {
+  DASHBOARD: "dashboard",
+  MOBILE: "mobile",
 };
 
-module.exports = { TOKEN_TYPES };
+module.exports = { PLATFORMS };

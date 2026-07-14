@@ -42,5 +42,9 @@ const lectureSchema = new mongoose.Schema({
 
 lectureSchema.plugin(auditPlugin);
 lectureSchema.index({ assignment: 1 });
+// Matches the same query shape already indexed on Quiz and Notification —
+// the highest-traffic student-facing read path filters on exactly these
+// three fields together (see lecture.service.js, contentAccess.js).
+lectureSchema.index({ isDeleted: 1, isPublished: 1, isVisible: 1 });
 
 module.exports = mongoose.model("Lecture", lectureSchema);

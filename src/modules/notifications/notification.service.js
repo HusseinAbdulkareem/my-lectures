@@ -35,10 +35,6 @@ const buildVisibilityFilter = () => {
   };
 };
 
-// Subscription-targeted notifications are excluded from the general feed:
-// this system has no user-subscription ownership tracking yet (subscription
-// payments/App Store purchases are explicitly future work), so there's no
-// way to verify a caller actually holds that plan.
 const buildAudienceFilter = async (requester) => {
   const orConditions = [{ "targetAudience.type": TARGET_AUDIENCE_TYPES.ALL }];
 
@@ -174,18 +170,29 @@ const dispatchIfEffective = async (notification) => {
   }
 };
 
-const createNotification = async (data, userId) => {
-  const notification = await Notification.create({ ...data, createdBy: userId, updatedBy: userId });
+// Notifications can broadcast to every user on the platform — admin only.
+// Enforced here in addition to the route guard (authorize("admin")) so this
+// holds even if a route is ever re-wired to a shared permission.
+const createNotification = async (data, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can create notifications");
+  }
+
+  const notification = await Notification.create({ ...data, createdBy: requester.id, updatedBy: requester.id });
 
   await dispatchIfEffective(notification);
 
   return notification;
 };
 
-const updateNotification = async (id, data, userId) => {
+const updateNotification = async (id, data, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can update notifications");
+  }
+
   const notification = await Notification.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { ...data, updatedBy: userId },
+    { ...data, updatedBy: requester.id },
     { returnDocument: "after", runValidators: true }
   );
 
@@ -196,10 +203,14 @@ const updateNotification = async (id, data, userId) => {
   return notification;
 };
 
-const deleteNotification = async (id, userId) => {
+const deleteNotification = async (id, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can delete notifications");
+  }
+
   const notification = await Notification.findOneAndUpdate(
     { _id: id, isDeleted: false },
-    { isDeleted: true, deletedAt: new Date(), updatedBy: userId },
+    { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
     { returnDocument: "after" }
   );
 

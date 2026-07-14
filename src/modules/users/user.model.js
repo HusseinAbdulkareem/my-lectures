@@ -31,9 +31,33 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    // Bumped whenever the password changes. Embedded in dashboard access
+    // tokens at issuance and re-checked on every request — invalidates
+    // every existing dashboard session immediately, without waiting for
+    // token expiry. Mobile sessions deliberately do NOT check this (see
+    // mobileSessionVersion) — a password change alone must not force a
+    // logged-in mobile device to re-authenticate.
+    dashboardSessionVersion: {
+      type: Number,
+      default: 0,
+    },
+    // Bumped on mobile logout and whenever a new mobile device logs in
+    // (which invalidates every previous mobile session in one atomic step —
+    // see auth.service.js#login). Embedded in mobile access tokens and
+    // re-checked on every request.
+    mobileSessionVersion: {
+      type: Number,
+      default: 0,
+    },
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );
+
+userSchema.index({ role: 1 });
 
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) {
@@ -41,6 +65,11 @@ userSchema.pre("save", async function () {
   }
 
   this.password = await bcrypt.hash(this.password, SALT_ROUNDS);
+
+  if (!this.isNew) {
+    this.passwordChangedAt = new Date();
+    this.dashboardSessionVersion += 1;
+  }
 });
 
 userSchema.methods.comparePassword = async function (candidatePassword) {

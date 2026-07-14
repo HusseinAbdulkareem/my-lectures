@@ -11,14 +11,4 @@ const getUserById = async (id) => {
   return user;
 };
 
-const getUserByEmail = async (email, withPassword = false) => {
-  const query = User.findOne({ email });
-
-  if (withPassword) {
-    query.select("+password");
-  }
-
-  return query.populate("role");
-};
-
-module.exports = { getUserById, getUserByEmail };
+module.exports = { getUserById };

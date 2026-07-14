@@ -48,7 +48,12 @@ const router = Router();
  *       200:
  *         description: Doctors retrieved successfully
  *   post:
- *     summary: Create a doctor
+ *     deprecated: true
+ *     summary: >
+ *       Create a doctor. Deprecated — prefer POST /administrative-accounts
+ *       with role: "doctor", the single canonical account-creation API. Kept
+ *       for backward compatibility; internally delegates to the same
+ *       implementation, so behavior is identical either way.
  *     tags: [Doctors]
  *     security:
  *       - bearerAuth: []

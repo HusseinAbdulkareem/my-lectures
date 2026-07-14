@@ -1,9 +1,8 @@
 const { Router } = require("express");
 
 const authenticate = require("../../middleware/auth");
-const { can } = require("../../middleware/roles");
+const { authorize } = require("../../middleware/roles");
 const validate = require("../../middleware/validate");
-const { PERMISSIONS } = require("../auth/role.constants");
 const stageValidation = require("./stage.validation");
 const stageController = require("./stage.controller");
 
@@ -82,7 +81,7 @@ router.get(
 router.post(
   "/",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(stageValidation.create),
   stageController.createStage
 );
@@ -164,14 +163,14 @@ router.get(
 router.patch(
   "/:id",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(stageValidation.update),
   stageController.updateStage
 );
 router.delete(
   "/:id",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(stageValidation.remove),
   stageController.deleteStage
 );

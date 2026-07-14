@@ -1,7 +1,7 @@
 const { Router } = require("express");
 
 const authenticate = require("../../middleware/auth");
-const { can } = require("../../middleware/roles");
+const { can, authorize } = require("../../middleware/roles");
 const validate = require("../../middleware/validate");
 const { PERMISSIONS } = require("../auth/role.constants");
 const notificationValidation = require("./notification.validation");
@@ -85,9 +85,8 @@ const router = Router();
  *                 properties:
  *                   type:
  *                     type: string
- *                     enum: [all, students, doctors, specific_stage, specific_subscription, specific_users]
+ *                     enum: [all, students, doctors, specific_stage, specific_users]
  *                   stage: { type: string, description: Required when type=specific_stage }
- *                   subscription: { type: string, description: Required when type=specific_subscription }
  *                   users:
  *                     type: array
  *                     items: { type: string }
@@ -115,7 +114,7 @@ router.get(
 router.post(
   "/",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(notificationValidation.create),
   notificationController.createNotification
 );
@@ -139,7 +138,10 @@ router.post(
  *       404:
  *         description: Notification not found (or not visible to the caller)
  *   patch:
- *     summary: Update a notification
+ *     summary: >
+ *       Update a notification. image, scheduledPublishDate, and
+ *       expirationDate accept explicit null to clear the stored value —
+ *       omitting a field leaves it unchanged.
  *     tags: [Notifications]
  *     security:
  *       - bearerAuth: []
@@ -185,14 +187,14 @@ router.get(
 router.patch(
   "/:id",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(notificationValidation.update),
   notificationController.updateNotification
 );
 router.delete(
   "/:id",
   authenticate,
-  can(PERMISSIONS.MANAGE_CONTENT),
+  authorize("admin"),
   validate(notificationValidation.remove),
   notificationController.deleteNotification
 );

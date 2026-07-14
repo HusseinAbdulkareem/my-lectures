@@ -35,9 +35,15 @@ const refreshLimiter = createAuthLimiter({
   skipSuccessfulRequests: true,
 });
 
+const logoutLimiter = createAuthLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  skipSuccessfulRequests: true,
+});
+
 const passwordResetLimiter = createAuthLimiter({
   windowMs: 60 * 60 * 1000,
   limit: 5,
 });
 
-module.exports = { loginLimiter, registerLimiter, refreshLimiter, passwordResetLimiter };
+module.exports = { loginLimiter, registerLimiter, refreshLimiter, logoutLimiter, passwordResetLimiter };

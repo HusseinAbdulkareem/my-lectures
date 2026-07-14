@@ -32,9 +32,12 @@ const update = {
     currency: Joi.string().length(3).uppercase(),
     durationInDays: Joi.number().integer().positive(),
     displayOrder: Joi.number().integer(),
-    color: Joi.string(),
-    badge: Joi.string(),
-    image: fileMetadataSchema(false),
+    // Explicit null clears the field; an omitted key leaves the stored
+    // value untouched — these three are the only fields Dashboard needs to
+    // be able to clear.
+    color: Joi.string().allow(null),
+    badge: Joi.string().allow(null),
+    image: fileMetadataSchema(false).allow(null),
     features: Joi.array().items(bilingualJoiSchema(true).required()),
     isRecommended: Joi.boolean(),
     isActive: Joi.boolean(),

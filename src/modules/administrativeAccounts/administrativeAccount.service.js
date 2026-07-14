@@ -14,6 +14,7 @@ const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagina
 const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
+const { isAdmin } = require("../../utils/doctorScope");
 const { ROLES, ACCOUNT_ROLES, SEARCHABLE_FIELDS } = require("./administrativeAccount.constants");
 
 const DOCTOR_ASSIGNMENT_POPULATE = { path: "assignments", populate: assignmentPopulate };
@@ -42,6 +43,13 @@ const throwEmailConflict = (error) => {
 const normalizeEmail = (value) => value.trim().toLowerCase();
 
 const toBilingualName = (name) => (typeof name === "string" ? { ar: name, en: name } : name);
+
+// User.name is a plain String; Doctor.name is bilingual. This module's own
+// Joi validation only ever sends a plain string, but the legacy POST
+// /doctors route (which accepts a bilingual {ar,en} name for backward
+// compatibility) delegates into this same service — so both shapes must be
+// handled correctly here, not just the one this module's routes produce.
+const getDisplayName = (name) => (typeof name === "string" ? name : name.en || name.ar);
 
 // Shapes one User (+ its Doctor profile/assignments, when the role is
 // doctor) into the single "administrative account" DTO the list/detail
@@ -132,8 +140,12 @@ const getAccountById = async (id) => {
 // role === "doctor" -> User, Doctor, and DoctorAssignments are created
 // atomically via the existing, unmodified DoctorAssignment validation/sync
 // logic — either all of it exists or none of it does.
-const createAccount = async (data) => {
-  const { name, email, password, role, assignments } = data;
+const createAccount = async (data, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can create administrative accounts");
+  }
+
+  const { name, email, password, role, assignments, description, isActive, isVisible } = data;
 
   if (role === ROLES.DOCTOR && (!assignments || assignments.length === 0)) {
     throw ApiError.badRequest("Assignments are required for doctor accounts");
@@ -159,13 +171,24 @@ const createAccount = async (data) => {
         await validateAssignments(assignments, { session });
       }
 
-      const [user] = await User.create([{ name, email: normalizedEmail, password, role: accountRole._id }], {
-        session,
-      });
+      const [user] = await User.create(
+        [{ name: getDisplayName(name), email: normalizedEmail, password, role: accountRole._id }],
+        { session }
+      );
 
       if (role === ROLES.DOCTOR) {
         const [doctor] = await Doctor.create(
-          [{ user: user._id, name: toBilingualName(name), createdBy: user._id, updatedBy: user._id }],
+          [
+            {
+              user: user._id,
+              name: toBilingualName(name),
+              ...(description !== undefined ? { description } : {}),
+              ...(isActive !== undefined ? { isActive } : {}),
+              ...(isVisible !== undefined ? { isVisible } : {}),
+              createdBy: requester.id,
+              updatedBy: requester.id,
+            },
+          ],
           { session }
         );
 
@@ -186,7 +209,11 @@ const createAccount = async (data) => {
 // DoctorAssignment logic; while it stays admin, an `assignments` field in
 // the payload is accepted by validation but never read here — silently
 // ignored, not an error.
-const updateAccount = async (id, data) => {
+const updateAccount = async (id, data, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can update administrative accounts");
+  }
+
   const { name, email, role, assignments, isActive } = data;
 
   try {
@@ -215,7 +242,7 @@ const updateAccount = async (id, data) => {
       }
 
       if (name !== undefined) {
-        user.name = name;
+        user.name = getDisplayName(name);
       }
 
       if (isActive !== undefined) {
@@ -254,7 +281,11 @@ const updateAccount = async (id, data) => {
 // role === "doctor" -> keeps the existing doctor-deletion logic unchanged:
 // Doctor, its DoctorAssignments (blocked if still referenced by lecture/
 // upload content — see syncDoctorAssignments), refresh tokens, then User.
-const deleteAccount = async (id) => {
+const deleteAccount = async (id, requester) => {
+  if (!isAdmin(requester)) {
+    throw ApiError.forbidden("Only administrators can delete administrative accounts");
+  }
+
   return runInTransaction(async (session) => {
     const user = await User.findById(id).populate("role").session(session);
 

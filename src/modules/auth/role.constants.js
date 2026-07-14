@@ -1,7 +1,9 @@
+// Only the two permissions actually checked anywhere (can(MANAGE_CONTENT) /
+// can(VIEW_CONTENT)) are defined. Admin-only surfaces (roles, settings,
+// administrative accounts, stages, subjects, notifications, subscriptions)
+// are gated by role via authorize("admin") instead — see each module's
+// routes file.
 const PERMISSIONS = {
-  MANAGE_USERS: "manage_users",
-  MANAGE_ROLES: "manage_roles",
-  MANAGE_SETTINGS: "manage_settings",
   MANAGE_CONTENT: "manage_content",
   VIEW_CONTENT: "view_content",
 };

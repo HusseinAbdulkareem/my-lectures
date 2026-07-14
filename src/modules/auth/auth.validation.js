@@ -1,6 +1,7 @@
 const Joi = require("joi");
 
 const { email, password } = require("../users/user.validation");
+const { PLATFORMS } = require("./auth.constants");
 
 const id = Joi.string().hex().length(24);
 
@@ -17,6 +18,14 @@ const login = {
   body: Joi.object({
     email,
     password: Joi.string().required(),
+    // Defaults to "dashboard" so an existing caller that doesn't send this
+    // field yet (e.g. Dashboard, until it's updated) keeps working exactly
+    // as before — it just gets a 24h dashboard-style session rather than
+    // silently landing on the persistent mobile behavior.
+    platform: Joi.string()
+      .valid(...Object.values(PLATFORMS))
+      .default(PLATFORMS.DASHBOARD),
+    deviceId: Joi.string().max(200),
   }),
 };
 

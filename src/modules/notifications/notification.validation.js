@@ -15,11 +15,6 @@ const targetAudienceSchema = Joi.object({
     then: Joi.required(),
     otherwise: Joi.forbidden(),
   }),
-  subscription: id.when("type", {
-    is: TARGET_AUDIENCE_TYPES.SPECIFIC_SUBSCRIPTION,
-    then: Joi.required(),
-    otherwise: Joi.forbidden(),
-  }),
   users: Joi.array()
     .items(id)
     .when("type", {
@@ -53,12 +48,15 @@ const update = {
   body: Joi.object({
     title: bilingualJoiSchema(false),
     body: bilingualJoiSchema(false),
-    image: fileMetadataSchema(false),
+    // Explicit null clears the field (validate.js/the update path forward
+    // it as-is); an omitted key leaves the stored value untouched — these
+    // three are the only fields Dashboard needs to be able to clear.
+    image: fileMetadataSchema(false).allow(null),
     type: Joi.string().valid(...Object.values(NOTIFICATION_TYPES)),
     targetAudience: targetAudienceSchema,
     publishImmediately: Joi.boolean(),
-    scheduledPublishDate: Joi.date(),
-    expirationDate: Joi.date(),
+    scheduledPublishDate: Joi.date().allow(null),
+    expirationDate: Joi.date().allow(null),
     isPublished: Joi.boolean(),
     isActive: Joi.boolean(),
     isVisible: Joi.boolean(),

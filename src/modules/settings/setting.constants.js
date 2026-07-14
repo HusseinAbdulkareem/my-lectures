@@ -17,7 +17,7 @@ const DEFAULT_SETTINGS = [
   {
     key: "showAI",
     value: true,
-    description: "Toggle visibility of the AI feature. While off, AI endpoints must reject requests (see middleware/featureFlag.js).",
+    description: "Toggle visibility of the AI feature (not yet implemented — reserved flag)",
   },
   {
     key: "showNotifications",
@@ -171,4 +171,12 @@ const DEFAULT_SETTINGS = [
   },
 ];
 
-module.exports = { DEFAULT_SETTINGS };
+// Explicit whitelist for GET /settings (public, unauthenticated — the mobile
+// app reads it before login). Every key seeded above is a feature flag,
+// branding, or contact value that is meant to be public; deriving the
+// whitelist from DEFAULT_SETTINGS keeps it in sync automatically. Any key
+// written directly to the database outside this list (e.g. a future
+// internal-only value) is never exposed by GET /settings.
+const PUBLIC_SETTING_KEYS = DEFAULT_SETTINGS.map((setting) => setting.key);
+
+module.exports = { DEFAULT_SETTINGS, PUBLIC_SETTING_KEYS };

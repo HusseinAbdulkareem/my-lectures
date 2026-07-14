@@ -75,7 +75,11 @@ const attemptSchema = new mongoose.Schema({
 
 attemptSchema.plugin(auditPlugin);
 
-attemptSchema.index({ student: 1, quiz: 1 });
+// Enforces no-duplicate-attempt-numbers at the database level — the atomic
+// backstop that closes the startAttempt race condition (see
+// attempt.service.js). Its {student, quiz} prefix also serves every query
+// the old non-unique {student, quiz} index did, so that one was removed.
+attemptSchema.index({ student: 1, quiz: 1, attemptNumber: 1 }, { unique: true });
 attemptSchema.index({ quiz: 1 });
 
 module.exports = mongoose.model("Attempt", attemptSchema);

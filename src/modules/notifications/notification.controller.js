@@ -3,7 +3,7 @@ const ApiResponse = require("../../utils/ApiResponse");
 const notificationService = require("./notification.service");
 
 const createNotification = catchAsync(async (req, res) => {
-  const notification = await notificationService.createNotification(req.body, req.user.id);
+  const notification = await notificationService.createNotification(req.body, req.user);
 
   return new ApiResponse(201, notification, "Notification created successfully").send(res);
 });
@@ -21,13 +21,13 @@ const getNotification = catchAsync(async (req, res) => {
 });
 
 const updateNotification = catchAsync(async (req, res) => {
-  const notification = await notificationService.updateNotification(req.params.id, req.body, req.user.id);
+  const notification = await notificationService.updateNotification(req.params.id, req.body, req.user);
 
   return new ApiResponse(200, notification, "Notification updated successfully").send(res);
 });
 
 const deleteNotification = catchAsync(async (req, res) => {
-  await notificationService.deleteNotification(req.params.id, req.user.id);
+  await notificationService.deleteNotification(req.params.id, req.user);
 
   return new ApiResponse(200, null, "Notification deleted successfully").send(res);
 });

@@ -26,12 +26,44 @@ const notificationRoute = require("./modules/notifications/notification.routes")
 const subscriptionRoute = require("./modules/subscriptions/subscription.routes");
 const mobileRoute = require("./modules/mobile/mobile.routes");
 const dashboardRoute = require("./modules/dashboard/dashboard.routes");
-const postRoute = require("./modules/posts/post.routes");
 
 const notFound = require("./middleware/notFound");
 const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
+
+// Express's "trust proxy" setting controls how many hops of
+// X-Forwarded-For it trusts to determine the real client IP — this is what
+// express-rate-limit (login/register/refresh/logout) keys its buckets on.
+// Get it wrong and rate limiting either collapses onto the proxy's single
+// IP (one bad actor locks out everyone behind the same proxy) or becomes
+// spoofable by a client setting its own X-Forwarded-For header.
+//
+// TRUST_PROXY lets ops match their actual topology exactly:
+//   - a number ("1", "2", ...): trust exactly that many hops (Nginx or a
+//     single load balancer directly in front = 1; Cloudflare -> ALB -> Nginx
+//     = 2 or 3, etc. — see whichever proxies sit in front of this app)
+//   - "true"/"false": trust every hop / none
+//   - anything else (e.g. a preset like "loopback", or a comma-separated
+//     IP/CIDR list): passed straight through to Express as-is
+// With no override, production defaults to 1 (the common single
+// reverse-proxy/load-balancer case: Nginx, Cloudflare in front of the origin,
+// or a bare AWS ALB). Local development is untouched (Express's own default
+// of not trusting any hop), since there is no proxy in front of it.
+const resolveTrustProxy = () => {
+  const raw = process.env.TRUST_PROXY;
+
+  if (raw !== undefined && raw !== "") {
+    if (/^-?\d+$/.test(raw)) return Number(raw);
+    if (raw === "true") return true;
+    if (raw === "false") return false;
+    return raw;
+  }
+
+  return process.env.NODE_ENV === "production" ? 1 : false;
+};
+
+app.set("trust proxy", resolveTrustProxy());
 
 const configuredOrigins = (process.env.CORS_ORIGIN || "")
   .split(",")
@@ -95,7 +127,6 @@ app.use("/api/notifications", notificationRoute);
 app.use("/api/subscriptions", subscriptionRoute);
 app.use("/api/mobile", mobileRoute);
 app.use("/api/dashboard", dashboardRoute);
-app.use("/api/posts", postRoute);
 
 app.use(notFound);
 app.use(errorHandler);

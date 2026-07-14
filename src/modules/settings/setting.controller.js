@@ -9,7 +9,7 @@ const getSettings = catchAsync(async (req, res) => {
 });
 
 const updateSetting = catchAsync(async (req, res) => {
-  const setting = await settingService.updateSetting(req.params.key, req.body.value);
+  const setting = await settingService.updateSetting(req.params.key, req.body.value, req.user);
 
   return new ApiResponse(200, setting, "Setting updated successfully").send(res);
 });

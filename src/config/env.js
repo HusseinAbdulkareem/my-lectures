@@ -27,7 +27,19 @@ const envSchema = Joi.object({
   MONGODB_URL: Joi.string().required(),
   JWT_ACCESS_SECRET: Joi.string().required(),
   JWT_ACCESS_EXPIRES_IN: Joi.string().default("15m"),
+  // Legacy/unused by token issuance (see auth.service.js, which now uses the
+  // two platform-specific settings below) — kept in the schema so an
+  // existing .env that still sets it does not fail validation.
   JWT_REFRESH_EXPIRES_DAYS: Joi.number().default(30),
+  // Dashboard sessions last 24 hours by design (see JWT SESSION ARCHITECTURE
+  // notes in auth.service.js) — short-lived on purpose, since a dashboard
+  // account is high-privilege (admin/doctor).
+  JWT_DASHBOARD_REFRESH_EXPIRES_HOURS: Joi.number().default(24),
+  // Mobile sessions are persistent — the refresh token is rotated and its
+  // expiry pushed forward on every silent refresh, so in practice a mobile
+  // session never dies from time alone as long as the app is opened at
+  // least once within this window.
+  JWT_MOBILE_REFRESH_EXPIRES_DAYS: Joi.number().default(365),
   ADMIN_EMAIL: Joi.string().email().required(),
   ADMIN_PASSWORD: Joi.string().min(8).required(),
   STORAGE_PROVIDER: Joi.string().valid("local").default("local"),

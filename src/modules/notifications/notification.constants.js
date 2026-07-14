@@ -13,7 +13,6 @@ const TARGET_AUDIENCE_TYPES = {
   STUDENTS: "students",
   DOCTORS: "doctors",
   SPECIFIC_STAGE: "specific_stage",
-  SPECIFIC_SUBSCRIPTION: "specific_subscription",
   SPECIFIC_USERS: "specific_users",
 };
 
