@@ -5,7 +5,7 @@ const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagina
 const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
-const { isAdmin, isDoctor, getOwnDoctorId, getOwnStudentIds, getOwnQuizIds } = require("../../utils/doctorScope");
+const { isAdmin, isDoctor, getOwnDoctorId, getOwnStageIds, getOwnQuizIds } = require("../../utils/doctorScope");
 const { SEARCHABLE_FIELDS } = require("./student.constants");
 
 const buildFilter = (query) => {
@@ -28,11 +28,13 @@ const buildFilter = (query) => {
   return filter;
 };
 
-// Admin sees every student. A doctor only ever sees students reachable
-// through their own ownership chain (DoctorAssignment -> Lectures -> Quizzes
-// -> Attempts -> Student) — never the full roster, and never via a
-// client-supplied filter. Any other caller (e.g. a student token) gets an
-// empty list rather than platform-wide data with no ownership relation.
+// Admin sees every student. A doctor only ever sees students registered in
+// one of their own assigned stages (DoctorAssignment -> Stage -> Student) —
+// never the full roster, and never via a client-supplied filter. This is a
+// pure enrollment relation: a student who has never opened a lecture, taken
+// a quiz, or logged back in after registering is still in scope. Any other
+// caller (e.g. a student token) gets an empty list rather than
+// platform-wide data with no ownership relation.
 const listStudents = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
   const sort = buildSortQuery(query.sort);
@@ -42,8 +44,19 @@ const listStudents = async (query, requester) => {
     // no additional restriction
   } else if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
-    const ownStudentIds = await getOwnStudentIds(ownDoctorId);
-    filter._id = { $in: ownStudentIds };
+    const ownStageIds = await getOwnStageIds(ownDoctorId);
+
+    if (filter.stage !== undefined) {
+      // A client-requested stage is only honored if it's one of the
+      // doctor's own — never used to widen or bypass the scope.
+      const requestedInScope = ownStageIds.some((stageId) => stageId.toString() === String(filter.stage));
+
+      if (!requestedInScope) {
+        return { results: [], meta: buildPaginationMeta(page, limit, 0) };
+      }
+    } else {
+      filter.stage = { $in: ownStageIds };
+    }
   } else {
     return { results: [], meta: buildPaginationMeta(page, limit, 0) };
   }
@@ -60,17 +73,29 @@ const listStudents = async (query, requester) => {
 };
 
 const getStudentById = async (id, requester) => {
+  // Fetched unpopulated first so an out-of-scope/unauthorized request never
+  // pays for the stage/user population below — those queries only run once
+  // the caller is confirmed allowed to see this student.
+  const student = await Student.findOne({ _id: id, isDeleted: false });
+
+  if (!student) {
+    throw ApiError.notFound("Student not found");
+  }
+
   // ownQuizIds !== null means the caller is a scoped doctor: the student's
   // attempts shown below are additionally restricted to that doctor's own
-  // quizzes, never the student's full attempt history.
+  // quizzes, never the student's full attempt history. This is unrelated to
+  // the ownership check above it — ownership is stage-based; attempt
+  // visibility within an owned student's profile stays scoped to the
+  // doctor's own quizzes.
   let ownQuizIds = null;
 
   if (isAdmin(requester)) {
     // full access
   } else if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
-    const ownStudentIds = await getOwnStudentIds(ownDoctorId);
-    const inScope = ownStudentIds.some((studentId) => studentId.toString() === String(id));
+    const ownStageIds = await getOwnStageIds(ownDoctorId);
+    const inScope = ownStageIds.some((stageId) => stageId.toString() === String(student.stage));
 
     if (!inScope) {
       throw ApiError.notFound("Student not found");
@@ -81,13 +106,7 @@ const getStudentById = async (id, requester) => {
     throw ApiError.notFound("Student not found");
   }
 
-  const student = await Student.findOne({ _id: id, isDeleted: false })
-    .populate("stage")
-    .populate({ path: "user", select: "name email isActive createdAt" });
-
-  if (!student) {
-    throw ApiError.notFound("Student not found");
-  }
+  await student.populate(["stage", { path: "user", select: "name email isActive createdAt" }]);
 
   const attemptFilter = { student: student._id, isDeleted: false };
 
