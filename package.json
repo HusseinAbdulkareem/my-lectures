@@ -8,7 +8,6 @@
     "start": "node src/server.js",
     "check": "node --check src/server.js",
     "seed": "node src/seeders/index.js",
-    "seed:dev": "node src/seeders/dev.seeder.js",
     "migrate:doctor-assignments": "node src/migrations/doctorAssignments.migration.js"
   },
   "keywords": [],
