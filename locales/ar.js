@@ -100,6 +100,9 @@ export const ar = {
       emailPlaceholder: 'أدخل بريدك الإلكتروني',
       phoneLabel: 'رقم الهاتف',
       phonePlaceholder: 'أدخل رقم هاتفك',
+      stageLabel: 'المرحلة الدراسية',
+      stagePlaceholder: 'اختر مرحلتك الدراسية',
+      noStages: 'لا توجد مراحل دراسية متاحة حاليًا.',
       passwordLabel: 'كلمة المرور',
       passwordPlaceholder: 'أنشئ كلمة مرور',
       confirmPasswordLabel: 'تأكيد كلمة المرور',
@@ -146,6 +149,7 @@ export const ar = {
       acceptTermsRequired: 'يجب الموافقة على الشروط للمتابعة',
       invalidCode: 'رمز غير صحيح. حاول مرة أخرى.',
       generic: 'حدث خطأ ما. حاول مرة أخرى.',
+      network: 'تعذر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.',
     },
   },
 

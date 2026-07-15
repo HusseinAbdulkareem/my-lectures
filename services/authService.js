@@ -17,17 +17,6 @@ const PROFILE_STATS = {
 };
 
 export const authService = {
-  async login(email, _password) {
-    return mockResponse({ user: { ...currentUser, email }, token: 'mock-token' });
-  },
-
-  async register({ name, email }) {
-    return mockResponse({
-      user: { ...currentUser, name, email },
-      token: 'mock-token',
-    });
-  },
-
   async getProfile() {
     return mockResponse(currentUser);
   },
@@ -61,10 +50,6 @@ export const authService = {
         planKey: 'premiumAnnual',
       },
     });
-  },
-
-  async logout() {
-    return mockResponse({ success: true });
   },
 };
 

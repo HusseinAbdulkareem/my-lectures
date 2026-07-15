@@ -64,8 +64,15 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!validate()) return;
-    await login(identifier, password);
-    router.replace('/home');
+    const result = await login(identifier, password);
+    if (__DEV__) console.log('[TRACE login] 11. login() returned to screen:', JSON.stringify(result));
+    if (result.success) {
+      if (__DEV__) console.log('[TRACE login] 12. calling router.replace("/home")');
+      router.replace('/home');
+    } else {
+      if (__DEV__) console.log('[TRACE login] 12. NOT navigating — result.success was false');
+      setErrors((prev) => ({ ...prev, form: result.error }));
+    }
   };
 
   const handleGuest = () => {
@@ -107,11 +114,9 @@ export default function LoginScreen() {
 
         <Row style={styles.row}>
           <Checkbox label={t('auth.login.rememberMe')} checked={rememberMe} onChange={setRememberMe} />
-
-          <Pressable onPress={() => router.push('/forgot-password')} hitSlop={8}>
-            <Text style={styles.link}>{t('auth.login.forgotPassword')}</Text>
-          </Pressable>
         </Row>
+
+        {errors.form && <Text style={styles.formError}>{errors.form}</Text>}
 
         <Button
           title={t('auth.login.submit')}
@@ -162,6 +167,11 @@ const styles = StyleSheet.create({
     fontSize: typography.size.sm,
     fontWeight: typography.weight.semibold,
     color: colors.primary,
+  },
+  formError: {
+    fontSize: typography.size.sm,
+    color: colors.danger,
+    marginBottom: spacing.md,
   },
   submitButton: {
     marginBottom: spacing.lg,

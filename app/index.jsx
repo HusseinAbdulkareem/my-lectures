@@ -20,7 +20,6 @@ const SPLASH_DURATION = 2000;
 export default function SplashScreen() {
   const { t } = useLanguage();
   const isOnboarded = useAppStore((state) => state.isOnboarded);
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const logoOpacity = useSharedValue(0);
   const logoScale = useSharedValue(0.85);
   const textOpacity = useSharedValue(0);
@@ -34,16 +33,23 @@ export default function SplashScreen() {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
+    let cancelled = false;
+    const minDelay = new Promise((resolve) => setTimeout(resolve, SPLASH_DURATION));
+
+    Promise.all([useAuthStore.getState().bootstrap(), minDelay]).then(() => {
+      if (cancelled) return;
+
       if (!isOnboarded) {
         router.replace('/onboarding');
         return;
       }
-      router.replace(isAuthenticated ? '/home' : '/welcome');
-    }, SPLASH_DURATION);
+      router.replace(useAuthStore.getState().isAuthenticated ? '/home' : '/welcome');
+    });
 
-    return () => clearTimeout(timer);
-  }, [isAuthenticated, isOnboarded]);
+    return () => {
+      cancelled = true;
+    };
+  }, [isOnboarded]);
 
   const logoStyle = useAnimatedStyle(() => ({
     opacity: logoOpacity.value,

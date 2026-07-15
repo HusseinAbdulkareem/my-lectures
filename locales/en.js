@@ -100,6 +100,9 @@ export const en = {
       emailPlaceholder: 'Enter your email',
       phoneLabel: 'Phone Number',
       phonePlaceholder: 'Enter your phone number',
+      stageLabel: 'Stage',
+      stagePlaceholder: 'Select your stage',
+      noStages: 'No stages available right now.',
       passwordLabel: 'Password',
       passwordPlaceholder: 'Create a password',
       confirmPasswordLabel: 'Confirm Password',
@@ -146,6 +149,7 @@ export const en = {
       acceptTermsRequired: 'You must accept the terms to continue',
       invalidCode: 'Incorrect code. Please try again.',
       generic: 'Something went wrong. Please try again.',
+      network: 'Unable to reach the server. Check your connection and try again.',
     },
   },
 

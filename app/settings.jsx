@@ -65,8 +65,8 @@ export default function SettingsScreen() {
       {
         text: t("profile.confirmLogout"),
         style: "destructive",
-        onPress: () => {
-          logout();
+        onPress: async () => {
+          await logout();
           router.replace("/welcome");
         },
       },
