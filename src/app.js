@@ -78,7 +78,11 @@ const isAllowedOrigin = (origin) => {
   if (process.env.NODE_ENV !== "production") {
     try {
       const url = new URL(origin);
-      return url.protocol === "http:" && url.hostname === "localhost" && Boolean(url.port);
+      return (
+        url.protocol === "http:" &&
+        url.hostname === "localhost" &&
+        Boolean(url.port)
+      );
     } catch {
       return false;
     }
@@ -98,7 +102,17 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 app.use(express.json());
-app.use(helmet());
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        "upgrade-insecure-requests": null,
+      },
+    },
+  }),
+);
 app.use(morgan("common"));
 
 app.get("/", (req, res) => {
