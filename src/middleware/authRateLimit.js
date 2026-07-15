@@ -20,7 +20,7 @@ const createAuthLimiter = ({ windowMs, limit, skipSuccessfulRequests = false }) 
 
 const loginLimiter = createAuthLimiter({
   windowMs: 15 * 60 * 1000,
-  limit: 5,
+  limit: 10,
   skipSuccessfulRequests: true,
 });
 

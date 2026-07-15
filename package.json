@@ -8,6 +8,7 @@
     "start": "node src/server.js",
     "check": "node --check src/server.js",
     "seed": "node src/seeders/index.js",
+    "bootstrap:admin": "node scripts/bootstrap-admin.js",
     "migrate:doctor-assignments": "node src/migrations/doctorAssignments.migration.js"
   },
   "keywords": [],
