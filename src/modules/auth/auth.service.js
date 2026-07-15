@@ -101,7 +101,7 @@ const toBilingualName = (name) => (typeof name === "string" ? { ar: name, en: na
 // Registration is mobile-only by business rule (students self-register from
 // the mobile app — see the Student architecture) — the platform is never a
 // client-supplied value here.
-const register = async ({ name, email, password, stageId }) => {
+const register = async ({ name, email, password, stageId, deviceId }) => {
   try {
     const { userId, studentId } = await runInTransaction(async (session) => {
       const existingUser = await User.exists({ email }).session(session);
@@ -150,7 +150,7 @@ const register = async ({ name, email, password, stageId }) => {
 
     const user = await User.findById(userId).populate("role");
     const student = await Student.findById(studentId).populate("stage");
-    const tokens = await buildAuthTokens(user, PLATFORMS.MOBILE);
+    const tokens = await buildAuthTokens(user, PLATFORMS.MOBILE, deviceId);
 
     return { user, student, tokens };
   } catch (error) {

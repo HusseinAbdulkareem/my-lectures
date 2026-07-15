@@ -11,6 +11,13 @@ const register = {
     email,
     password,
     stageId: id.required(),
+    // Registration is mobile-only by business rule (see auth.service.js), so
+    // "platform" is accepted but ignored rather than required — it's here
+    // only so the mobile app can send the same body shape it uses for login
+    // without tripping validation. deviceId is genuinely used, for the same
+    // per-device refresh-token tracking as login.
+    platform: Joi.string().valid(PLATFORMS.MOBILE),
+    deviceId: Joi.string().max(200),
   }),
 };
 
