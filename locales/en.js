@@ -11,6 +11,8 @@ export const en = {
     search: 'Search',
     notifications: 'Notifications',
     clear: 'Clear',
+    retry: 'Retry',
+    loadFailed: "Couldn't load this. Please try again.",
   },
 
   nav: {
@@ -181,11 +183,13 @@ export const en = {
       title: 'Subjects',
       seeAll: 'See All',
       lecturesCount: '{{count}} Lectures',
+      empty: 'No subjects available for your stage yet.',
     },
     freeLectures: {
       title: 'Free Lectures',
       free: 'Free',
       watch: 'Watch',
+      empty: 'No free lectures available yet.',
     },
     upcomingQuizzes: {
       title: 'Upcoming Quizzes',
@@ -209,6 +213,7 @@ export const en = {
     },
     announcements: {
       title: 'Recent Announcements',
+      empty: 'No announcements right now.',
     },
   },
 
@@ -306,6 +311,10 @@ export const en = {
       title: 'No results found',
       subtitle: 'Try searching a different subject or lecture name.',
     },
+    stageUnknown: {
+      title: "We couldn't determine your stage",
+      subtitle: 'Please try logging in again, or contact support.',
+    },
   },
 
   courseDetails: {
@@ -319,6 +328,10 @@ export const en = {
         notStarted: 'Not Started',
         inProgress: 'In Progress',
       },
+      locked: 'Locked',
+    },
+    attachmentsSection: {
+      title: 'Attachments',
     },
     quizzesSection: {
       title: 'Quizzes',

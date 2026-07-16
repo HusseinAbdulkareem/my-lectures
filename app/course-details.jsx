@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useMemo } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Screen from '../components/layout/Screen';
@@ -12,164 +12,221 @@ import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Text from '../components/ui/Text';
 import Avatar from '../components/ui/Avatar';
-import ProgressBar from '../components/ui/ProgressBar';
 import FadeSlideIn from '../components/ui/FadeSlideIn';
 import Skeleton from '../components/ui/Skeleton';
 import { useLanguage } from '../hooks/useLanguage';
-import courseService from '../services/courseService';
-import teacherService from '../services/teacherService';
+import useCourseDetails from '../hooks/useCourseDetails';
 import { colors, radius, spacing, typography } from '../theme';
 
-function LectureCard({ lecture, index, onPress }) {
-  const { t } = useLanguage();
-  const statusLabel = lecture.completed
-    ? t('subjectsPage.stats.completed')
-    : lecture.progress > 0
-    ? t('courseDetails.lecture.status.inProgress')
-    : t('courseDetails.lecture.status.notStarted');
-  const statusVariant = lecture.completed ? 'success' : lecture.progress > 0 ? 'warning' : 'neutral';
+// Every bilingual field on this backend is { ar, en }.
+function pickText(field, language) {
+  if (!field) return '';
+  if (typeof field === 'string') return field;
+  return field[language] || field.en || field.ar || '';
+}
+
+function LectureCard({ lecture, index, language, t, onPress }) {
+  const isLocked = !lecture.isFree;
 
   return (
-    <Card onPress={onPress} style={styles.lectureCard}>
+    <Card onPress={isLocked ? undefined : onPress} style={styles.lectureCard}>
       <Row style={styles.lectureTopRow}>
         <View style={styles.lectureNumber}>
-          <Text style={styles.lectureNumberText}>{index + 1}</Text>
+          {isLocked ? (
+            <Ionicons name="lock-closed" size={14} color={colors.primary} />
+          ) : (
+            <Text style={styles.lectureNumberText}>{index + 1}</Text>
+          )}
         </View>
         <View style={styles.lectureInfo}>
           <Text style={styles.lectureTitle} numberOfLines={2}>
-            {lecture.title}
+            {pickText(lecture.title, language)}
           </Text>
-          <Row style={styles.lectureMetaLeft}>
-            <Ionicons name="time-outline" size={14} color={colors.subtitle} />
-            <Text style={styles.lectureMetaText}>
-              {t('courseDetails.lecture.minutes', { count: lecture.durationMinutes })}
-            </Text>
-          </Row>
+          {!!lecture.estimatedDuration && (
+            <Row style={styles.lectureMetaLeft}>
+              <Ionicons name="time-outline" size={14} color={colors.subtitle} />
+              <Text style={styles.lectureMetaText}>
+                {t('courseDetails.lecture.minutes', { count: lecture.estimatedDuration })}
+              </Text>
+            </Row>
+          )}
         </View>
       </Row>
 
       <Row style={styles.lectureMetaRow}>
-        <Badge label={statusLabel} variant={statusVariant} />
-        <Button title={t('home.freeLectures.watch')} size="sm" fullWidth={false} onPress={onPress} />
+        <Badge
+          label={isLocked ? t('courseDetails.lecture.locked') : t('home.freeLectures.free')}
+          variant={isLocked ? 'neutral' : 'success'}
+        />
+        {!isLocked && (
+          <Button title={t('home.freeLectures.watch')} size="sm" fullWidth={false} onPress={onPress} />
+        )}
       </Row>
     </Card>
   );
 }
 
 export default function CourseDetailsScreen() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { subjectId } = useLocalSearchParams();
+  const { subject, lectures, lectureCount, doctorName, isInitialLoading, refresh } =
+    useCourseDetails(subjectId);
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [subject, setSubject] = useState(null);
-  const [lectures, setLectures] = useState([]);
-  const [teacher, setTeacher] = useState(null);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadCourse() {
-      setIsLoading(true);
-      const subjectResult = await courseService.getSubjectById(subjectId);
-      const lecturesResult = await courseService.getLecturesBySubject(subjectId);
-      const teacherResult = subjectResult ? await teacherService.getTeacherById(subjectResult.teacherId) : null;
-
-      if (!isMounted) return;
-
-      setSubject(subjectResult);
-      setLectures(lecturesResult);
-      setTeacher(teacherResult);
-      setIsLoading(false);
-    }
-
-    loadCourse();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [subjectId]);
+  const attachments = useMemo(() => {
+    const items = [];
+    lectures.data.forEach((lecture) => {
+      const lectureTitle = pickText(lecture.title, language);
+      if (lecture.pdf?.url) {
+        items.push({
+          key: `${lecture._id}-pdf`,
+          url: lecture.pdf.url,
+          name: lecture.pdf.originalName || lectureTitle,
+          lectureTitle,
+        });
+      }
+      (lecture.attachments ?? []).forEach((attachment, index) => {
+        if (!attachment?.url) return;
+        items.push({
+          key: `${lecture._id}-attachment-${index}`,
+          url: attachment.url,
+          name: attachment.originalName || lectureTitle,
+          lectureTitle,
+        });
+      });
+    });
+    return items;
+  }, [lectures.data, language]);
 
   const handleLecturePress = (lecture) => {
-    router.push({ pathname: '/lecture-details', params: { lectureId: lecture.id } });
+    router.push({ pathname: '/lecture-details', params: { lectureId: lecture._id } });
   };
 
-  if (isLoading) {
+  if (isInitialLoading) {
     return (
       <Screen scroll contentContainerStyle={styles.scrollContent}>
         <View style={styles.content}>
           <Skeleton height={28} width={180} style={{ marginBottom: spacing.lg }} />
-          <Skeleton height={200} radius={radius.xxl} style={styles.sectionGap} />
+          <Skeleton height={140} radius={radius.xxl} style={styles.sectionGap} />
           <Skeleton height={110} radius={radius.xl} style={styles.sectionGap} />
-          <Skeleton height={140} radius={radius.xl} style={styles.sectionGap} />
           <Skeleton height={140} radius={radius.xl} style={styles.sectionGap} />
         </View>
       </Screen>
     );
   }
 
+  if (subject.error || !subject.data) {
+    return (
+      <Screen scroll contentContainerStyle={styles.scrollContent}>
+        <View style={styles.content}>
+          <Header showBack />
+          <EmptyState
+            icon="alert-circle-outline"
+            title={t('common.loadFailed')}
+            actionLabel={t('common.retry')}
+            onActionPress={refresh}
+          />
+        </View>
+      </Screen>
+    );
+  }
+
+  const subjectName = pickText(subject.data.name, language);
+  const subjectDescription = pickText(subject.data.description, language);
+
   return (
     <Screen scroll contentContainerStyle={styles.scrollContent}>
       <View style={styles.content}>
-        <Header title={subject?.name} showBack />
+        <Header title={subjectName} showBack />
 
-          {subject && (
-            <FadeSlideIn delay={30} style={styles.sectionGap}>
-              <Card>
-                <Row style={styles.subjectHeaderRow}>
-                  <View style={[styles.subjectIcon, { backgroundColor: `${subject.color}22` }]}>
-                    <Ionicons name={subject.icon} size={28} color={subject.color} />
-                  </View>
-                  <View style={styles.subjectHeaderInfo}>
-                    <Text style={styles.subjectName}>{subject.name}</Text>
-                    <Text style={styles.subjectLectures}>
-                      {t('home.subjects.lecturesCount', { count: subject.lecturesCount })}
-                    </Text>
-                  </View>
-                </Row>
-                <Row style={styles.subjectProgressRow}>
-                  <Text style={styles.subjectProgressLabel}>{t('common.progress')}</Text>
-                  <Text style={styles.subjectProgressValue}>{Math.round(subject.progress * 100)}%</Text>
-                </Row>
-                <ProgressBar progress={subject.progress} height={8} />
-              </Card>
-            </FadeSlideIn>
-          )}
-
-          {teacher && (
-            <FadeSlideIn delay={80} style={styles.sectionGap}>
-              <SectionHeader title={t('courseDetails.teacherSection.title')} />
-              <Card>
-                <Row style={styles.teacherRow}>
-                  <Avatar name={teacher.name} size={56} />
-                  <View style={styles.teacherInfo}>
-                    <Text style={styles.teacherName}>{teacher.name}</Text>
-                    <Text style={styles.teacherSpecialty}>{teacher.specialty}</Text>
-                    <Text style={styles.teacherDescription}>
-                      {t('courseDetails.teacherSection.description', { specialty: teacher.specialty })}
-                    </Text>
-                  </View>
-                </Row>
-              </Card>
-            </FadeSlideIn>
-          )}
-
-          <FadeSlideIn delay={130} style={styles.sectionGapLast}>
-            <SectionHeader title={t('courseDetails.lecturesSection.title')} />
-            {lectures.length === 0 ? (
-              <EmptyState icon="file-tray-outline" title={t('courseDetails.lecturesSection.empty')} />
-            ) : (
-              <View style={styles.lectureList}>
-                {lectures.map((lecture, index) => (
-                  <LectureCard
-                    key={lecture.id}
-                    lecture={lecture}
-                    index={index}
-                    onPress={() => handleLecturePress(lecture)}
-                  />
-                ))}
+        <FadeSlideIn delay={30} style={styles.sectionGap}>
+          <Card>
+            <Row style={styles.subjectHeaderRow}>
+              <View style={styles.subjectIcon}>
+                <Ionicons name="book-outline" size={28} color={colors.primary} />
               </View>
+              <View style={styles.subjectHeaderInfo}>
+                <Text style={styles.subjectName}>{subjectName}</Text>
+                <Text style={styles.subjectLectures}>
+                  {t('home.subjects.lecturesCount', { count: lectureCount })}
+                </Text>
+              </View>
+            </Row>
+            {!!subjectDescription && (
+              <Text style={styles.subjectDescription}>{subjectDescription}</Text>
             )}
+          </Card>
+        </FadeSlideIn>
+
+        {doctorName && (
+          <FadeSlideIn delay={80} style={styles.sectionGap}>
+            <SectionHeader title={t('courseDetails.teacherSection.title')} />
+            <Card>
+              <Row style={styles.teacherRow}>
+                <Avatar name={pickText(doctorName, language)} size={56} />
+                <View style={styles.teacherInfo}>
+                  <Text style={styles.teacherName}>{pickText(doctorName, language)}</Text>
+                </View>
+              </Row>
+            </Card>
           </FadeSlideIn>
+        )}
+
+        <FadeSlideIn delay={130} style={styles.sectionGap}>
+          <SectionHeader title={t('courseDetails.lecturesSection.title')} />
+          {lectures.error ? (
+            <EmptyState
+              icon="alert-circle-outline"
+              title={t('common.loadFailed')}
+              actionLabel={t('common.retry')}
+              onActionPress={refresh}
+            />
+          ) : lectures.data.length === 0 ? (
+            <EmptyState icon="file-tray-outline" title={t('courseDetails.lecturesSection.empty')} />
+          ) : (
+            <View style={styles.lectureList}>
+              {lectures.data.map((lecture, index) => (
+                <LectureCard
+                  key={lecture._id}
+                  lecture={lecture}
+                  index={index}
+                  language={language}
+                  t={t}
+                  onPress={() => handleLecturePress(lecture)}
+                />
+              ))}
+            </View>
+          )}
+        </FadeSlideIn>
+
+        {attachments.length > 0 && (
+          <FadeSlideIn delay={180} style={styles.sectionGapLast}>
+            <SectionHeader title={t('courseDetails.attachmentsSection.title')} />
+            <View style={styles.lectureList}>
+              {attachments.map((item) => (
+                <Card
+                  key={item.key}
+                  onPress={() => Linking.openURL(item.url)}
+                  style={styles.attachmentCard}
+                >
+                  <Row style={styles.attachmentRow}>
+                    <View style={styles.attachmentIcon}>
+                      <Ionicons name="document-text-outline" size={20} color={colors.primary} />
+                    </View>
+                    <View style={styles.attachmentInfo}>
+                      <Text style={styles.attachmentName} numberOfLines={1}>
+                        {item.name}
+                      </Text>
+                      <Text style={styles.attachmentLecture} numberOfLines={1}>
+                        {item.lectureTitle}
+                      </Text>
+                    </View>
+                    <Ionicons name="download-outline" size={18} color={colors.subtitle} />
+                  </Row>
+                </Card>
+              ))}
+            </View>
+          </FadeSlideIn>
+        )}
       </View>
     </Screen>
   );
@@ -194,7 +251,6 @@ const styles = StyleSheet.create({
   subjectHeaderRow: {
     alignItems: 'center',
     gap: spacing.sm,
-    marginBottom: spacing.lg,
   },
   subjectIcon: {
     width: 56,
@@ -202,6 +258,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
   },
   subjectHeaderInfo: {
     flex: 1,
@@ -216,19 +273,10 @@ const styles = StyleSheet.create({
     color: colors.subtitle,
     marginTop: spacing.xxs,
   },
-  subjectProgressRow: {
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.xs,
-  },
-  subjectProgressLabel: {
+  subjectDescription: {
     fontSize: typography.size.sm,
     color: colors.subtitle,
-  },
-  subjectProgressValue: {
-    fontSize: typography.size.sm,
-    fontWeight: typography.weight.bold,
-    color: colors.text,
+    marginTop: spacing.md,
   },
 
   lectureList: {
@@ -269,6 +317,7 @@ const styles = StyleSheet.create({
   lectureMetaLeft: {
     alignItems: 'center',
     gap: spacing.xxs,
+    marginTop: 2,
   },
   lectureMetaText: {
     fontSize: typography.size.xs,
@@ -287,14 +336,33 @@ const styles = StyleSheet.create({
     fontWeight: typography.weight.bold,
     color: colors.text,
   },
-  teacherSpecialty: {
-    fontSize: typography.size.sm,
-    color: colors.subtitle,
-    marginTop: 2,
+
+  attachmentCard: {
+    paddingVertical: spacing.sm,
   },
-  teacherDescription: {
+  attachmentRow: {
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  attachmentIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
+  },
+  attachmentInfo: {
+    flex: 1,
+  },
+  attachmentName: {
+    fontSize: typography.size.sm,
+    fontWeight: typography.weight.semibold,
+    color: colors.text,
+  },
+  attachmentLecture: {
     fontSize: typography.size.xs,
     color: colors.subtitle,
-    marginTop: spacing.xxs,
+    marginTop: 2,
   },
 });

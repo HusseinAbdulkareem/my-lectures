@@ -11,6 +11,8 @@ export const ar = {
     search: 'بحث',
     notifications: 'الإشعارات',
     clear: 'مسح',
+    retry: 'إعادة المحاولة',
+    loadFailed: 'تعذر تحميل هذا. حاول مرة أخرى.',
   },
 
   nav: {
@@ -181,11 +183,13 @@ export const ar = {
       title: 'المواد الدراسية',
       seeAll: 'عرض الكل',
       lecturesCount: '{{count}} محاضرة',
+      empty: 'لا توجد مواد دراسية لمرحلتك بعد.',
     },
     freeLectures: {
       title: 'محاضرات مجانية',
       free: 'مجاني',
       watch: 'مشاهدة',
+      empty: 'لا توجد محاضرات مجانية بعد.',
     },
     upcomingQuizzes: {
       title: 'الاختبارات القادمة',
@@ -209,6 +213,7 @@ export const ar = {
     },
     announcements: {
       title: 'أحدث الإعلانات',
+      empty: 'لا توجد إعلانات حاليًا.',
     },
   },
 
@@ -306,6 +311,10 @@ export const ar = {
       title: 'لا توجد نتائج',
       subtitle: 'حاول البحث باسم مادة أو محاضرة مختلفة.',
     },
+    stageUnknown: {
+      title: 'تعذر تحديد مرحلتك الدراسية',
+      subtitle: 'يرجى تسجيل الدخول مرة أخرى أو التواصل مع الدعم.',
+    },
   },
 
   courseDetails: {
@@ -319,6 +328,10 @@ export const ar = {
         notStarted: 'لم يبدأ',
         inProgress: 'قيد المتابعة',
       },
+      locked: 'مقفل',
+    },
+    attachmentsSection: {
+      title: 'المرفقات',
     },
     quizzesSection: {
       title: 'الاختبارات',

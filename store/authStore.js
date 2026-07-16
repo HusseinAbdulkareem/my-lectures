@@ -7,6 +7,14 @@ import { getDeviceId } from '../utils/deviceId';
 const ACCESS_TOKEN_KEY = 'aper.accessToken';
 const REFRESH_TOKEN_KEY = 'aper.refreshToken';
 const USER_KEY = 'aper.user';
+// POST /auth/register is the only backend endpoint that ever returns the
+// caller's Student profile (with populated stage) — login/refresh/users/me
+// do not. This is persisted so a student's stage is still known on later
+// app opens (same install), without ever re-fetching it from an endpoint
+// that doesn't return it. See homeService/useHome for how a missing stage
+// (e.g. a login-only session on a fresh install) is handled: the
+// stage-dependent Home sections are hidden rather than guessed at.
+const STUDENT_KEY = 'aper.student';
 
 async function persistTokens({ accessToken, refreshToken }) {
   await Promise.all([
@@ -23,11 +31,20 @@ async function persistUser(user) {
   }
 }
 
+async function persistStudent(student) {
+  if (student) {
+    await SecureStore.setItemAsync(STUDENT_KEY, JSON.stringify(student));
+  } else {
+    await SecureStore.deleteItemAsync(STUDENT_KEY);
+  }
+}
+
 async function clearPersistedSession() {
   await Promise.all([
     SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY),
     SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY),
     SecureStore.deleteItemAsync(USER_KEY),
+    SecureStore.deleteItemAsync(STUDENT_KEY),
   ]);
 }
 
@@ -41,6 +58,7 @@ function resolveErrorMessage(error) {
 
 export const useAuthStore = create((set, get) => ({
   user: null,
+  student: null,
   accessToken: null,
   refreshToken: null,
   isAuthenticated: false,
@@ -53,33 +71,21 @@ export const useAuthStore = create((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const deviceId = await getDeviceId();
-      if (__DEV__) console.log('[TRACE login] 1. calling POST /auth/login', { email, deviceId });
-
       const response = await apiClient.post('/auth/login', {
         email,
         password,
         platform: 'mobile',
         deviceId,
       });
-      if (__DEV__) console.log('[TRACE login] 2. axios resolved. status:', response.status);
-      if (__DEV__) console.log('[TRACE login] 3. response.data:', JSON.stringify(response.data));
 
       // The backend wraps every response as { success, data: {...} } — the
       // actual tokens/user live one level deeper than axios's response.data.
+      // Note: login does not return a `student` object (only register
+      // does) — any previously-persisted student/stage is left untouched.
       const { accessToken, refreshToken, user } = response.data.data;
-      if (__DEV__) {
-        console.log('[TRACE login] 4. response.data.data exists:', !!response.data.data);
-        console.log('[TRACE login] 5. accessToken defined:', typeof accessToken, accessToken != null);
-        console.log('[TRACE login] 6. refreshToken defined:', typeof refreshToken, refreshToken != null);
-        console.log('[TRACE login] 7. user defined:', typeof user, user != null);
-      }
 
       await persistTokens({ accessToken, refreshToken });
-      if (__DEV__) console.log('[TRACE login] 8. SecureStore.setItemAsync succeeded for both tokens');
-
       await persistUser(user);
-      if (__DEV__) console.log('[TRACE login] 9. SecureStore.setItemAsync succeeded for user');
-
       set({
         user,
         accessToken,
@@ -87,19 +93,8 @@ export const useAuthStore = create((set, get) => ({
         isAuthenticated: true,
         isLoading: false,
       });
-      if (__DEV__) {
-        console.log('[TRACE login] 10. Zustand updated. isAuthenticated:', useAuthStore.getState().isAuthenticated);
-      }
-
       return { success: true };
     } catch (error) {
-      if (__DEV__) {
-        console.log('[TRACE login] CAUGHT ERROR — execution stopped here');
-        console.log('[TRACE login] error:', error);
-        console.log('[TRACE login] error.response:', error?.response);
-        console.log('[TRACE login] error.response?.data:', error?.response?.data);
-        console.log('[TRACE login] error.message:', error?.message);
-      }
       const message = resolveErrorMessage(error);
       set({ isLoading: false, error: message });
       return { success: false, error: message, status: error?.response?.status };
@@ -117,12 +112,16 @@ export const useAuthStore = create((set, get) => ({
       const response = await apiClient.post('/auth/register', payload);
 
       // Same envelope as login: real payload is under response.data.data.
-      const { accessToken, refreshToken, user } = response.data.data;
+      // Register is the only call that also returns `student` (with its
+      // populated stage) — captured here since no other endpoint provides it.
+      const { accessToken, refreshToken, user, student } = response.data.data;
 
       await persistTokens({ accessToken, refreshToken });
       await persistUser(user);
+      await persistStudent(student);
       set({
         user,
+        student: student ?? null,
         accessToken,
         refreshToken,
         isAuthenticated: true,
@@ -172,10 +171,11 @@ export const useAuthStore = create((set, get) => ({
   bootstrap: async () => {
     set({ isBootstrapping: true });
     try {
-      const [accessToken, refreshToken, userRaw] = await Promise.all([
+      const [accessToken, refreshToken, userRaw, studentRaw] = await Promise.all([
         SecureStore.getItemAsync(ACCESS_TOKEN_KEY),
         SecureStore.getItemAsync(REFRESH_TOKEN_KEY),
         SecureStore.getItemAsync(USER_KEY),
+        SecureStore.getItemAsync(STUDENT_KEY),
       ]);
 
       if (!refreshToken) {
@@ -187,6 +187,7 @@ export const useAuthStore = create((set, get) => ({
         accessToken: accessToken ?? null,
         refreshToken,
         user: userRaw ? JSON.parse(userRaw) : null,
+        student: studentRaw ? JSON.parse(studentRaw) : null,
       });
 
       await get().refresh();
@@ -216,6 +217,7 @@ export const useAuthStore = create((set, get) => ({
     await clearPersistedSession();
     set({
       user: null,
+      student: null,
       accessToken: null,
       refreshToken: null,
       isAuthenticated: false,
