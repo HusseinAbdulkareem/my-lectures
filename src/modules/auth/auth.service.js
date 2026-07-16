@@ -173,6 +173,18 @@ const login = async ({ email, password, platform, deviceId }) => {
     throw ApiError.forbidden("This account has been deactivated");
   }
 
+  // Platform-based role enforcement — the mobile app is student-only, the
+  // dashboard is admin/doctor-only. Checked before any token generation or
+  // session creation below, so a rejected login never touches RefreshToken
+  // or *SessionVersion.
+  if (platform === PLATFORMS.MOBILE && user.role.name !== "student") {
+    throw ApiError.forbidden("Only students can sign in to the mobile application.");
+  }
+
+  if (platform === PLATFORMS.DASHBOARD && user.role.name === "student") {
+    throw ApiError.forbidden("Students cannot sign in to the dashboard.");
+  }
+
   if (platform === PLATFORMS.MOBILE) {
     // A new mobile login invalidates every previous mobile session in one
     // atomic step: the version bump kills any still-valid access token from
