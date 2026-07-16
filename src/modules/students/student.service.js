@@ -8,6 +8,14 @@ const { paginate } = require("../../utils/queryBuilder");
 const { isAdmin, isDoctor, getOwnDoctorId, getOwnStageIds, getOwnQuizIds } = require("../../utils/doctorScope");
 const { SEARCHABLE_FIELDS } = require("./student.constants");
 
+// Resolves the Student profile linked to an authenticated User, with Stage
+// populated the same way register/login/refresh/getMe all present it — the
+// one shared lookup every auth entry point uses so a Student's Stage
+// context is never re-derived differently in different places. Always
+// keyed off the User's own _id (never a client-supplied studentId/stageId),
+// and never returns a soft-deleted profile.
+const getStudentProfileByUserId = async (userId) => Student.findOne({ user: userId, isDeleted: false }).populate("stage");
+
 const buildFilter = (query) => {
   const filter = { isDeleted: false };
 
@@ -172,4 +180,11 @@ const restoreStudent = async (id, userId) => {
   return student;
 };
 
-module.exports = { listStudents, getStudentById, updateStudent, deleteStudent, restoreStudent };
+module.exports = {
+  listStudents,
+  getStudentById,
+  updateStudent,
+  deleteStudent,
+  restoreStudent,
+  getStudentProfileByUserId,
+};

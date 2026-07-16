@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 
 const User = require("../users/user.model");
 const Student = require("../students/student.model");
+const { getStudentProfileByUserId } = require("../students/student.service");
 const Stage = require("../stages/stage.model");
 const Role = require("./role.model");
 const RefreshToken = require("./auth.model");
@@ -103,7 +104,7 @@ const toBilingualName = (name) => (typeof name === "string" ? { ar: name, en: na
 // client-supplied value here.
 const register = async ({ name, email, password, stageId, deviceId }) => {
   try {
-    const { userId, studentId } = await runInTransaction(async (session) => {
+    const { userId } = await runInTransaction(async (session) => {
       const existingUser = await User.exists({ email }).session(session);
 
       if (existingUser) {
@@ -149,7 +150,10 @@ const register = async ({ name, email, password, stageId, deviceId }) => {
     });
 
     const user = await User.findById(userId).populate("role");
-    const student = await Student.findById(studentId).populate("stage");
+    // studentId is only used above to create the transaction result — the
+    // actual lookup goes through the same shared helper login/refresh/getMe
+    // use, so all four return an identical Student+Stage shape.
+    const student = await getStudentProfileByUserId(userId);
     const tokens = await buildAuthTokens(user, PLATFORMS.MOBILE, deviceId);
 
     return { user, student, tokens };
@@ -203,7 +207,12 @@ const login = async ({ email, password, platform, deviceId }) => {
 
   const tokens = await buildAuthTokens(user, platform, deviceId);
 
-  return { user, tokens };
+  // Student is the only role with a linked profile — Admin/Doctor keep
+  // their existing response shape unchanged (student stays undefined, so
+  // it's dropped from the JSON entirely rather than sent as an extra key).
+  const student = user.role.name === "student" ? await getStudentProfileByUserId(user._id) : undefined;
+
+  return { user, student, tokens };
 };
 
 const refresh = async (refreshToken) => {
@@ -228,7 +237,11 @@ const refresh = async (refreshToken) => {
   // session's platform.
   const tokens = await buildAuthTokens(user, storedToken.platform, storedToken.deviceId);
 
-  return { user, tokens };
+  // Same Student+Stage shape as login/register — undefined (and therefore
+  // absent from the JSON) for any non-student session.
+  const student = user.role.name === "student" ? await getStudentProfileByUserId(user._id) : undefined;
+
+  return { user, student, tokens };
 };
 
 const logout = async (refreshToken) => {

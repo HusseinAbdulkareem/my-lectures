@@ -9,15 +9,15 @@ const register = catchAsync(async (req, res) => {
 });
 
 const login = catchAsync(async (req, res) => {
-  const { user, tokens } = await authService.login(req.body);
+  const { user, student, tokens } = await authService.login(req.body);
 
-  return new ApiResponse(200, { user, ...tokens }, "Login successful").send(res);
+  return new ApiResponse(200, { user, student, ...tokens }, "Login successful").send(res);
 });
 
 const refresh = catchAsync(async (req, res) => {
-  const { user, tokens } = await authService.refresh(req.body.refreshToken);
+  const { user, student, tokens } = await authService.refresh(req.body.refreshToken);
 
-  return new ApiResponse(200, { user, ...tokens }, "Token refreshed successfully").send(res);
+  return new ApiResponse(200, { user, student, ...tokens }, "Token refreshed successfully").send(res);
 });
 
 const logout = catchAsync(async (req, res) => {
