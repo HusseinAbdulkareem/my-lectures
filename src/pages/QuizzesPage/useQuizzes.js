@@ -30,6 +30,24 @@ const loadAllLectureOptions = async (api) => {
   return lectures;
 };
 
+const loadAllDoctors = async (api) => {
+  const doctors = [];
+  let page = 1;
+  let totalPages = 1;
+
+  do {
+    const { data } = await api.get("/doctors", {
+      params: { page, limit: 100, sort: "name.ar" },
+    });
+    if (!data?.success) throw new Error(data?.message || "تعذر تحميل التكليفات");
+    doctors.push(...data.data);
+    totalPages = data.meta?.totalPages || 1;
+    page += 1;
+  } while (page <= totalPages);
+
+  return doctors;
+};
+
 export function useQuizzes(initialView = "quizzes") {
   const api = useAxios();
   const navigate = useNavigate();
@@ -144,13 +162,12 @@ export function useQuizzes(initialView = "quizzes") {
   const { data: stages = [] } = useQuery({ queryKey: ["stages", "quiz-options"], queryFn: async () => { const { data } = await api.get("/stages", { params: { limit: 100, sort: "order" } }); if (!data?.success) throw new Error(data?.message); return data.data; } });
   const { data: subjects = [] } = useQuery({ queryKey: ["subjects", "quiz-options"], queryFn: async () => { const { data } = await api.get("/subjects", { params: { limit: 100, sort: "name.ar" } }); if (!data?.success) throw new Error(data?.message); return data.data; } });
   const { data: lectures = [] } = useQuery({ queryKey: ["lectures", "quiz-options"], queryFn: () => loadAllLectureOptions(api) });
-  const teachingAssignments = Array.from(
-    new Map(
-      lectures
-        .map((lectureOption) => lectureOption.assignment)
-        .filter(Boolean)
-        .map((assignment) => [assignment._id, assignment]),
-    ).values(),
+  const { data: doctors = [], isLoading: isLoadingAssignments } = useQuery({
+    queryKey: ["doctors", "quiz-options"],
+    queryFn: () => loadAllDoctors(api),
+  });
+  const teachingAssignments = doctors.flatMap(
+    (doctorOption) => doctorOption.assignments || [],
   );
   const getLecturesForAssignment = (assignmentId) =>
     assignmentId
@@ -191,7 +208,7 @@ export function useQuizzes(initialView = "quizzes") {
     view, setView, canManage,
     quizzes: data?.data ?? [], totalCount: data?.meta?.totalResults ?? 0, totalPages: data?.meta?.totalPages || 1, isLoading, isError, error, refetch,
     search, setSearch, stage, setStage, subject, setSubject, lecture, setLecture, published, setPublished, sort, setSortField, page, setPage,
-    stages, subjects, lectures, teachingAssignments, getLecturesForAssignment, quizOptions, students,
+    stages, subjects, lectures, teachingAssignments, isLoadingAssignments, getLecturesForAssignment, quizOptions, students,
     showAddModal, setShowAddModal, addQuiz, isAdding,
     editTarget: quizDetails || editTarget, setEditTarget, isLoadingQuiz, updateQuiz, isUpdating,
     deleteTarget, confirmDelete: setDeleteTarget, cancelDelete: () => setDeleteTarget(null), deleteQuiz, isDeleting,

@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import TeachingAssignmentSelect from "@/components/TeachingAssignmentSelect";
 import { quizValidationRules } from "@/pages/QuizzesPage/schema";
 
-export default function QuizFormFields({ register, control, watch, setValue, errors, assignments, getLecturesForAssignment }) {
+export default function QuizFormFields({ register, control, watch, setValue, errors, assignments, isLoadingAssignments, getLecturesForAssignment }) {
   const assignmentId = watch("assignmentId");
   const lectures = getLecturesForAssignment(assignmentId);
   const lectureField = (
@@ -44,6 +44,7 @@ export default function QuizFormFields({ register, control, watch, setValue, err
               setValue("lecture", "", { shouldDirty: true, shouldValidate: true });
             }}
             assignments={assignments}
+            disabled={isLoadingAssignments}
             error={errors.assignmentId?.message}
           />
         )}
