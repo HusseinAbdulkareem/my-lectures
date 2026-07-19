@@ -19,8 +19,18 @@ import BottomSheet from '../components/ui/BottomSheet';
 import { useLanguage } from '../hooks/useLanguage';
 import useAuthStore from '../store/authStore';
 import stageService from '../services/stageService';
+import { getBackendErrorMessage } from '../services/api';
 import { isValidEmail, isValidPassword } from '../utils/validators';
 import { colors, radius, spacing, typography } from '../theme';
+
+// Same precedence as store/authStore.js's resolveErrorMessage: a real
+// backend message always wins; the generic strings are only for when there
+// truly is no response to read from (or a response with no usable message).
+function resolveStagesError(error, t) {
+  const backendMessage = getBackendErrorMessage(error);
+  if (backendMessage) return backendMessage;
+  return error?.response ? t('auth.errors.generic') : t('auth.errors.network');
+}
 
 function getStageId(stage) {
   return stage?.id ?? stage?._id;
@@ -70,7 +80,25 @@ export default function RegisterScreen() {
         const result = await stageService.getStages();
         if (isMounted) setStages(Array.isArray(result) ? result : []);
       } catch (error) {
-        if (isMounted) setStagesError(t('auth.errors.network'));
+        if (__DEV__) {
+          const requestReachedBackend = !!error?.response;
+          const requestWasSent = !!error?.request;
+          console.log('[TRACE stages] request URL:', `${error?.config?.baseURL ?? ''}${error?.config?.url ?? ''}`);
+          console.log('[TRACE stages] request method:', error?.config?.method?.toUpperCase());
+          console.log('[TRACE stages] HTTP status:', error?.response?.status);
+          console.log('[TRACE stages] response body:', JSON.stringify(error?.response?.data));
+          console.log('[TRACE stages] backend message:', getBackendErrorMessage(error));
+          console.log('[TRACE stages] axios error.code:', error?.code);
+          console.log('[TRACE stages] axios error.message:', error?.message);
+          console.log(
+            '[TRACE stages] reached backend (has response)?',
+            requestReachedBackend,
+            '| request sent (has request)?',
+            requestWasSent
+          );
+          console.log('[TRACE stages] full error object:', error);
+        }
+        if (isMounted) setStagesError(resolveStagesError(error, t));
       } finally {
         if (isMounted) setIsLoadingStages(false);
       }

@@ -7,13 +7,10 @@ import { getDeviceId } from '../utils/deviceId';
 const ACCESS_TOKEN_KEY = 'aper.accessToken';
 const REFRESH_TOKEN_KEY = 'aper.refreshToken';
 const USER_KEY = 'aper.user';
-// POST /auth/register is the only backend endpoint that ever returns the
-// caller's Student profile (with populated stage) — login/refresh/users/me
-// do not. This is persisted so a student's stage is still known on later
-// app opens (same install), without ever re-fetching it from an endpoint
-// that doesn't return it. See homeService/useHome for how a missing stage
-// (e.g. a login-only session on a fresh install) is handled: the
-// stage-dependent Home sections are hidden rather than guessed at.
+// Every auth endpoint (register/login/refresh) and GET /users/me returns
+// the caller's Student profile (with populated stage). Persisted so it
+// survives a cold start without waiting on a network call, and so the last
+// known value is still available if a refresh ever fails offline.
 const STUDENT_KEY = 'aper.student';
 
 async function persistTokens({ accessToken, refreshToken }) {
@@ -80,14 +77,17 @@ export const useAuthStore = create((set, get) => ({
 
       // The backend wraps every response as { success, data: {...} } — the
       // actual tokens/user live one level deeper than axios's response.data.
-      // Note: login does not return a `student` object (only register
-      // does) — any previously-persisted student/stage is left untouched.
-      const { accessToken, refreshToken, user } = response.data.data;
+      // login now also returns `student` (with its populated stage) — the
+      // same shape register/refresh/users-me return — so stage context is
+      // available from a plain login too, not just a fresh registration.
+      const { accessToken, refreshToken, user, student } = response.data.data;
 
       await persistTokens({ accessToken, refreshToken });
       await persistUser(user);
+      await persistStudent(student);
       set({
         user,
+        student: student ?? null,
         accessToken,
         refreshToken,
         isAuthenticated: true,
@@ -146,10 +146,18 @@ export const useAuthStore = create((set, get) => ({
     const response = await apiClient.post('/auth/refresh', { refreshToken, deviceId });
 
     // Same envelope as login/register: real payload is under response.data.data.
-    const { accessToken: newAccessToken, refreshToken: newRefreshToken } = response.data.data;
+    // refresh also returns the same Student+Stage shape as login/register —
+    // captured here too so stage context stays current on every silent
+    // refresh, not just at the moment of login.
+    const {
+      accessToken: newAccessToken,
+      refreshToken: newRefreshToken,
+      student,
+    } = response.data.data;
 
     await persistTokens({ accessToken: newAccessToken, refreshToken: newRefreshToken });
-    set({ accessToken: newAccessToken, refreshToken: newRefreshToken });
+    await persistStudent(student);
+    set({ accessToken: newAccessToken, refreshToken: newRefreshToken, student: student ?? null });
     return newAccessToken;
   },
 
@@ -191,12 +199,14 @@ export const useAuthStore = create((set, get) => ({
       });
 
       await get().refresh();
-      // Same envelope as the other auth endpoints: real payload is under
-      // response.data.data.
+      // Unlike login/register/refresh (which nest { user, student, ... }),
+      // GET /users/me merges the two flat: { ...user, student } — student
+      // must be pulled back out rather than treated as part of the user object.
       const usersMeResponse = await apiClient.get('/users/me');
-      const user = usersMeResponse.data.data;
+      const { student, ...user } = usersMeResponse.data.data;
       await persistUser(user);
-      set({ user, isAuthenticated: true, isBootstrapping: false });
+      await persistStudent(student);
+      set({ user, student: student ?? null, isAuthenticated: true, isBootstrapping: false });
     } catch (error) {
       await get().clear();
       set({ isBootstrapping: false });
