@@ -1,12 +1,18 @@
-const Student = require("./student.model");
-const Attempt = require("../attempts/attempt.model");
+const { prisma } = require("../../config/prisma");
 const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { isAdmin, isDoctor, getOwnDoctorId, getOwnStageIds, getOwnQuizIds } = require("../../utils/doctorScope");
+const { serialize } = require("../../utils/serialize");
+const { STUDENT_MANIFEST } = require("../../utils/serializeManifests");
 const { SEARCHABLE_FIELDS } = require("./student.constants");
+
+const SORTABLE_FIELDS = [
+  "id", "userId", "nameAr", "nameEn", "descriptionAr", "descriptionEn", "stageId",
+  "isActive", "isVisible", "isDeleted", "createdBy", "updatedBy", "createdAt", "updatedAt",
+];
 
 // Resolves the Student profile linked to an authenticated User, with Stage
 // populated the same way register/login/refresh/getMe all present it — the
@@ -14,13 +20,16 @@ const { SEARCHABLE_FIELDS } = require("./student.constants");
 // context is never re-derived differently in different places. Always
 // keyed off the User's own _id (never a client-supplied studentId/stageId),
 // and never returns a soft-deleted profile.
-const getStudentProfileByUserId = async (userId) => Student.findOne({ user: userId, isDeleted: false }).populate("stage");
+const getStudentProfileByUserId = async (userId) => {
+  const student = await prisma.student.findFirst({ where: { userId, isDeleted: false }, include: { stage: true } });
+  return serialize(student, STUDENT_MANIFEST);
+};
 
 const buildFilter = (query) => {
   const filter = { isDeleted: false };
 
   if (query.stage !== undefined) {
-    filter.stage = query.stage;
+    filter.stageId = query.stage;
   }
 
   if (query.isActive !== undefined) {
@@ -45,7 +54,7 @@ const buildFilter = (query) => {
 // platform-wide data with no ownership relation.
 const listStudents = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
-  const sort = buildSortQuery(query.sort);
+  const orderBy = buildSortQuery(query.sort, "-createdAt", SORTABLE_FIELDS);
   const filter = buildFilter(query);
 
   if (isAdmin(requester)) {
@@ -54,37 +63,37 @@ const listStudents = async (query, requester) => {
     const ownDoctorId = await getOwnDoctorId(requester);
     const ownStageIds = await getOwnStageIds(ownDoctorId);
 
-    if (filter.stage !== undefined) {
+    if (filter.stageId !== undefined) {
       // A client-requested stage is only honored if it's one of the
       // doctor's own — never used to widen or bypass the scope.
-      const requestedInScope = ownStageIds.some((stageId) => stageId.toString() === String(filter.stage));
+      const requestedInScope = ownStageIds.some((stageId) => stageId === String(filter.stageId));
 
       if (!requestedInScope) {
         return { results: [], meta: buildPaginationMeta(page, limit, 0) };
       }
     } else {
-      filter.stage = { $in: ownStageIds };
+      filter.stageId = { in: ownStageIds };
     }
   } else {
     return { results: [], meta: buildPaginationMeta(page, limit, 0) };
   }
 
-  const { results, totalResults } = await paginate(Student, {
-    filter,
-    sort,
+  const { results, totalResults } = await paginate(prisma.student, {
+    where: filter,
+    orderBy,
     skip,
-    limit,
-    populate: "stage",
+    take: limit,
+    include: { stage: true },
   });
 
-  return { results, meta: buildPaginationMeta(page, limit, totalResults) };
+  return { results: serialize(results, STUDENT_MANIFEST), meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
 const getStudentById = async (id, requester) => {
-  // Fetched unpopulated first so an out-of-scope/unauthorized request never
+  // Fetched unscoped first so an out-of-scope/unauthorized request never
   // pays for the stage/user population below — those queries only run once
   // the caller is confirmed allowed to see this student.
-  const student = await Student.findOne({ _id: id, isDeleted: false });
+  const student = await prisma.student.findFirst({ where: { id, isDeleted: false } });
 
   if (!student) {
     throw ApiError.notFound("Student not found");
@@ -103,7 +112,7 @@ const getStudentById = async (id, requester) => {
   } else if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
     const ownStageIds = await getOwnStageIds(ownDoctorId);
-    const inScope = ownStageIds.some((stageId) => stageId.toString() === String(student.stage));
+    const inScope = ownStageIds.some((stageId) => stageId === student.stageId);
 
     if (!inScope) {
       throw ApiError.notFound("Student not found");
@@ -114,23 +123,40 @@ const getStudentById = async (id, requester) => {
     throw ApiError.notFound("Student not found");
   }
 
-  await student.populate(["stage", { path: "user", select: "name email isActive createdAt" }]);
+  const populatedStudent = await prisma.student.findUnique({
+    where: { id: student.id },
+    include: {
+      stage: true,
+      user: { select: { name: true, email: true, isActive: true, createdAt: true } },
+    },
+  });
 
-  const attemptFilter = { student: student._id, isDeleted: false };
+  const attemptFilter = { studentId: student.id, isDeleted: false };
 
   if (ownQuizIds) {
-    attemptFilter.quiz = { $in: ownQuizIds };
+    attemptFilter.quizId = { in: ownQuizIds };
   }
 
-  const attempts = await Attempt.find(attemptFilter)
-    .select("quiz score percentage passed startedAt finishedAt")
-    .populate({ path: "quiz", select: "title" })
-    .sort("-startedAt")
-    .lean();
+  const attempts = await prisma.attempt.findMany({
+    where: attemptFilter,
+    select: {
+      id: true,
+      quizId: true,
+      quiz: { select: { id: true, titleAr: true, titleEn: true } },
+      score: true,
+      percentage: true,
+      passed: true,
+      startedAt: true,
+      finishedAt: true,
+    },
+    orderBy: [{ startedAt: "desc" }],
+  });
+
+  const attemptManifest = { relations: { quizId: { key: "quiz", manifest: { bilingual: ["title"] } } } };
 
   return {
-    ...student.toObject(),
-    attempts,
+    ...serialize(populatedStudent, STUDENT_MANIFEST),
+    attempts: serialize(attempts, attemptManifest),
     // No per-student subscription/purchase record exists in this data model
     // (Subscription is a plan catalog, not an enrollment) — left null rather
     // than fabricated. See dashboard.service.js for the same convention.
@@ -139,45 +165,54 @@ const getStudentById = async (id, requester) => {
 };
 
 const updateStudent = async (id, data, userId) => {
-  const student = await Student.findOneAndUpdate(
-    { _id: id, isDeleted: false },
-    { ...data, updatedBy: userId },
-    { returnDocument: "after", runValidators: true }
-  );
+  try {
+    const student = await prisma.student.update({
+      where: { id, isDeleted: false },
+      data: { ...data, updatedBy: userId },
+      include: { stage: true },
+    });
 
-  if (!student) {
-    throw ApiError.notFound("Student not found");
+    return serialize(student, STUDENT_MANIFEST);
+  } catch (error) {
+    if (error?.code === "P2025") {
+      throw ApiError.notFound("Student not found");
+    }
+    throw error;
   }
-
-  return student;
 };
 
 const deleteStudent = async (id, userId) => {
-  const student = await Student.findOneAndUpdate(
-    { _id: id, isDeleted: false },
-    { isDeleted: true, deletedAt: new Date(), updatedBy: userId },
-    { returnDocument: "after" }
-  );
+  try {
+    const student = await prisma.student.update({
+      where: { id, isDeleted: false },
+      data: { isDeleted: true, deletedAt: new Date(), updatedBy: userId },
+      include: { stage: true },
+    });
 
-  if (!student) {
-    throw ApiError.notFound("Student not found");
+    return serialize(student, STUDENT_MANIFEST);
+  } catch (error) {
+    if (error?.code === "P2025") {
+      throw ApiError.notFound("Student not found");
+    }
+    throw error;
   }
-
-  return student;
 };
 
 const restoreStudent = async (id, userId) => {
-  const student = await Student.findOneAndUpdate(
-    { _id: id, isDeleted: true },
-    { isDeleted: false, deletedAt: null, updatedBy: userId },
-    { returnDocument: "after" }
-  );
+  try {
+    const student = await prisma.student.update({
+      where: { id, isDeleted: true },
+      data: { isDeleted: false, deletedAt: null, updatedBy: userId },
+      include: { stage: true },
+    });
 
-  if (!student) {
-    throw ApiError.notFound("Deleted student not found");
+    return serialize(student, STUDENT_MANIFEST);
+  } catch (error) {
+    if (error?.code === "P2025") {
+      throw ApiError.notFound("Deleted student not found");
+    }
+    throw error;
   }
-
-  return student;
 };
 
 module.exports = {

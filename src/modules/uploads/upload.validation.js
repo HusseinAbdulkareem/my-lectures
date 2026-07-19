@@ -1,8 +1,7 @@
 const Joi = require("joi");
 
 const { TEACHING_CATEGORIES, SYSTEM_CATEGORY_VALUES } = require("./upload.constants");
-
-const id = Joi.string().hex().length(24);
+const { uuid: id } = require("../../utils/uuid");
 
 // `category` stays optional: every existing caller (e.g. lecture uploads)
 // sends none and gets the file-type auto-detected exactly as before.

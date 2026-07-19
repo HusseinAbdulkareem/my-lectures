@@ -1,20 +1,25 @@
-const Quiz = require("./quiz.model");
-const Lecture = require("../lectures/lecture.model");
-const DoctorAssignment = require("../doctors/doctorAssignment.model");
+const { prisma } = require("../../config/prisma");
 const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { isDoctor, getOwnDoctorId, getOwnLectureIds } = require("../../utils/doctorScope");
+const { assignmentInclude } = require("../doctors/doctorAssignment.service");
 const { isStudent, applyStudentVisibility } = require("../../utils/contentAccess");
 const studentScope = require("../../utils/studentScope");
+const { toBilingualColumns } = require("../../utils/bilingual");
+const { serialize } = require("../../utils/serialize");
+const { QUIZ_MANIFEST } = require("../../utils/serializeManifests");
 const { SEARCHABLE_FIELDS } = require("./quiz.constants");
 
-const POPULATE_FIELDS = [
-  { path: "lecture", populate: { path: "assignment", populate: ["doctor", "stage", "subject"] } },
-];
+const QUIZ_INCLUDE = { lecture: { include: { assignment: { include: assignmentInclude } } } };
 const FLAG_FILTERS = ["isPublished", "isActive", "isVisible"];
+const SORTABLE_FIELDS = [
+  "id", "titleAr", "titleEn", "descriptionAr", "descriptionEn", "lectureId",
+  "duration", "passingScore", "totalMarks", "maxAttempts", "order", "startDate", "endDate", "isPublished",
+  "isActive", "isVisible", "isDeleted", "createdBy", "updatedBy", "createdAt", "updatedAt",
+];
 
 // A student's `stage`/`lecture` query params are never honored — their own
 // enrolled stage always wins. subject/doctor may still narrow within it.
@@ -23,18 +28,23 @@ const buildFilter = async (query, requester) => {
 
   if (isStudent(requester)) {
     const assignmentFilter = {};
-    if (query.subject !== undefined) assignmentFilter.subject = query.subject;
-    if (query.doctor !== undefined) assignmentFilter.doctor = query.doctor;
-    filter.lecture = { $in: await studentScope.getOwnLectureIds(requester, assignmentFilter) };
+    if (query.subject !== undefined) assignmentFilter.subjectId = query.subject;
+    if (query.doctor !== undefined) assignmentFilter.doctorId = query.doctor;
+    filter.lectureId = { in: await studentScope.getOwnLectureIds(requester, assignmentFilter) };
   } else if (query.lecture !== undefined) {
-    filter.lecture = query.lecture;
+    filter.lectureId = query.lecture;
   } else if (query.stage !== undefined || query.subject !== undefined || query.doctor !== undefined) {
     const assignmentFilter = {};
-    if (query.stage !== undefined) assignmentFilter.stage = query.stage;
-    if (query.subject !== undefined) assignmentFilter.subject = query.subject;
-    if (query.doctor !== undefined) assignmentFilter.doctor = query.doctor;
-    const assignmentIds = await DoctorAssignment.find(assignmentFilter).distinct("_id");
-    filter.lecture = { $in: await Lecture.find({ assignment: { $in: assignmentIds }, isDeleted: false }).distinct("_id") };
+    if (query.stage !== undefined) assignmentFilter.stageId = query.stage;
+    if (query.subject !== undefined) assignmentFilter.subjectId = query.subject;
+    if (query.doctor !== undefined) assignmentFilter.doctorId = query.doctor;
+    const assignments = await prisma.doctorAssignment.findMany({ where: assignmentFilter, select: { id: true } });
+    const assignmentIds = assignments.map((assignment) => assignment.id);
+    const lectures = await prisma.lecture.findMany({
+      where: { assignmentId: { in: assignmentIds }, isDeleted: false },
+      select: { id: true },
+    });
+    filter.lectureId = { in: lectures.map((lecture) => lecture.id) };
   }
 
   FLAG_FILTERS.forEach((field) => {
@@ -51,53 +61,47 @@ const buildFilter = async (query, requester) => {
 // A quiz's owner is derived by traversing quiz.lecture -> lecture.assignment -> doctor.
 // Quizzes with no lecture set have no derivable owner and are never
 // returned to a doctor caller (fail closed).
-const ownsQuiz = (quiz, ownDoctorId) =>
-  Boolean(
-    quiz.lecture?.assignment?.doctor &&
-      String(quiz.lecture.assignment.doctor._id || quiz.lecture.assignment.doctor) === String(ownDoctorId)
-  );
+const ownsQuiz = (quiz, ownDoctorId) => Boolean(quiz.lecture?.assignment?.doctor && quiz.lecture.assignment.doctor.id === ownDoctorId);
 
 const listQuizzes = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
-  const sort = buildSortQuery(query.sort, "order");
+  const orderBy = buildSortQuery(query.sort, "order", SORTABLE_FIELDS);
   const filter = await buildFilter(query, requester);
 
   if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
     const ownLectureIds = await getOwnLectureIds(ownDoctorId);
 
-    if (filter.lecture !== undefined) {
-      const requestedLectureIds = filter.lecture?.$in || [filter.lecture];
-      const allowedLectureIds = ownLectureIds.filter((ownId) =>
-        requestedLectureIds.some((requestedId) => String(requestedId) === String(ownId))
-      );
+    if (filter.lectureId !== undefined) {
+      const requestedLectureIds = filter.lectureId?.in || [filter.lectureId];
+      const allowedLectureIds = ownLectureIds.filter((ownId) => requestedLectureIds.includes(ownId));
 
       if (!allowedLectureIds.length) {
         return { results: [], meta: buildPaginationMeta(page, limit, 0) };
       }
 
-      filter.lecture = { $in: allowedLectureIds };
+      filter.lectureId = { in: allowedLectureIds };
     } else {
-      filter.lecture = { $in: ownLectureIds };
+      filter.lectureId = { in: ownLectureIds };
     }
   } else {
     applyStudentVisibility(filter, requester, { published: true });
   }
 
-  const { results, totalResults } = await paginate(Quiz, {
-    filter,
-    sort,
+  const { results, totalResults } = await paginate(prisma.quiz, {
+    where: filter,
+    orderBy,
     skip,
-    limit,
-    populate: POPULATE_FIELDS,
+    take: limit,
+    include: QUIZ_INCLUDE,
   });
 
-  return { results, meta: buildPaginationMeta(page, limit, totalResults) };
+  return { results: serialize(results, QUIZ_MANIFEST), meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
 const getQuizById = async (id, requester) => {
-  const filter = applyStudentVisibility({ _id: id, isDeleted: false }, requester, { published: true });
-  const quiz = await Quiz.findOne(filter).populate(POPULATE_FIELDS);
+  const filter = applyStudentVisibility({ id, isDeleted: false }, requester, { published: true });
+  const quiz = await prisma.quiz.findFirst({ where: filter, include: QUIZ_INCLUDE });
 
   if (!quiz) {
     throw ApiError.notFound("Quiz not found");
@@ -111,21 +115,21 @@ const getQuizById = async (id, requester) => {
     }
   } else if (isStudent(requester)) {
     const ownStageId = await studentScope.getOwnStageId(requester);
-    const quizStageId = quiz.lecture?.assignment?.stage?._id || quiz.lecture?.assignment?.stage;
+    const quizStageId = quiz.lecture?.assignment?.stage?.id;
 
-    if (!quizStageId || String(quizStageId) !== String(ownStageId)) {
+    if (!quizStageId || quizStageId !== ownStageId) {
       throw ApiError.notFound("Quiz not found");
     }
   }
 
-  return quiz;
+  return serialize(quiz, QUIZ_MANIFEST);
 };
 
 const createQuiz = async (data, requester) => {
-  const { doctor, stage, subject, ...payload } = data;
-  const lecture = await Lecture.findOne({ _id: payload.lecture, isDeleted: false }).populate({
-    path: "assignment",
-    populate: "doctor",
+  const { doctor, stage, subject, lecture: lectureId, title, description, ...payload } = data;
+  const lecture = await prisma.lecture.findFirst({
+    where: { id: lectureId, isDeleted: false },
+    include: { assignment: { select: { doctorId: true } } },
   });
 
   if (!lecture || !lecture.assignment) {
@@ -135,16 +139,28 @@ const createQuiz = async (data, requester) => {
   if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
 
-    if (String(lecture.assignment.doctor._id || lecture.assignment.doctor) !== String(ownDoctorId)) {
+    if (lecture.assignment.doctorId !== ownDoctorId) {
       throw ApiError.forbidden("You do not have access to this lecture");
     }
   }
 
-  return Quiz.create({ ...payload, createdBy: requester.id, updatedBy: requester.id });
+  const quiz = await prisma.quiz.create({
+    data: {
+      ...payload,
+      lectureId: lecture.id,
+      ...toBilingualColumns("title", title),
+      ...(description !== undefined ? toBilingualColumns("description", description) : {}),
+      createdBy: requester.id,
+      updatedBy: requester.id,
+    },
+    include: QUIZ_INCLUDE,
+  });
+
+  return serialize(quiz, QUIZ_MANIFEST);
 };
 
 const updateQuiz = async (id, data, requester) => {
-  const existing = await Quiz.findOne({ _id: id, isDeleted: false }).populate(POPULATE_FIELDS);
+  const existing = await prisma.quiz.findFirst({ where: { id, isDeleted: false }, include: QUIZ_INCLUDE });
 
   if (!existing) {
     throw ApiError.notFound("Quiz not found");
@@ -158,18 +174,18 @@ const updateQuiz = async (id, data, requester) => {
     }
 
     if (data.lecture !== undefined) {
-      const newLecture = await Lecture.findOne({ _id: data.lecture, isDeleted: false }).populate({
-        path: "assignment",
-        populate: "doctor",
+      const newLecture = await prisma.lecture.findFirst({
+        where: { id: data.lecture, isDeleted: false },
+        include: { assignment: { select: { doctorId: true } } },
       });
 
-      if (!newLecture?.assignment || String(newLecture.assignment.doctor._id || newLecture.assignment.doctor) !== String(ownDoctorId)) {
+      if (!newLecture?.assignment || newLecture.assignment.doctorId !== ownDoctorId) {
         throw ApiError.forbidden("You do not have access to this lecture");
       }
     }
   }
 
-  const { doctor, stage, subject, ...payload } = data;
+  const { doctor, stage, subject, lecture: lectureId, title, description, ...payload } = data;
 
   // startDate/endDate may each be omitted (keep existing), explicit null
   // (clear), or a new date. Joi only ever validates this one PATCH payload,
@@ -185,21 +201,30 @@ const updateQuiz = async (id, data, requester) => {
     throw ApiError.badRequest("endDate must be on or after startDate");
   }
 
-  const quiz = await Quiz.findOneAndUpdate(
-    { _id: id, isDeleted: false },
-    { ...payload, updatedBy: requester.id },
-    { returnDocument: "after", runValidators: true }
-  );
+  try {
+    const quiz = await prisma.quiz.update({
+      where: { id, isDeleted: false },
+      data: {
+        ...payload,
+        ...(lectureId !== undefined ? { lectureId } : {}),
+        ...(title !== undefined ? toBilingualColumns("title", title) : {}),
+        ...(description !== undefined ? toBilingualColumns("description", description) : {}),
+        updatedBy: requester.id,
+      },
+      include: QUIZ_INCLUDE,
+    });
 
-  if (!quiz) {
-    throw ApiError.notFound("Quiz not found");
+    return serialize(quiz, QUIZ_MANIFEST);
+  } catch (error) {
+    if (error?.code === "P2025") {
+      throw ApiError.notFound("Quiz not found");
+    }
+    throw error;
   }
-
-  return quiz;
 };
 
 const deleteQuiz = async (id, requester) => {
-  const existing = await Quiz.findOne({ _id: id, isDeleted: false }).populate(POPULATE_FIELDS);
+  const existing = await prisma.quiz.findFirst({ where: { id, isDeleted: false }, include: QUIZ_INCLUDE });
 
   if (!existing) {
     throw ApiError.notFound("Quiz not found");
@@ -213,17 +238,20 @@ const deleteQuiz = async (id, requester) => {
     }
   }
 
-  const quiz = await Quiz.findOneAndUpdate(
-    { _id: id, isDeleted: false },
-    { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
-    { returnDocument: "after" }
-  );
+  try {
+    const quiz = await prisma.quiz.update({
+      where: { id, isDeleted: false },
+      data: { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
+      include: QUIZ_INCLUDE,
+    });
 
-  if (!quiz) {
-    throw ApiError.notFound("Quiz not found");
+    return serialize(quiz, QUIZ_MANIFEST);
+  } catch (error) {
+    if (error?.code === "P2025") {
+      throw ApiError.notFound("Quiz not found");
+    }
+    throw error;
   }
-
-  return quiz;
 };
 
 module.exports = { listQuizzes, getQuizById, createQuiz, updateQuiz, deleteQuiz };

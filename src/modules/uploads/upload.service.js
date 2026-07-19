@@ -1,17 +1,24 @@
 const path = require("path");
 
-const Upload = require("./upload.model");
+const { prisma } = require("../../config/prisma");
 const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
 const { paginate } = require("../../utils/queryBuilder");
 const { isAdmin, isDoctor, getOwnDoctorId, getOwnAssignmentIds } = require("../../utils/doctorScope");
-const { getAssignmentForRequester } = require("../doctors/doctorAssignment.service");
+const { assignmentInclude, getAssignmentForRequester } = require("../doctors/doctorAssignment.service");
 const { getStorageProvider } = require("./providers");
+const { serialize } = require("../../utils/serialize");
+const { UPLOAD_MANIFEST } = require("../../utils/serializeManifests");
 const { ALLOWED_EXTENSIONS, SYSTEM_CATEGORY_VALUES, SYSTEM_CATEGORY_FILE_TYPE } = require("./upload.constants");
 
+const UPLOAD_INCLUDE = { assignment: { include: assignmentInclude } };
 const SYSTEM_CATEGORY_SET = new Set(SYSTEM_CATEGORY_VALUES);
 const isSystemCategory = (category) => SYSTEM_CATEGORY_SET.has(category);
+const SORTABLE_FIELDS = [
+  "id", "url", "provider", "key", "category", "originalName", "mimeType", "size",
+  "uploadedById", "assignmentId", "createdAt", "updatedAt",
+];
 
 // Auto-detects the underlying file type (image/video/document) from the
 // extension and validates it's an allowed one — unchanged from before this
@@ -34,17 +41,22 @@ const persistUpload = async ({ file, category, assignment, requester }) => {
   const provider = getStorageProvider();
   const stored = await provider.upload(file, category);
 
-  return Upload.create({
-    url: stored.url,
-    provider: stored.provider,
-    key: stored.key,
-    category,
-    originalName: file.originalname,
-    mimeType: file.mimetype,
-    size: file.size,
-    uploadedBy: requester.id,
-    assignment: assignment ? assignment._id : undefined,
+  const upload = await prisma.upload.create({
+    data: {
+      url: stored.url,
+      provider: stored.provider,
+      key: stored.key,
+      category,
+      originalName: file.originalname,
+      mimeType: file.mimetype,
+      size: file.size,
+      uploadedById: requester.id,
+      assignmentId: assignment ? assignment._id : undefined,
+    },
+    include: UPLOAD_INCLUDE,
   });
+
+  return serialize(upload, UPLOAD_MANIFEST);
 };
 
 // Type 1 — Teaching upload: category is a file type (image/video/document),
@@ -103,15 +115,15 @@ const buildFilter = async (query, requester) => {
   }
 
   if (query.assignmentId !== undefined) {
-    filter.assignment = query.assignmentId;
+    filter.assignmentId = query.assignmentId;
   }
 
   if (isDoctor(requester)) {
     const ownAssignmentIds = await getOwnAssignmentIds(await getOwnDoctorId(requester));
-    if (filter.assignment && !ownAssignmentIds.some((id) => String(id) === String(filter.assignment))) {
-      filter.assignment = { $in: [] };
+    if (filter.assignmentId && !ownAssignmentIds.includes(filter.assignmentId)) {
+      filter.assignmentId = { in: [] };
     } else {
-      filter.assignment = { $in: ownAssignmentIds };
+      filter.assignmentId = { in: ownAssignmentIds };
     }
   }
 
@@ -120,16 +132,16 @@ const buildFilter = async (query, requester) => {
 
 const listUploads = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
-  const sort = buildSortQuery(query.sort);
+  const orderBy = buildSortQuery(query.sort, "-createdAt", SORTABLE_FIELDS);
   const filter = await buildFilter(query, requester);
 
-  const { results, totalResults } = await paginate(Upload, { filter, sort, skip, limit });
+  const { results, totalResults } = await paginate(prisma.upload, { where: filter, orderBy, skip, take: limit });
 
-  return { results, meta: buildPaginationMeta(page, limit, totalResults) };
+  return { results: serialize(results, UPLOAD_MANIFEST), meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
 const getUploadById = async (id, requester) => {
-  const upload = await Upload.findById(id);
+  const upload = await prisma.upload.findUnique({ where: { id } });
 
   if (!upload) {
     throw ApiError.notFound("Upload not found");
@@ -137,16 +149,16 @@ const getUploadById = async (id, requester) => {
 
   if (isDoctor(requester)) {
     const ownAssignmentIds = await getOwnAssignmentIds(await getOwnDoctorId(requester));
-    if (!upload.assignment || !ownAssignmentIds.some((id) => String(id) === String(upload.assignment))) {
+    if (!upload.assignmentId || !ownAssignmentIds.includes(upload.assignmentId)) {
       throw ApiError.forbidden("You do not have access to this upload");
     }
   }
 
-  return upload;
+  return serialize(upload, UPLOAD_MANIFEST);
 };
 
 const deleteUpload = async (id, requester) => {
-  const upload = await Upload.findById(id);
+  const upload = await prisma.upload.findUnique({ where: { id } });
 
   if (!upload) {
     throw ApiError.notFound("Upload not found");
@@ -154,7 +166,7 @@ const deleteUpload = async (id, requester) => {
 
   if (isDoctor(requester)) {
     const ownAssignmentIds = await getOwnAssignmentIds(await getOwnDoctorId(requester));
-    if (!upload.assignment || !ownAssignmentIds.some((assignmentId) => String(assignmentId) === String(upload.assignment))) {
+    if (!upload.assignmentId || !ownAssignmentIds.includes(upload.assignmentId)) {
       throw ApiError.forbidden("You do not have access to this upload");
     }
   }
@@ -162,7 +174,7 @@ const deleteUpload = async (id, requester) => {
   const provider = getStorageProvider();
   await provider.remove(upload.key);
 
-  await upload.deleteOne();
+  await prisma.upload.delete({ where: { id } });
 };
 
 module.exports = { uploadFile, listUploads, getUploadById, deleteUpload };

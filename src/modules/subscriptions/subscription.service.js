@@ -1,4 +1,4 @@
-const Subscription = require("./subscription.model");
+const { prisma } = require("../../config/prisma");
 const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
@@ -6,7 +6,16 @@ const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { applyStudentVisibility } = require("../../utils/contentAccess");
 const { isAdmin } = require("../../utils/doctorScope");
+const { toBilingualColumns } = require("../../utils/bilingual");
+const { serialize } = require("../../utils/serialize");
+const { SUBSCRIPTION_MANIFEST } = require("../../utils/serializeManifests");
 const { SEARCHABLE_FIELDS } = require("./subscription.constants");
+
+const SORTABLE_FIELDS = [
+  "id", "nameAr", "nameEn", "descriptionAr", "descriptionEn", "price", "currency",
+  "durationInDays", "displayOrder", "isRecommended",
+  "isActive", "isVisible", "isDeleted", "createdBy", "updatedBy", "createdAt", "updatedAt",
+];
 
 const buildFilter = (query) => {
   const filter = { isDeleted: false };
@@ -30,24 +39,24 @@ const buildFilter = (query) => {
 
 const listSubscriptions = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
-  const sort = buildSortQuery(query.sort, "displayOrder");
+  const orderBy = buildSortQuery(query.sort, "displayOrder", SORTABLE_FIELDS);
   const filter = buildFilter(query);
   applyStudentVisibility(filter, requester);
 
-  const { results, totalResults } = await paginate(Subscription, { filter, sort, skip, limit });
+  const { results, totalResults } = await paginate(prisma.subscription, { where: filter, orderBy, skip, take: limit });
 
-  return { results, meta: buildPaginationMeta(page, limit, totalResults) };
+  return { results: serialize(results, SUBSCRIPTION_MANIFEST), meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
 const getSubscriptionById = async (id, requester) => {
-  const filter = applyStudentVisibility({ _id: id, isDeleted: false }, requester);
-  const subscription = await Subscription.findOne(filter);
+  const filter = applyStudentVisibility({ id, isDeleted: false }, requester);
+  const subscription = await prisma.subscription.findFirst({ where: filter });
 
   if (!subscription) {
     throw ApiError.notFound("Subscription not found");
   }
 
-  return subscription;
+  return serialize(subscription, SUBSCRIPTION_MANIFEST);
 };
 
 // Subscription plans are platform-wide pricing/business data, not a
@@ -59,7 +68,18 @@ const createSubscription = async (data, requester) => {
     throw ApiError.forbidden("Only administrators can create subscription plans");
   }
 
-  return Subscription.create({ ...data, createdBy: requester.id, updatedBy: requester.id });
+  const { name, description, ...rest } = data;
+  const subscription = await prisma.subscription.create({
+    data: {
+      ...rest,
+      ...toBilingualColumns("name", name),
+      ...(description !== undefined ? toBilingualColumns("description", description) : {}),
+      createdBy: requester.id,
+      updatedBy: requester.id,
+    },
+  });
+
+  return serialize(subscription, SUBSCRIPTION_MANIFEST);
 };
 
 const updateSubscription = async (id, data, requester) => {
@@ -67,17 +87,26 @@ const updateSubscription = async (id, data, requester) => {
     throw ApiError.forbidden("Only administrators can update subscription plans");
   }
 
-  const subscription = await Subscription.findOneAndUpdate(
-    { _id: id, isDeleted: false },
-    { ...data, updatedBy: requester.id },
-    { returnDocument: "after", runValidators: true }
-  );
+  const { name, description, ...rest } = data;
 
-  if (!subscription) {
-    throw ApiError.notFound("Subscription not found");
+  try {
+    const subscription = await prisma.subscription.update({
+      where: { id, isDeleted: false },
+      data: {
+        ...rest,
+        ...(name !== undefined ? toBilingualColumns("name", name) : {}),
+        ...(description !== undefined ? toBilingualColumns("description", description) : {}),
+        updatedBy: requester.id,
+      },
+    });
+
+    return serialize(subscription, SUBSCRIPTION_MANIFEST);
+  } catch (error) {
+    if (error?.code === "P2025") {
+      throw ApiError.notFound("Subscription not found");
+    }
+    throw error;
   }
-
-  return subscription;
 };
 
 const deleteSubscription = async (id, requester) => {
@@ -87,17 +116,19 @@ const deleteSubscription = async (id, requester) => {
 
   // Soft delete only — subscriptions must never be hard-removed, even when
   // globally hidden via the showSubscriptions feature flag (see Settings).
-  const subscription = await Subscription.findOneAndUpdate(
-    { _id: id, isDeleted: false },
-    { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
-    { returnDocument: "after" }
-  );
+  try {
+    const subscription = await prisma.subscription.update({
+      where: { id, isDeleted: false },
+      data: { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
+    });
 
-  if (!subscription) {
-    throw ApiError.notFound("Subscription not found");
+    return serialize(subscription, SUBSCRIPTION_MANIFEST);
+  } catch (error) {
+    if (error?.code === "P2025") {
+      throw ApiError.notFound("Subscription not found");
+    }
+    throw error;
   }
-
-  return subscription;
 };
 
 module.exports = {

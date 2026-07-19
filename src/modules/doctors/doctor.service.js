@@ -1,9 +1,4 @@
-const mongoose = require("mongoose");
-
-const Doctor = require("./doctor.model");
-const DoctorAssignment = require("./doctorAssignment.model");
-const User = require("../users/user.model");
-const RefreshToken = require("../auth/auth.model");
+const { prisma } = require("../../config/prisma");
 const administrativeAccountService = require("../administrativeAccounts/administrativeAccount.service");
 const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
@@ -12,42 +7,31 @@ const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { isAdmin, isDoctor } = require("../../utils/doctorScope");
 const { applyStudentVisibility } = require("../../utils/contentAccess");
-const {
-  assignmentPopulate,
-  validateAssignments,
-  syncDoctorAssignments,
-} = require("./doctorAssignment.service");
+const { toBilingualColumns } = require("../../utils/bilingual");
+const { serialize } = require("../../utils/serialize");
+const { DOCTOR_MANIFEST, DOCTOR_ASSIGNMENT_MANIFEST } = require("../../utils/serializeManifests");
+const { assignmentInclude, validateAssignments, syncDoctorAssignments } = require("./doctorAssignment.service");
 const { SEARCHABLE_FIELDS } = require("./doctor.constants");
 
-const DOCTOR_POPULATE = [
-  { path: "user", select: "name email role isActive" },
-  { path: "assignments", populate: assignmentPopulate },
+const DOCTOR_INCLUDE = {
+  user: { select: { name: true, email: true, roleId: true, isActive: true } },
+  assignments: { include: assignmentInclude },
+};
+const SORTABLE_FIELDS = [
+  "id", "userId", "nameAr", "nameEn", "descriptionAr", "descriptionEn",
+  "isActive", "isVisible", "isDeleted", "createdBy", "updatedBy", "createdAt", "updatedAt",
 ];
+const DOCTOR_WITH_ASSIGNMENTS_MANIFEST = {
+  ...DOCTOR_MANIFEST,
+  nested: { assignments: DOCTOR_ASSIGNMENT_MANIFEST },
+};
 
 const normalizeEmail = (email) => email.trim().toLowerCase();
 
-const normalizeDoctorName = (name) =>
-  typeof name === "string" ? { ar: name, en: name } : name;
-
-const getUserDisplayName = (name) =>
-  typeof name === "string" ? name : name.en || name.ar;
-
-const runInTransaction = async (callback) => {
-  const session = await mongoose.startSession();
-  let result;
-
-  try {
-    await session.withTransaction(async () => {
-      result = await callback(session);
-    });
-    return result;
-  } finally {
-    await session.endSession();
-  }
-};
+const getUserDisplayName = (name) => (typeof name === "string" ? name : name.en || name.ar);
 
 const throwEmailConflict = (error) => {
-  if (error?.code === 11000 && error?.keyPattern?.email) {
+  if (error?.code === "P2002" && error?.meta?.target?.includes("email")) {
     throw ApiError.conflict("A user with this email already exists");
   }
   throw error;
@@ -58,9 +42,15 @@ const buildFilter = async (query) => {
 
   if (query.subject !== undefined || query.stage !== undefined) {
     const assignmentFilter = {};
-    if (query.subject !== undefined) assignmentFilter.subject = query.subject;
-    if (query.stage !== undefined) assignmentFilter.stage = query.stage;
-    filter._id = { $in: await DoctorAssignment.find(assignmentFilter).distinct("doctor") };
+    if (query.subject !== undefined) assignmentFilter.subjectId = query.subject;
+    if (query.stage !== undefined) assignmentFilter.stageId = query.stage;
+
+    const assignments = await prisma.doctorAssignment.findMany({
+      where: assignmentFilter,
+      select: { doctorId: true },
+      distinct: ["doctorId"],
+    });
+    filter.id = { in: assignments.map((assignment) => assignment.doctorId) };
   }
 
   if (query.isActive !== undefined) {
@@ -78,42 +68,42 @@ const buildFilter = async (query) => {
 
 const listDoctors = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
-  const sort = buildSortQuery(query.sort);
+  const orderBy = buildSortQuery(query.sort, "-createdAt", SORTABLE_FIELDS);
   const filter = await buildFilter(query);
 
   if (isDoctor(requester)) {
-    filter.user = requester.id;
+    filter.userId = requester.id;
   } else {
     applyStudentVisibility(filter, requester);
   }
 
-  const { results, totalResults } = await paginate(Doctor, {
-    filter,
-    sort,
+  const { results, totalResults } = await paginate(prisma.doctor, {
+    where: filter,
+    orderBy,
     skip,
-    limit,
-    populate: DOCTOR_POPULATE,
+    take: limit,
+    include: DOCTOR_INCLUDE,
   });
 
-  return { results, meta: buildPaginationMeta(page, limit, totalResults) };
+  return { results: serialize(results, DOCTOR_WITH_ASSIGNMENTS_MANIFEST), meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
 const getDoctorById = async (id, requester) => {
-  const filter = { _id: id, isDeleted: false };
+  const filter = { id, isDeleted: false };
 
   if (isDoctor(requester)) {
-    filter.user = requester.id;
+    filter.userId = requester.id;
   } else {
     applyStudentVisibility(filter, requester);
   }
 
-  const doctor = await Doctor.findOne(filter).populate(DOCTOR_POPULATE);
+  const doctor = await prisma.doctor.findFirst({ where: filter, include: DOCTOR_INCLUDE });
 
   if (!doctor) {
     throw ApiError.notFound("Doctor not found");
   }
 
-  return doctor;
+  return serialize(doctor, DOCTOR_WITH_ASSIGNMENTS_MANIFEST);
 };
 
 // Deprecated: POST /administrative-accounts (role: "doctor") is now the one
@@ -133,79 +123,76 @@ const createDoctor = async (data, requester) => {
     requester
   );
 
-  return Doctor.findOne({ user: account.id }).populate(DOCTOR_POPULATE);
+  const doctor = await prisma.doctor.findFirst({ where: { userId: account._id }, include: DOCTOR_INCLUDE });
+  return serialize(doctor, DOCTOR_WITH_ASSIGNMENTS_MANIFEST);
 };
 
 const updateDoctor = async (id, data, requester) => {
-  const filter = { _id: id, isDeleted: false };
+  const filter = { id, isDeleted: false };
 
   if (isDoctor(requester)) {
-    filter.user = requester.id;
+    filter.userId = requester.id;
   } else if (!isAdmin(requester)) {
     throw ApiError.forbidden("You do not have access to this doctor profile");
   }
 
-  const { assignments, email, name, ...doctorData } = data;
+  const { assignments, email, name, description, ...doctorData } = data;
   if (isDoctor(requester) && assignments !== undefined) {
     throw ApiError.forbidden("Only administrators can change doctor assignments");
   }
 
   try {
-    const doctorId = await runInTransaction(async (session) => {
-      const doctor = await Doctor.findOne(filter).session(session);
+    const doctorId = await prisma.$transaction(async (tx) => {
+      const doctor = await tx.doctor.findFirst({ where: filter });
 
       if (!doctor) {
         throw ApiError.notFound("Doctor not found");
       }
 
       if (assignments !== undefined) {
-        await validateAssignments(assignments, { session });
+        await validateAssignments(assignments, tx);
       }
 
       if (email !== undefined) {
-        if (!doctor.user) {
+        if (!doctor.userId) {
           throw ApiError.conflict("This doctor profile has no linked user account");
         }
 
         const normalizedEmail = normalizeEmail(email);
-        const existingUser = await User.exists({
-          _id: { $ne: doctor.user },
-          email: normalizedEmail,
-        }).session(session);
+        const existingUser = await tx.user.count({
+          where: { id: { not: doctor.userId }, email: normalizedEmail },
+        });
 
-        if (existingUser) {
+        if (existingUser > 0) {
           throw ApiError.conflict("A user with this email already exists");
         }
 
-        await User.updateOne(
-          { _id: doctor.user },
-          { email: normalizedEmail },
-          { runValidators: true, session }
-        );
+        await tx.user.update({ where: { id: doctor.userId }, data: { email: normalizedEmail } });
       }
 
-      if (name !== undefined && doctor.user) {
-        await User.updateOne(
-          { _id: doctor.user },
-          { name: getUserDisplayName(name) },
-          { runValidators: true, session }
-        );
+      if (name !== undefined && doctor.userId) {
+        await tx.user.update({ where: { id: doctor.userId }, data: { name: getUserDisplayName(name) } });
       }
 
-      Object.assign(doctor, doctorData, {
-        ...(name !== undefined ? { name: normalizeDoctorName(name) } : {}),
-        updatedBy: requester.id,
+      await tx.doctor.update({
+        where: { id: doctor.id },
+        data: {
+          ...doctorData,
+          ...(name !== undefined ? toBilingualColumns("name", name) : {}),
+          ...(description !== undefined ? toBilingualColumns("description", description) : {}),
+          updatedBy: requester.id,
+        },
       });
-      await doctor.save({ session });
 
       if (assignments !== undefined) {
-        await syncDoctorAssignments(doctor._id, assignments, { session });
+        await syncDoctorAssignments(doctor.id, assignments, tx);
       }
 
-      return doctor._id;
+      return doctor.id;
     });
 
-    return Doctor.findById(doctorId).populate(DOCTOR_POPULATE);
+    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, include: DOCTOR_INCLUDE });
+    return serialize(doctor, DOCTOR_WITH_ASSIGNMENTS_MANIFEST);
   } catch (error) {
     return throwEmailConflict(error);
   }
@@ -216,8 +203,8 @@ const deleteDoctor = async (id, requester) => {
     throw ApiError.forbidden("Only administrators can delete doctor profiles");
   }
 
-  return runInTransaction(async (session) => {
-    const doctor = await Doctor.findOne({ _id: id, isDeleted: false }).session(session);
+  const doctor = await prisma.$transaction(async (tx) => {
+    const doctor = await tx.doctor.findFirst({ where: { id, isDeleted: false } });
 
     if (!doctor) {
       throw ApiError.notFound("Doctor not found");
@@ -225,16 +212,18 @@ const deleteDoctor = async (id, requester) => {
 
     // This also rejects deletion when an assignment is still referenced by
     // lecture or upload content, preventing orphaned ownership records.
-    await syncDoctorAssignments(doctor._id, [], { session });
-    await Doctor.deleteOne({ _id: doctor._id }).session(session);
+    await syncDoctorAssignments(doctor.id, [], tx);
+    await tx.doctor.delete({ where: { id: doctor.id } });
 
-    if (doctor.user) {
-      await RefreshToken.deleteMany({ user: doctor.user }).session(session);
-      await User.deleteOne({ _id: doctor.user }).session(session);
+    if (doctor.userId) {
+      await tx.refreshToken.deleteMany({ where: { userId: doctor.userId } });
+      await tx.user.delete({ where: { id: doctor.userId } });
     }
 
     return doctor;
   });
+
+  return serialize(doctor, DOCTOR_MANIFEST);
 };
 
 module.exports = { listDoctors, getDoctorById, createDoctor, updateDoctor, deleteDoctor };

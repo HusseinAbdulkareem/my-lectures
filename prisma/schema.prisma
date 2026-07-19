@@ -1,0 +1,443 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Platform {
+  dashboard
+  mobile
+}
+
+enum AudienceType {
+  all
+  students
+  doctors
+  specific_stage
+  specific_users
+}
+
+enum NotificationType {
+  general
+  lecture
+  quiz
+  subscription
+  update
+  promotion
+  custom
+}
+
+model User {
+  id                      String   @id @default(uuid()) @db.Uuid
+  name                    String
+  email                   String   @unique
+  password                String
+  roleId                  String   @db.Uuid
+  role                    Role     @relation(fields: [roleId], references: [id])
+  isActive                Boolean  @default(true)
+  dashboardSessionVersion Int      @default(0)
+  mobileSessionVersion    Int      @default(0)
+  passwordChangedAt       DateTime?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  refreshTokens        RefreshToken[]
+  student              Student?
+  doctor               Doctor?
+  uploads              Upload[]              @relation("UploadUploadedBy")
+  notificationTargets  NotificationTargetUser[]
+
+  @@index([roleId])
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  permissions String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users User[]
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  tokenHash String   @unique
+  platform  Platform
+  deviceId  String?
+  expiresAt DateTime
+  revoked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, platform, revoked])
+}
+
+model Student {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @unique @db.Uuid
+  user          User     @relation(fields: [userId], references: [id])
+  nameAr        String
+  nameEn        String
+  descriptionAr String?
+  descriptionEn String?
+  stageId       String   @db.Uuid
+  stage         Stage    @relation(fields: [stageId], references: [id])
+
+  isActive  Boolean   @default(true)
+  isVisible Boolean   @default(true)
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  attempts Attempt[]
+
+  @@index([stageId])
+}
+
+model Doctor {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String?  @unique @db.Uuid
+  user          User?    @relation(fields: [userId], references: [id])
+  nameAr        String
+  nameEn        String
+  descriptionAr String?
+  descriptionEn String?
+
+  isActive  Boolean   @default(true)
+  isVisible Boolean   @default(true)
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  assignments DoctorAssignment[]
+
+  @@index([userId])
+}
+
+model DoctorAssignment {
+  id        String   @id @default(uuid()) @db.Uuid
+  doctorId  String   @db.Uuid
+  doctor    Doctor   @relation(fields: [doctorId], references: [id])
+  stageId   String   @db.Uuid
+  stage     Stage    @relation(fields: [stageId], references: [id])
+  subjectId String   @db.Uuid
+  subject   Subject  @relation(fields: [subjectId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lectures Lecture[]
+  uploads  Upload[]
+
+  @@unique([doctorId, stageId, subjectId])
+}
+
+model Stage {
+  id            String   @id @default(uuid()) @db.Uuid
+  nameAr        String
+  nameEn        String
+  descriptionAr String?
+  descriptionEn String?
+  order         Int      @default(0)
+
+  isActive  Boolean   @default(true)
+  isVisible Boolean   @default(true)
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  students          Student[]
+  subjects          Subject[]
+  doctorAssignments DoctorAssignment[]
+  notifications     Notification[]
+}
+
+model Subject {
+  id            String   @id @default(uuid()) @db.Uuid
+  nameAr        String
+  nameEn        String
+  descriptionAr String?
+  descriptionEn String?
+  stageId       String   @db.Uuid
+  stage         Stage    @relation(fields: [stageId], references: [id])
+
+  isActive  Boolean   @default(true)
+  isVisible Boolean   @default(true)
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  doctorAssignments DoctorAssignment[]
+
+  @@index([stageId])
+}
+
+model Lecture {
+  id                 String            @id @default(uuid()) @db.Uuid
+  titleAr            String
+  titleEn            String
+  descriptionAr      String?
+  descriptionEn      String?
+  assignmentId       String            @db.Uuid
+  assignment         DoctorAssignment  @relation(fields: [assignmentId], references: [id])
+  order              Int               @default(0)
+  thumbnail          Json?
+  video              Json?
+  pdf                Json?
+  attachments        Json?
+  estimatedDuration  Int?
+  isFree             Boolean           @default(true)
+  isPremium          Boolean           @default(false)
+  isPublished        Boolean           @default(false)
+
+  isActive  Boolean   @default(true)
+  isVisible Boolean   @default(true)
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  quizzes Quiz[]
+
+  @@index([assignmentId])
+  @@index([isDeleted, isPublished, isVisible])
+}
+
+model Upload {
+  id           String            @id @default(uuid()) @db.Uuid
+  url          String
+  provider     String
+  key          String
+  category     String
+  originalName String
+  mimeType     String
+  size         Int
+  uploadedById String?           @db.Uuid
+  uploadedBy   User?             @relation("UploadUploadedBy", fields: [uploadedById], references: [id])
+  assignmentId String?           @db.Uuid
+  assignment   DoctorAssignment? @relation(fields: [assignmentId], references: [id])
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@index([assignmentId])
+}
+
+model Quiz {
+  id                    String    @id @default(uuid()) @db.Uuid
+  titleAr               String
+  titleEn               String
+  descriptionAr         String?
+  descriptionEn         String?
+  lectureId             String    @db.Uuid
+  lecture               Lecture   @relation(fields: [lectureId], references: [id])
+  duration              Int
+  passingScore          Int
+  totalMarks            Int       @default(0)
+  maxAttempts           Int       @default(1)
+  randomizeQuestions    Boolean   @default(false)
+  randomizeAnswers      Boolean   @default(false)
+  showResultImmediately Boolean   @default(true)
+  showCorrectAnswers    Boolean   @default(false)
+  startDate             DateTime?
+  endDate               DateTime?
+  order                 Int       @default(0)
+  isPublished           Boolean   @default(false)
+
+  isActive  Boolean   @default(true)
+  isVisible Boolean   @default(true)
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  questions Question[]
+  attempts  Attempt[]
+
+  @@index([lectureId])
+  @@index([isDeleted, isPublished])
+}
+
+model Question {
+  id             String   @id @default(uuid()) @db.Uuid
+  quizId         String   @db.Uuid
+  quiz           Quiz     @relation(fields: [quizId], references: [id])
+  textAr         String
+  textEn         String
+  explanationAr  String?
+  explanationEn  String?
+  marks          Int      @default(1)
+  order          Int      @default(0)
+  image          Json?
+
+  isActive  Boolean   @default(true)
+  isVisible Boolean   @default(true)
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  answers        Answer[]
+  attemptAnswers AttemptAnswer[]
+
+  @@index([quizId, order])
+}
+
+model Answer {
+  id         String   @id @default(uuid()) @db.Uuid
+  questionId String   @db.Uuid
+  question   Question @relation(fields: [questionId], references: [id])
+  textAr     String
+  textEn     String
+  isCorrect  Boolean  @default(false)
+  order      Int      @default(0)
+
+  selectedInAttempts AttemptAnswer[]
+
+  @@index([questionId])
+}
+
+model Attempt {
+  id            String    @id @default(uuid()) @db.Uuid
+  studentId     String    @db.Uuid
+  student       Student   @relation(fields: [studentId], references: [id])
+  quizId        String    @db.Uuid
+  quiz          Quiz      @relation(fields: [quizId], references: [id])
+  attemptNumber Int
+  score         Int       @default(0)
+  percentage    Int       @default(0)
+  passed        Boolean   @default(false)
+  startedAt     DateTime
+  finishedAt    DateTime?
+  duration      Int?
+
+  isActive  Boolean   @default(true)
+  isVisible Boolean   @default(true)
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  answers AttemptAnswer[]
+
+  @@unique([studentId, quizId, attemptNumber])
+  @@index([quizId])
+}
+
+model AttemptAnswer {
+  id               String   @id @default(uuid()) @db.Uuid
+  attemptId        String   @db.Uuid
+  attempt          Attempt  @relation(fields: [attemptId], references: [id])
+  questionId       String   @db.Uuid
+  question         Question @relation(fields: [questionId], references: [id])
+  selectedAnswerId String?  @db.Uuid
+  selectedAnswer   Answer?  @relation(fields: [selectedAnswerId], references: [id])
+  isCorrect        Boolean  @default(false)
+  marksAwarded     Int      @default(0)
+
+  @@index([attemptId])
+  @@index([questionId])
+}
+
+model Notification {
+  id                    String            @id @default(uuid()) @db.Uuid
+  titleAr               String
+  titleEn               String
+  bodyAr                String
+  bodyEn                String
+  image                 Json?
+  type                  NotificationType  @default(general)
+  audienceType          AudienceType      @default(all)
+  audienceStageId       String?           @db.Uuid
+  audienceStage         Stage?            @relation(fields: [audienceStageId], references: [id])
+  publishImmediately    Boolean           @default(true)
+  scheduledPublishDate  DateTime?
+  expirationDate        DateTime?
+  isPublished           Boolean           @default(false)
+
+  isActive  Boolean   @default(true)
+  isVisible Boolean   @default(true)
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  targetUsers NotificationTargetUser[]
+
+  @@index([isDeleted, isPublished, isVisible])
+  @@index([audienceType])
+  @@index([scheduledPublishDate])
+  @@index([expirationDate])
+}
+
+model NotificationTargetUser {
+  id             String       @id @default(uuid()) @db.Uuid
+  notificationId String       @db.Uuid
+  notification   Notification @relation(fields: [notificationId], references: [id])
+  userId         String       @db.Uuid
+  user           User         @relation(fields: [userId], references: [id])
+
+  @@unique([notificationId, userId])
+}
+
+model Subscription {
+  id            String   @id @default(uuid()) @db.Uuid
+  nameAr        String
+  nameEn        String
+  descriptionAr String?
+  descriptionEn String?
+  price         Int
+  currency      String   @default("USD")
+  durationInDays Int
+  displayOrder  Int      @default(0)
+  color         String?
+  badge         String?
+  image         Json?
+  features      Json     @default("[]")
+  isRecommended Boolean  @default(false)
+
+  isActive  Boolean   @default(true)
+  isVisible Boolean   @default(true)
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([isDeleted, isVisible, displayOrder])
+}
+
+model Setting {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  value       Json?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

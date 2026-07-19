@@ -3,8 +3,7 @@ const Joi = require("joi");
 const { bilingualJoiSchema } = require("../../utils/bilingualField");
 const { fileMetadataSchema } = require("../../utils/fileMetadata");
 const { NOTIFICATION_TYPES, TARGET_AUDIENCE_TYPES } = require("./notification.constants");
-
-const id = Joi.string().hex().length(24);
+const { uuid: id } = require("../../utils/uuid");
 
 const targetAudienceSchema = Joi.object({
   type: Joi.string()

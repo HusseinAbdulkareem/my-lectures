@@ -1,5 +1,4 @@
-const Doctor = require("../modules/doctors/doctor.model");
-const DoctorAssignment = require("../modules/doctors/doctorAssignment.model");
+const { prisma } = require("../config/prisma");
 const ApiError = require("./ApiError");
 const { getLectureIdsForAssignments, getQuizIdsForLectures } = require("./contentScope");
 
@@ -10,16 +9,22 @@ const isDoctor = (requester) => requester.role === "doctor";
 // request param/body). A "doctor" role JWT with no linked Doctor profile is
 // treated as having no access, not as a server error.
 const getOwnDoctorId = async (requester) => {
-  const doctor = await Doctor.findOne({ user: requester.id, isDeleted: false }).select("_id");
+  const doctor = await prisma.doctor.findFirst({
+    where: { userId: requester.id, isDeleted: false },
+    select: { id: true },
+  });
 
   if (!doctor) {
     throw ApiError.forbidden("No doctor profile is linked to your account");
   }
 
-  return doctor._id;
+  return doctor.id;
 };
 
-const getOwnAssignmentIds = (doctorId) => DoctorAssignment.find({ doctor: doctorId }).distinct("_id");
+const getOwnAssignmentIds = async (doctorId) => {
+  const assignments = await prisma.doctorAssignment.findMany({ where: { doctorId }, select: { id: true } });
+  return assignments.map((assignment) => assignment.id);
+};
 
 const getOwnLectureIds = async (doctorId) => getLectureIdsForAssignments(await getOwnAssignmentIds(doctorId));
 
@@ -31,7 +36,14 @@ const getOwnQuizIds = async (doctorId) => getQuizIdsForLectures(await getOwnLect
 // every student registered in one of their assigned stages, full stop —
 // never derived from Attempts/Quizzes/Lectures. A student who has never
 // opened a lecture or taken a quiz is still one of the doctor's students.
-const getOwnStageIds = (doctorId) => DoctorAssignment.find({ doctor: doctorId }).distinct("stage");
+const getOwnStageIds = async (doctorId) => {
+  const assignments = await prisma.doctorAssignment.findMany({
+    where: { doctorId },
+    select: { stageId: true },
+    distinct: ["stageId"],
+  });
+  return assignments.map((assignment) => assignment.stageId);
+};
 
 module.exports = {
   isAdmin,

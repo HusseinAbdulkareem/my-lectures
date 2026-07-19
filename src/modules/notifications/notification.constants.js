@@ -16,6 +16,6 @@ const TARGET_AUDIENCE_TYPES = {
   SPECIFIC_USERS: "specific_users",
 };
 
-const SEARCHABLE_FIELDS = ["title.ar", "title.en", "body.ar", "body.en"];
+const SEARCHABLE_FIELDS = ["titleAr", "titleEn", "bodyAr", "bodyEn"];
 
 module.exports = { NOTIFICATION_TYPES, TARGET_AUDIENCE_TYPES, SEARCHABLE_FIELDS };

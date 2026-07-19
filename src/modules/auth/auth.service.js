@@ -1,14 +1,12 @@
 const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
-const mongoose = require("mongoose");
 
-const User = require("../users/user.model");
-const Student = require("../students/student.model");
+const { prisma } = require("../../config/prisma");
+const { hashPassword, verifyPassword } = require("../../utils/password");
 const { getStudentProfileByUserId } = require("../students/student.service");
-const Stage = require("../stages/stage.model");
-const Role = require("./role.model");
-const RefreshToken = require("./auth.model");
 const ApiError = require("../../utils/ApiError");
+const { serialize } = require("../../utils/serialize");
+const { USER_MANIFEST } = require("../../utils/serializeManifests");
 const { PLATFORMS } = require("./auth.constants");
 
 // ---------------------------------------------------------------------------
@@ -46,7 +44,7 @@ const refreshExpiryMs = (platform) =>
 const generateAccessToken = (user, platform) => {
   return jwt.sign(
     {
-      sub: user._id.toString(),
+      sub: user.id,
       role: user.role.name,
       permissions: user.role.permissions,
       platform,
@@ -57,44 +55,28 @@ const generateAccessToken = (user, platform) => {
   );
 };
 
-const generateRefreshToken = async (userId, platform, deviceId) => {
+const generateRefreshToken = async (userId, platform, deviceId, client = prisma) => {
   const token = crypto.randomBytes(40).toString("hex");
   const expiresAt = new Date(Date.now() + refreshExpiryMs(platform));
 
-  await RefreshToken.create({
-    user: userId,
-    tokenHash: hashToken(token),
-    platform,
-    deviceId: deviceId || null,
-    expiresAt,
+  await client.refreshToken.create({
+    data: {
+      userId,
+      tokenHash: hashToken(token),
+      platform,
+      deviceId: deviceId || null,
+      expiresAt,
+    },
   });
 
   return token;
 };
 
-const buildAuthTokens = async (user, platform, deviceId) => {
+const buildAuthTokens = async (user, platform, deviceId, client = prisma) => {
   const accessToken = generateAccessToken(user, platform);
-  const refreshToken = await generateRefreshToken(user._id, platform, deviceId);
+  const refreshToken = await generateRefreshToken(user.id, platform, deviceId, client);
 
   return { accessToken, refreshToken };
-};
-
-// Students are never created by an admin/Dashboard call — this is the one
-// place a Student profile comes into existence. User + Student + the
-// Student->Stage link are created atomically: either all three exist or
-// none do.
-const runInTransaction = async (callback) => {
-  const session = await mongoose.startSession();
-  let result;
-
-  try {
-    await session.withTransaction(async () => {
-      result = await callback(session);
-    });
-    return result;
-  } finally {
-    await session.endSession();
-  }
 };
 
 const toBilingualName = (name) => (typeof name === "string" ? { ar: name, en: name } : name);
@@ -104,14 +86,14 @@ const toBilingualName = (name) => (typeof name === "string" ? { ar: name, en: na
 // client-supplied value here.
 const register = async ({ name, email, password, stageId, deviceId }) => {
   try {
-    const { userId } = await runInTransaction(async (session) => {
-      const existingUser = await User.exists({ email }).session(session);
+    const userId = await prisma.$transaction(async (tx) => {
+      const existingUser = await tx.user.count({ where: { email } });
 
-      if (existingUser) {
+      if (existingUser > 0) {
         throw ApiError.conflict("A user with this email already exists");
       }
 
-      const stage = await Stage.findById(stageId).session(session);
+      const stage = await tx.stage.findUnique({ where: { id: stageId } });
 
       if (!stage || stage.isDeleted) {
         throw ApiError.badRequest("Selected stage does not exist");
@@ -125,40 +107,41 @@ const register = async ({ name, email, password, stageId, deviceId }) => {
         throw ApiError.badRequest("Selected stage is not available");
       }
 
-      const studentRole = await Role.findOne({ name: "student" }).session(session);
+      const studentRole = await tx.role.findUnique({ where: { name: "student" } });
 
       if (!studentRole) {
         throw ApiError.internal("The student role is not configured");
       }
 
-      const [user] = await User.create([{ name, email, password, role: studentRole._id }], { session });
+      const passwordHash = await hashPassword(password);
+      const user = await tx.user.create({
+        data: { name, email, password: passwordHash, roleId: studentRole.id },
+      });
 
-      const [student] = await Student.create(
-        [
-          {
-            user: user._id,
-            name: toBilingualName(name),
-            stage: stage._id,
-            createdBy: user._id,
-            updatedBy: user._id,
-          },
-        ],
-        { session }
-      );
+      const bilingualName = toBilingualName(name);
+      await tx.student.create({
+        data: {
+          userId: user.id,
+          nameAr: bilingualName.ar,
+          nameEn: bilingualName.en,
+          stageId: stage.id,
+          createdBy: user.id,
+          updatedBy: user.id,
+        },
+      });
 
-      return { userId: user._id, studentId: student._id };
+      return user.id;
     });
 
-    const user = await User.findById(userId).populate("role");
-    // studentId is only used above to create the transaction result — the
-    // actual lookup goes through the same shared helper login/refresh/getMe
+    const user = await prisma.user.findUnique({ where: { id: userId }, include: { role: true } });
+    // The actual lookup goes through the same shared helper login/refresh/getMe
     // use, so all four return an identical Student+Stage shape.
     const student = await getStudentProfileByUserId(userId);
     const tokens = await buildAuthTokens(user, PLATFORMS.MOBILE, deviceId);
 
-    return { user, student, tokens };
+    return { user: serialize(user, USER_MANIFEST), student, tokens };
   } catch (error) {
-    if (error?.code === 11000 && error?.keyPattern?.email) {
+    if (error?.code === "P2002" && error?.meta?.target?.includes("email")) {
       throw ApiError.conflict("A user with this email already exists");
     }
 
@@ -167,11 +150,21 @@ const register = async ({ name, email, password, stageId, deviceId }) => {
 };
 
 const login = async ({ email, password, platform, deviceId }) => {
-  const user = await User.findOne({ email }).select("+password").populate("role");
+  const user = await prisma.user.findFirst({
+    where: { email },
+    include: { role: true },
+    omit: { password: false },
+  });
 
-  if (!user || !(await user.comparePassword(password))) {
+  if (!user || !(await verifyPassword(password, user.password))) {
     throw ApiError.unauthorized("Invalid email or password");
   }
+
+  // The hash was only fetched to verify the password above — never let it
+  // reach the response. omit: { password: false } was a per-query override
+  // of the client-level default; nothing past this point should still be
+  // able to see it.
+  delete user.password;
 
   if (!user.isActive) {
     throw ApiError.forbidden("This account has been deactivated");
@@ -195,13 +188,22 @@ const login = async ({ email, password, platform, deviceId }) => {
     // another device on its very next request, and revoking the refresh
     // tokens blocks any future silent-refresh attempt from it too. That
     // other device gets 401 "Session expired" (see middleware/auth.js).
-    await RefreshToken.updateMany({ user: user._id, platform: PLATFORMS.MOBILE, revoked: false }, { revoked: true });
+    // Wrapped in a transaction (behavior hardening vs. the old Mongo code,
+    // which ran these two writes unwrapped) so a crash between them can
+    // never leave revocation and the version bump out of sync.
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.refreshToken.updateMany({
+        where: { userId: user.id, platform: PLATFORMS.MOBILE, revoked: false },
+        data: { revoked: true },
+      });
 
-    const updated = await User.findByIdAndUpdate(
-      user._id,
-      { $inc: { mobileSessionVersion: 1 } },
-      { new: true }
-    ).select("mobileSessionVersion");
+      return tx.user.update({
+        where: { id: user.id },
+        data: { mobileSessionVersion: { increment: 1 } },
+        select: { mobileSessionVersion: true },
+      });
+    });
+
     user.mobileSessionVersion = updated.mobileSessionVersion;
   }
 
@@ -210,27 +212,29 @@ const login = async ({ email, password, platform, deviceId }) => {
   // Student is the only role with a linked profile — Admin/Doctor keep
   // their existing response shape unchanged (student stays undefined, so
   // it's dropped from the JSON entirely rather than sent as an extra key).
-  const student = user.role.name === "student" ? await getStudentProfileByUserId(user._id) : undefined;
+  const student = user.role.name === "student" ? await getStudentProfileByUserId(user.id) : undefined;
 
-  return { user, student, tokens };
+  const { serialize } = require("../../utils/serialize");
+  const { USER_MANIFEST } = require("../../utils/serializeManifests");
+
+  return { user: serialize(user, USER_MANIFEST), student, tokens };
 };
 
 const refresh = async (refreshToken) => {
   const tokenHash = hashToken(refreshToken);
-  const storedToken = await RefreshToken.findOne({ tokenHash, revoked: false });
+  const storedToken = await prisma.refreshToken.findFirst({ where: { tokenHash, revoked: false } });
 
   if (!storedToken || storedToken.expiresAt < new Date()) {
     throw ApiError.unauthorized("Invalid or expired refresh token");
   }
 
-  const user = await User.findById(storedToken.user).populate("role");
+  const user = await prisma.user.findUnique({ where: { id: storedToken.userId }, include: { role: true } });
 
   if (!user || !user.isActive) {
     throw ApiError.unauthorized("Invalid or expired refresh token");
   }
 
-  storedToken.revoked = true;
-  await storedToken.save();
+  await prisma.refreshToken.update({ where: { id: storedToken.id }, data: { revoked: true } });
 
   // Platform and device identity carry over from the token being refreshed
   // — never re-derived from client input, so a refresh call can't switch a
@@ -239,9 +243,12 @@ const refresh = async (refreshToken) => {
 
   // Same Student+Stage shape as login/register — undefined (and therefore
   // absent from the JSON) for any non-student session.
-  const student = user.role.name === "student" ? await getStudentProfileByUserId(user._id) : undefined;
+  const student = user.role.name === "student" ? await getStudentProfileByUserId(user.id) : undefined;
 
-  return { user, student, tokens };
+  const { serialize } = require("../../utils/serialize");
+  const { USER_MANIFEST } = require("../../utils/serializeManifests");
+
+  return { user: serialize(user, USER_MANIFEST), student, tokens };
 };
 
 const logout = async (refreshToken) => {
@@ -254,10 +261,8 @@ const logout = async (refreshToken) => {
   // logout on demand. A token that fails this check gets 401 "Session
   // expired" and touches nothing: no revocation, no session-version bump —
   // current sessions are never invalidated by a historical token.
-  const storedToken = await RefreshToken.findOne({
-    tokenHash,
-    revoked: false,
-    expiresAt: { $gt: new Date() },
+  const storedToken = await prisma.refreshToken.findFirst({
+    where: { tokenHash, revoked: false, expiresAt: { gt: new Date() } },
   });
 
   if (!storedToken) {
@@ -267,13 +272,19 @@ const logout = async (refreshToken) => {
   // Logging out invalidates every session of that same platform for this
   // account immediately — not just this one refresh token — including
   // already-issued access tokens, via the version bump. Dashboard and
-  // mobile logout never affect each other's sessions.
-  await RefreshToken.updateMany(
-    { user: storedToken.user, platform: storedToken.platform, revoked: false },
-    { revoked: true }
-  );
-  await User.findByIdAndUpdate(storedToken.user, {
-    $inc: { [sessionVersionField(storedToken.platform)]: 1 },
+  // mobile logout never affect each other's sessions. Wrapped in a
+  // transaction (behavior hardening vs. the old Mongo code) so the
+  // revocation and version bump can never land out of sync.
+  await prisma.$transaction(async (tx) => {
+    await tx.refreshToken.updateMany({
+      where: { userId: storedToken.userId, platform: storedToken.platform, revoked: false },
+      data: { revoked: true },
+    });
+
+    await tx.user.update({
+      where: { id: storedToken.userId },
+      data: { [sessionVersionField(storedToken.platform)]: { increment: 1 } },
+    });
   });
 };
 

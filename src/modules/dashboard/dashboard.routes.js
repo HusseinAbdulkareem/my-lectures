@@ -139,7 +139,7 @@ router.get(
  *       200:
  *         description: Dashboard reports retrieved successfully
  *       400:
- *         description: Invalid ObjectId or date range
+ *         description: Invalid id or date range
  *       401:
  *         description: Unauthorized
  *       403:

@@ -1,6 +1,6 @@
 const jwt = require("jsonwebtoken");
 
-const User = require("../modules/users/user.model");
+const { prisma } = require("../config/prisma");
 const ApiError = require("../utils/ApiError");
 const catchAsync = require("../utils/catchAsync");
 
@@ -23,7 +23,10 @@ const resolveRequester = async (token) => {
     return { requester: null, reason: "invalid" };
   }
 
-  const user = await User.findById(payload.sub).select("isActive dashboardSessionVersion mobileSessionVersion");
+  const user = await prisma.user.findUnique({
+    where: { id: payload.sub },
+    select: { isActive: true, dashboardSessionVersion: true, mobileSessionVersion: true },
+  });
 
   if (!user || !user.isActive) {
     return { requester: null, reason: "invalid" };

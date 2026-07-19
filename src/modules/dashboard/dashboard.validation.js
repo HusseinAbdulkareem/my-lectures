@@ -8,8 +8,7 @@ const {
   SEARCH_TYPES,
   SEARCH_STATUS_VALUES,
 } = require("./dashboard.constants");
-
-const id = Joi.string().hex().length(24);
+const { uuid: id } = require("../../utils/uuid");
 
 const typesQuery = Joi.string().custom((value, helpers) => {
   const tokens = value

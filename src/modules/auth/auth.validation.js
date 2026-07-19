@@ -1,16 +1,15 @@
 const Joi = require("joi");
 
 const { email, password } = require("../users/user.validation");
+const { uuid } = require("../../utils/uuid");
 const { PLATFORMS } = require("./auth.constants");
-
-const id = Joi.string().hex().length(24);
 
 const register = {
   body: Joi.object({
     name: Joi.string().required(),
     email,
     password,
-    stageId: id.required(),
+    stageId: uuid.required(),
     // Registration is mobile-only by business rule (see auth.service.js), so
     // "platform" is accepted but ignored rather than required — it's here
     // only so the mobile app can send the same body shape it uses for login

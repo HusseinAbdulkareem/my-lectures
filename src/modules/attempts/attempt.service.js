@@ -1,21 +1,22 @@
-const Attempt = require("./attempt.model");
-const Quiz = require("../quizzes/quiz.model");
-const Question = require("../questions/question.model");
-const Student = require("../students/student.model");
+const { prisma } = require("../../config/prisma");
 const ApiError = require("../../utils/ApiError");
 const { isAdmin, isDoctor, getOwnDoctorId, getOwnQuizIds } = require("../../utils/doctorScope");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
 const { paginate } = require("../../utils/queryBuilder");
+const { serialize } = require("../../utils/serialize");
+const { STUDENT_MANIFEST, ATTEMPT_MANIFEST } = require("../../utils/serializeManifests");
 
-const STUDENT_POPULATE = { path: "student", populate: { path: "user", select: "name email" } };
-const QUIZ_LECTURE_POPULATE = {
-  path: "quiz",
-  populate: { path: "lecture", populate: { path: "assignment", select: "doctor" } },
-};
+const STUDENT_INCLUDE = { student: { include: { user: { select: { name: true, email: true } } } } };
+const LIST_INCLUDE = { quiz: true, ...STUDENT_INCLUDE };
+const SORTABLE_FIELDS = [
+  "id", "studentId", "quizId", "attemptNumber", "score", "percentage", "passed",
+  "startedAt", "finishedAt", "duration",
+  "isActive", "isVisible", "isDeleted", "createdBy", "updatedBy", "createdAt", "updatedAt",
+];
 
 const getOwnStudentProfile = async (userId) => {
-  const student = await Student.findOne({ user: userId, isActive: true, isDeleted: false });
+  const student = await prisma.student.findFirst({ where: { userId, isActive: true, isDeleted: false } });
 
   if (!student) {
     throw ApiError.notFound("No student profile is linked to your account");
@@ -27,13 +28,10 @@ const getOwnStudentProfile = async (userId) => {
 const MAX_START_RETRIES = 5;
 
 const startAttempt = async (quizId, userId) => {
-  const quiz = await Quiz.findOne({
-    _id: quizId,
-    isDeleted: false,
-    isActive: true,
-    isVisible: true,
-    isPublished: true,
-  }).populate({ path: "lecture", select: "assignment", populate: { path: "assignment", select: "stage" } });
+  const quiz = await prisma.quiz.findFirst({
+    where: { id: quizId, isDeleted: false, isActive: true, isVisible: true, isPublished: true },
+    include: { lecture: { select: { assignment: { select: { stageId: true } } } } },
+  });
 
   if (!quiz) {
     throw ApiError.notFound("Quiz not found");
@@ -53,37 +51,41 @@ const startAttempt = async (quizId, userId) => {
 
   // A student may only attempt quizzes belonging to their own enrolled
   // stage, even if the quiz is otherwise published/active/visible.
-  const quizStageId = quiz.lecture?.assignment?.stage;
+  const quizStageId = quiz.lecture?.assignment?.stageId;
 
-  if (!quizStageId || String(quizStageId) !== String(studentProfile.stage)) {
+  if (!quizStageId || quizStageId !== studentProfile.stageId) {
     throw ApiError.notFound("Quiz not found");
   }
 
-  // Atomic against concurrent start-attempt races: the unique index on
-  // {student, quiz, attemptNumber} (attempt.model.js) guarantees two
+  // Atomic against concurrent start-attempt races: the unique constraint on
+  // {studentId, quizId, attemptNumber} (schema.prisma) guarantees two
   // concurrent requests can never be persisted with the same attemptNumber,
   // and re-reading the count on every retry (rather than trusting the first
   // read) guarantees maxAttempts can never be exceeded either — a request
   // that loses the race simply recomputes the count, which now reflects the
   // winner's insert, and re-checks the limit against that fresh value.
   for (let retry = 0; retry < MAX_START_RETRIES; retry += 1) {
-    const previousAttempts = await Attempt.countDocuments({ quiz: quizId, student: studentProfile._id });
+    const previousAttempts = await prisma.attempt.count({ where: { quizId, studentId: studentProfile.id } });
 
     if (quiz.maxAttempts && previousAttempts >= quiz.maxAttempts) {
       throw ApiError.badRequest("Maximum number of attempts reached for this quiz");
     }
 
     try {
-      return await Attempt.create({
-        student: studentProfile._id,
-        quiz: quizId,
-        attemptNumber: previousAttempts + 1,
-        startedAt: now,
-        createdBy: userId,
-        updatedBy: userId,
+      const attempt = await prisma.attempt.create({
+        data: {
+          studentId: studentProfile.id,
+          quizId,
+          attemptNumber: previousAttempts + 1,
+          startedAt: now,
+          createdBy: userId,
+          updatedBy: userId,
+        },
       });
+
+      return serialize(attempt, ATTEMPT_MANIFEST);
     } catch (err) {
-      const isDuplicateAttemptNumber = err?.code === 11000;
+      const isDuplicateAttemptNumber = err?.code === "P2002";
 
       if (!isDuplicateAttemptNumber || retry === MAX_START_RETRIES - 1) {
         throw err;
@@ -96,11 +98,29 @@ const startAttempt = async (quizId, userId) => {
   throw ApiError.conflict("Could not start this attempt due to a concurrent request — please try again");
 };
 
+const buildAnswerDetail = (attemptAnswer, questionMap, revealCorrectAnswers) => {
+  const question = questionMap.get(attemptAnswer.questionId);
+
+  const detail = {
+    question: question ? { _id: question.id, text: { ar: question.textAr, en: question.textEn }, marks: question.marks } : attemptAnswer.questionId,
+    selectedAnswer: attemptAnswer.selectedAnswerId,
+    isCorrect: attemptAnswer.isCorrect,
+    marksAwarded: attemptAnswer.marksAwarded,
+  };
+
+  if (revealCorrectAnswers && question) {
+    const correct = question.answers.find((answer) => answer.isCorrect);
+    detail.correctAnswer = correct ? { _id: correct.id, text: { ar: correct.textAr, en: correct.textEn } } : null;
+  }
+
+  return detail;
+};
+
 const submitAttempt = async (attemptId, userId, submittedAnswers) => {
-  // Populated up front (rather than left as a bare ObjectId) so the response
+  // Populated up front (rather than left as a bare id) so the response
   // built at the end of this function matches getAttemptResult's shape
   // exactly, without a second full re-fetch of the attempt.
-  const attempt = await Attempt.findOne({ _id: attemptId, isDeleted: false }).populate(STUDENT_POPULATE);
+  const attempt = await prisma.attempt.findFirst({ where: { id: attemptId, isDeleted: false }, include: STUDENT_INCLUDE });
 
   if (!attempt) {
     throw ApiError.notFound("Attempt not found");
@@ -108,7 +128,7 @@ const submitAttempt = async (attemptId, userId, submittedAnswers) => {
 
   const studentProfile = await getOwnStudentProfile(userId);
 
-  if (String(attempt.student._id) !== String(studentProfile._id)) {
+  if (attempt.studentId !== studentProfile.id) {
     throw ApiError.forbidden("You do not have access to this attempt");
   }
 
@@ -116,9 +136,9 @@ const submitAttempt = async (attemptId, userId, submittedAnswers) => {
     throw ApiError.badRequest("This attempt has already been submitted");
   }
 
-  const quiz = await Quiz.findById(attempt.quiz);
-  const questions = await Question.find({ quiz: attempt.quiz, isDeleted: false });
-  const questionMap = new Map(questions.map((question) => [question._id.toString(), question]));
+  const quiz = await prisma.quiz.findUnique({ where: { id: attempt.quizId } });
+  const questions = await prisma.question.findMany({ where: { quizId: attempt.quizId, isDeleted: false }, include: { answers: true } });
+  const questionMap = new Map(questions.map((question) => [question.id, question]));
 
   let score = 0;
 
@@ -129,28 +149,31 @@ const submitAttempt = async (attemptId, userId, submittedAnswers) => {
       throw ApiError.badRequest(`Question ${question} does not belong to this quiz`);
     }
 
-    const answerSub = selectedAnswer ? questionDoc.answers.id(selectedAnswer) : null;
+    const answerSub = selectedAnswer ? questionDoc.answers.find((answer) => answer.id === selectedAnswer) : null;
     const isCorrect = Boolean(answerSub && answerSub.isCorrect);
     const marksAwarded = isCorrect ? questionDoc.marks : 0;
 
     score += marksAwarded;
 
-    return { question, selectedAnswer: selectedAnswer || null, isCorrect, marksAwarded };
+    return { questionId: question, selectedAnswerId: selectedAnswer || null, isCorrect, marksAwarded };
   });
 
   const totalMarks = quiz.totalMarks > 0 ? quiz.totalMarks : questions.reduce((sum, q) => sum + q.marks, 0);
   const percentage = totalMarks > 0 ? (score / totalMarks) * 100 : 0;
   const passed = percentage >= (quiz.passingScore || 0);
+  const finishedAt = new Date();
+  const duration = Math.round((finishedAt - attempt.startedAt) / 1000);
 
-  attempt.answers = gradedAnswers;
-  attempt.score = score;
-  attempt.percentage = percentage;
-  attempt.passed = passed;
-  attempt.finishedAt = new Date();
-  attempt.duration = Math.round((attempt.finishedAt - attempt.startedAt) / 1000);
-  attempt.updatedBy = userId;
+  const updatedAttempt = await prisma.$transaction(async (tx) => {
+    await tx.attemptAnswer.createMany({
+      data: gradedAnswers.map((answer) => ({ attemptId: attempt.id, ...answer })),
+    });
 
-  await attempt.save();
+    return tx.attempt.update({
+      where: { id: attempt.id },
+      data: { score, percentage, passed, finishedAt, duration, updatedBy: userId },
+    });
+  });
 
   // Builds the exact same response shape as getAttemptResult's
   // manager=false/owner=true path — the only path reachable here, since the
@@ -158,54 +181,41 @@ const submitAttempt = async (attemptId, userId, submittedAnswers) => {
   // re-fetch of the attempt or a second Question query.
   if (!quiz.showResultImmediately) {
     return {
-      _id: attempt._id,
-      quiz: quiz._id,
-      student: attempt.student,
+      _id: attempt.id,
+      quiz: quiz.id,
+      student: serialize(attempt.student, STUDENT_MANIFEST),
       attemptNumber: attempt.attemptNumber,
-      finishedAt: attempt.finishedAt,
+      finishedAt: updatedAttempt.finishedAt,
       status: "submitted",
     };
   }
 
   return {
-    _id: attempt._id,
-    quiz: quiz._id,
-    student: attempt.student,
+    _id: attempt.id,
+    quiz: quiz.id,
+    student: serialize(attempt.student, STUDENT_MANIFEST),
     attemptNumber: attempt.attemptNumber,
-    score: attempt.score,
-    percentage: attempt.percentage,
-    passed: attempt.passed,
+    score: updatedAttempt.score,
+    percentage: updatedAttempt.percentage,
+    passed: updatedAttempt.passed,
     startedAt: attempt.startedAt,
-    finishedAt: attempt.finishedAt,
-    duration: attempt.duration,
-    answers: attempt.answers.map((answer) => buildAnswerDetail(answer, questionMap, quiz.showCorrectAnswers)),
+    finishedAt: updatedAttempt.finishedAt,
+    duration: updatedAttempt.duration,
+    answers: gradedAnswers.map((answer) => buildAnswerDetail(answer, questionMap, quiz.showCorrectAnswers)),
   };
-};
-
-const buildAnswerDetail = (attemptAnswer, questionMap, revealCorrectAnswers) => {
-  const question = questionMap.get(attemptAnswer.question.toString());
-
-  const detail = {
-    question: question ? { _id: question._id, text: question.text, marks: question.marks } : attemptAnswer.question,
-    selectedAnswer: attemptAnswer.selectedAnswer,
-    isCorrect: attemptAnswer.isCorrect,
-    marksAwarded: attemptAnswer.marksAwarded,
-  };
-
-  if (revealCorrectAnswers && question) {
-    const correct = question.answers.find((answer) => answer.isCorrect);
-    detail.correctAnswer = correct ? { _id: correct._id, text: correct.text } : null;
-  }
-
-  return detail;
 };
 
 // Single source of truth for what a caller is allowed to see about an attempt —
 // reused by both the submit response and GET /attempts/:id.
 const getAttemptResult = async (attemptId, requester) => {
-  const attempt = await Attempt.findOne({ _id: attemptId, isDeleted: false })
-    .populate(QUIZ_LECTURE_POPULATE)
-    .populate(STUDENT_POPULATE);
+  const attempt = await prisma.attempt.findFirst({
+    where: { id: attemptId, isDeleted: false },
+    include: {
+      quiz: { include: { lecture: { include: { assignment: { select: { doctorId: true } } } } } },
+      ...STUDENT_INCLUDE,
+      answers: true,
+    },
+  });
 
   if (!attempt) {
     throw ApiError.notFound("Attempt not found");
@@ -215,10 +225,7 @@ const getAttemptResult = async (attemptId, requester) => {
 
   if (!manager && isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
-    const quizLecture = attempt.quiz && attempt.quiz.lecture;
-    const ownsAttempt = Boolean(
-      quizLecture?.assignment?.doctor && String(quizLecture.assignment.doctor) === String(ownDoctorId)
-    );
+    const ownsAttempt = attempt.quiz?.lecture?.assignment?.doctorId === ownDoctorId;
 
     if (!ownsAttempt) {
       throw ApiError.forbidden("You do not have access to this attempt");
@@ -227,23 +234,19 @@ const getAttemptResult = async (attemptId, requester) => {
     manager = true;
   }
 
-  const owner =
-    !manager &&
-    attempt.student &&
-    attempt.student.user &&
-    attempt.student.user._id.toString() === requester.id;
+  const owner = !manager && attempt.student && attempt.student.userId === requester.id;
 
   if (!manager && !owner) {
     throw ApiError.forbidden("You do not have access to this attempt");
   }
 
   const quiz = attempt.quiz;
-  const student = attempt.student;
+  const student = serialize(attempt.student, STUDENT_MANIFEST);
 
   if (!attempt.finishedAt) {
     return {
-      _id: attempt._id,
-      quiz: quiz._id,
+      _id: attempt.id,
+      quiz: quiz.id,
       student,
       attemptNumber: attempt.attemptNumber,
       startedAt: attempt.startedAt,
@@ -253,8 +256,8 @@ const getAttemptResult = async (attemptId, requester) => {
 
   if (!manager && !quiz.showResultImmediately) {
     return {
-      _id: attempt._id,
-      quiz: quiz._id,
+      _id: attempt.id,
+      quiz: quiz.id,
       student,
       attemptNumber: attempt.attemptNumber,
       finishedAt: attempt.finishedAt,
@@ -262,14 +265,17 @@ const getAttemptResult = async (attemptId, requester) => {
     };
   }
 
-  const questions = await Question.find({ _id: { $in: attempt.answers.map((a) => a.question) } });
-  const questionMap = new Map(questions.map((question) => [question._id.toString(), question]));
+  const questions = await prisma.question.findMany({
+    where: { id: { in: attempt.answers.map((a) => a.questionId) } },
+    include: { answers: true },
+  });
+  const questionMap = new Map(questions.map((question) => [question.id, question]));
 
   const revealCorrectAnswers = manager || quiz.showCorrectAnswers;
 
   return {
-    _id: attempt._id,
-    quiz: quiz._id,
+    _id: attempt.id,
+    quiz: quiz.id,
     student,
     attemptNumber: attempt.attemptNumber,
     score: attempt.score,
@@ -284,49 +290,49 @@ const getAttemptResult = async (attemptId, requester) => {
 
 const listAttempts = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
-  const sort = buildSortQuery(query.sort, "-startedAt");
+  const orderBy = buildSortQuery(query.sort, "-startedAt", SORTABLE_FIELDS);
   const filter = { isDeleted: false };
 
   if (isAdmin(requester)) {
     if (query.student !== undefined) {
-      filter.student = query.student;
+      filter.studentId = query.student;
     }
 
     if (query.quiz !== undefined) {
-      filter.quiz = query.quiz;
+      filter.quizId = query.quiz;
     }
   } else if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
     const ownQuizIds = await getOwnQuizIds(ownDoctorId);
 
     if (query.quiz !== undefined) {
-      const requestedIsOwn = ownQuizIds.some((quizId) => quizId.toString() === query.quiz.toString());
+      const requestedIsOwn = ownQuizIds.includes(query.quiz);
 
       if (!requestedIsOwn) {
         return { results: [], meta: buildPaginationMeta(page, limit, 0) };
       }
 
-      filter.quiz = query.quiz;
+      filter.quizId = query.quiz;
     } else {
-      filter.quiz = { $in: ownQuizIds };
+      filter.quizId = { in: ownQuizIds };
     }
 
     // A doctor may narrow the results by student, but only within attempts
-    // that already belong to their own quizzes (filter.quiz set above).
+    // that already belong to their own quizzes (filter.quizId set above).
     if (query.student !== undefined) {
-      filter.student = query.student;
+      filter.studentId = query.student;
     }
   } else {
-    const studentProfile = await Student.findOne({ user: requester.id, isActive: true, isDeleted: false });
+    const studentProfile = await prisma.student.findFirst({ where: { userId: requester.id, isActive: true, isDeleted: false } });
 
     if (!studentProfile) {
       return { results: [], meta: buildPaginationMeta(page, limit, 0) };
     }
 
-    filter.student = studentProfile._id;
+    filter.studentId = studentProfile.id;
 
     if (query.quiz !== undefined) {
-      filter.quiz = query.quiz;
+      filter.quizId = query.quiz;
     }
   }
 
@@ -334,15 +340,15 @@ const listAttempts = async (query, requester) => {
     filter.passed = query.passed;
   }
 
-  const { results, totalResults } = await paginate(Attempt, {
-    filter,
-    sort,
+  const { results, totalResults } = await paginate(prisma.attempt, {
+    where: filter,
+    orderBy,
     skip,
-    limit,
-    populate: ["quiz", STUDENT_POPULATE],
+    take: limit,
+    include: LIST_INCLUDE,
   });
 
-  return { results, meta: buildPaginationMeta(page, limit, totalResults) };
+  return { results: serialize(results, ATTEMPT_MANIFEST), meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
 module.exports = { startAttempt, submitAttempt, getAttemptResult, listAttempts };

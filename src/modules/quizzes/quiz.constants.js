@@ -1,3 +1,3 @@
-const SEARCHABLE_FIELDS = ["title.ar", "title.en", "description.ar", "description.en"];
+const SEARCHABLE_FIELDS = ["titleAr", "titleEn", "descriptionAr", "descriptionEn"];
 
 module.exports = { SEARCHABLE_FIELDS };

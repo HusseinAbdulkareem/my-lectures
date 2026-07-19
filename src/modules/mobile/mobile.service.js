@@ -1,10 +1,10 @@
-const Setting = require("../settings/setting.model");
+const { prisma } = require("../../config/prisma");
 const { FEATURE_FLAG_MAP, VERSION_SETTING_KEYS, MAINTENANCE_SETTING_KEY } = require("./mobile.constants");
 
 // Single query so the mobile app's one startup call stays cheap — everything
-// below is derived in memory from this one Setting.find(), never N+1.
+// below is derived in memory from this one findMany(), never N+1.
 const getMobileConfig = async () => {
-  const settings = await Setting.find();
+  const settings = await prisma.setting.findMany();
 
   const settingsMap = settings.reduce((acc, setting) => {
     acc[setting.key] = setting.value;

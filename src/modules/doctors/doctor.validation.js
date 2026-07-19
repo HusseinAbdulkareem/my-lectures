@@ -2,8 +2,8 @@ const Joi = require("joi");
 
 const { bilingualJoiSchema } = require("../../utils/bilingualField");
 const { email, password } = require("../users/user.validation");
+const { uuid: id } = require("../../utils/uuid");
 
-const id = Joi.string().hex().length(24);
 const assignment = Joi.object({
   stage: id.required(),
   subject: id.required(),

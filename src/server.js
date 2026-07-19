@@ -1,7 +1,7 @@
 require("./config/env");
 
 const app = require("./app");
-const connectDB = require("./config/database");
+const { connectDB } = require("./config/prisma");
 
 // Defensive process-level safety nets. Every request-path async error is
 // already caught by catchAsync and turned into a proper HTTP response —
@@ -21,7 +21,7 @@ process.on("uncaughtException", (error) => {
 const start = async () => {
   // Awaited so the HTTP server never starts accepting requests before the
   // database connection is actually established — connectDB exits the
-  // process itself on failure (see config/database.js), so there is no
+  // process itself on failure (see config/prisma.js), so there is no
   // window where requests can hang or fail unpredictably against a
   // not-yet-connected database.
   await connectDB();

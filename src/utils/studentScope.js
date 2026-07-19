@@ -1,5 +1,4 @@
-const Student = require("../modules/students/student.model");
-const DoctorAssignment = require("../modules/doctors/doctorAssignment.model");
+const { prisma } = require("../config/prisma");
 const ApiError = require("./ApiError");
 const { getLectureIdsForAssignments, getQuizIdsForLectures } = require("./contentScope");
 
@@ -8,13 +7,16 @@ const { getLectureIdsForAssignments, getQuizIdsForLectures } = require("./conten
 // is treated as having no access, not as a server error — mirrors
 // doctorScope.getOwnDoctorId.
 const getOwnStageId = async (requester) => {
-  const student = await Student.findOne({ user: requester.id, isActive: true, isDeleted: false }).select("stage");
+  const student = await prisma.student.findFirst({
+    where: { userId: requester.id, isActive: true, isDeleted: false },
+    select: { stageId: true },
+  });
 
   if (!student) {
     throw ApiError.forbidden("No active student profile is linked to your account");
   }
 
-  return student.stage;
+  return student.stageId;
 };
 
 // A student's own content chain: their Stage -> DoctorAssignments in that
@@ -23,7 +25,11 @@ const getOwnStageId = async (requester) => {
 // student's own stage — a client-supplied `stage` is never honored here.
 const getOwnAssignmentIds = async (requester, extraFilter = {}) => {
   const stageId = await getOwnStageId(requester);
-  return DoctorAssignment.find({ ...extraFilter, stage: stageId }).distinct("_id");
+  const assignments = await prisma.doctorAssignment.findMany({
+    where: { ...extraFilter, stageId },
+    select: { id: true },
+  });
+  return assignments.map((assignment) => assignment.id);
 };
 
 const getOwnLectureIds = async (requester, extraFilter = {}) =>

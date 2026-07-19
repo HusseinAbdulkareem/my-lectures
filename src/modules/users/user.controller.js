@@ -17,7 +17,7 @@ const getMe = catchAsync(async (req, res) => {
 
   const student = await getStudentProfileByUserId(user._id);
 
-  return new ApiResponse(200, { ...user.toJSON(), student }, "Profile retrieved successfully").send(res);
+  return new ApiResponse(200, { ...user, student }, "Profile retrieved successfully").send(res);
 });
 
 module.exports = { getMe };

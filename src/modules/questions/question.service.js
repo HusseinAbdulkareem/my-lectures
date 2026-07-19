@@ -1,7 +1,4 @@
-const mongoose = require("mongoose");
-
-const Question = require("./question.model");
-const Quiz = require("../quizzes/quiz.model");
+const { prisma } = require("../../config/prisma");
 const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
@@ -10,13 +7,31 @@ const { paginate } = require("../../utils/queryBuilder");
 const { isDoctor, getOwnDoctorId, getOwnQuizIds } = require("../../utils/doctorScope");
 const { isStudent, applyStudentVisibility } = require("../../utils/contentAccess");
 const studentScope = require("../../utils/studentScope");
+const { toBilingualColumns } = require("../../utils/bilingual");
+const { serialize } = require("../../utils/serialize");
+const { QUESTION_MANIFEST } = require("../../utils/serializeManifests");
 const { SEARCHABLE_FIELDS } = require("./question.constants");
+
+// Answer rows are selected explicitly (not a bare `include: true`) so the
+// real relational `questionId` FK column — which has no equivalent in the
+// old embedded-subdocument shape — never leaks into the response; the
+// public answer shape must stay exactly { _id, text: {ar,en}, isCorrect, order }.
+const QUESTION_INCLUDE = {
+  answers: {
+    orderBy: [{ order: "asc" }],
+    select: { id: true, textAr: true, textEn: true, isCorrect: true, order: true },
+  },
+};
+const SORTABLE_FIELDS = [
+  "id", "quizId", "textAr", "textEn", "explanationAr", "explanationEn", "marks", "order",
+  "isActive", "isVisible", "isDeleted", "createdBy", "updatedBy", "createdAt", "updatedAt",
+];
 
 const buildFilter = (query) => {
   const filter = { isDeleted: false };
 
   if (query.quiz !== undefined) {
-    filter.quiz = query.quiz;
+    filter.quizId = query.quiz;
   }
 
   Object.assign(filter, buildSearchQuery(query.search, SEARCHABLE_FIELDS));
@@ -37,83 +52,81 @@ const shuffle = (array) => {
 
 // Never let a student-facing response include which answer is correct.
 const sanitizeForStudent = (question, randomizeAnswers) => {
-  const plain = question.toObject ? question.toObject() : question;
-
-  plain.answers = plain.answers.map((answer) => ({
-    _id: answer._id,
-    text: answer.text,
-    order: answer.order,
-  }));
+  let answers = question.answers.map((answer) => ({ id: answer.id, textAr: answer.textAr, textEn: answer.textEn, order: answer.order }));
 
   if (randomizeAnswers) {
-    plain.answers = shuffle(plain.answers);
+    answers = shuffle(answers);
   }
 
-  return plain;
+  return { ...question, answers };
 };
 
 const recalculateQuizTotalMarks = async (quizId) => {
-  const [result] = await Question.aggregate([
-    { $match: { quiz: new mongoose.Types.ObjectId(quizId), isDeleted: false } },
-    { $group: { _id: null, total: { $sum: "$marks" } } },
-  ]);
+  const result = await prisma.question.aggregate({
+    where: { quizId, isDeleted: false },
+    _sum: { marks: true },
+  });
 
-  await Quiz.findByIdAndUpdate(quizId, { totalMarks: result ? result.total : 0 });
+  await prisma.quiz.update({ where: { id: quizId }, data: { totalMarks: result._sum.marks ?? 0 } });
 };
 
 // A question's owner is derived by traversing question.quiz -> quiz.lecture
 // -> lecture.assignment -> doctor. Returns null when no owner can be derived (quiz missing
 // or quiz has no lecture) — callers must treat null as "not owned".
 const getQuizOwnerDoctorId = async (quizId) => {
-  const quiz = await Quiz.findOne({ _id: quizId, isDeleted: false }).populate({
-    path: "lecture",
-    populate: { path: "assignment", select: "doctor" },
+  const quiz = await prisma.quiz.findFirst({
+    where: { id: quizId, isDeleted: false },
+    include: { lecture: { include: { assignment: { select: { doctorId: true } } } } },
   });
-  return quiz?.lecture?.assignment?.doctor || null;
+  return quiz?.lecture?.assignment?.doctorId || null;
 };
 
 const listQuestions = async (query, requester, { includeAnswerKey }) => {
   const { page, limit, skip } = getPaginationParams(query);
-  const sort = buildSortQuery(query.sort, "order");
+  const orderBy = buildSortQuery(query.sort, "order", SORTABLE_FIELDS);
   const filter = buildFilter(query);
 
   if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
     const ownQuizIds = await getOwnQuizIds(ownDoctorId);
 
-    if (filter.quiz !== undefined) {
-      const requestedIsOwn = ownQuizIds.some((quizId) => quizId.toString() === filter.quiz.toString());
+    if (filter.quizId !== undefined) {
+      const requestedIsOwn = ownQuizIds.includes(filter.quizId);
 
       if (!requestedIsOwn) {
         return { results: [], meta: buildPaginationMeta(page, limit, 0) };
       }
     } else {
-      filter.quiz = { $in: ownQuizIds };
+      filter.quizId = { in: ownQuizIds };
     }
   } else if (isStudent(requester)) {
     const ownQuizIds = await studentScope.getOwnQuizIds(requester);
-    const visibleQuizIds = await Quiz.find({
-      _id: { $in: ownQuizIds },
-      isDeleted: false,
-      isActive: true,
-      isVisible: true,
-      isPublished: true,
-    }).distinct("_id");
+    const visibleQuizzes = await prisma.quiz.findMany({
+      where: { id: { in: ownQuizIds }, isDeleted: false, isActive: true, isVisible: true, isPublished: true },
+      select: { id: true },
+    });
+    const visibleQuizIds = visibleQuizzes.map((quiz) => quiz.id);
 
-    if (filter.quiz !== undefined) {
-      const requestedIsVisible = visibleQuizIds.some((quizId) => quizId.toString() === filter.quiz.toString());
+    if (filter.quizId !== undefined) {
+      const requestedIsVisible = visibleQuizIds.includes(filter.quizId);
 
       if (!requestedIsVisible) {
         return { results: [], meta: buildPaginationMeta(page, limit, 0) };
       }
     } else {
-      filter.quiz = { $in: visibleQuizIds };
+      filter.quizId = { in: visibleQuizIds };
     }
 
     applyStudentVisibility(filter, requester);
   }
 
-  const { results, totalResults } = await paginate(Question, { filter, sort, skip, limit });
+  const { results, totalResults } = await paginate(prisma.question, {
+    where: filter,
+    orderBy,
+    skip,
+    take: limit,
+    include: QUESTION_INCLUDE,
+  });
 
   let data = results;
 
@@ -121,7 +134,10 @@ const listQuestions = async (query, requester, { includeAnswerKey }) => {
     let randomizeAnswers = false;
 
     if (query.quiz) {
-      const quiz = await Quiz.findById(query.quiz).select("randomizeQuestions randomizeAnswers");
+      const quiz = await prisma.quiz.findUnique({
+        where: { id: query.quiz },
+        select: { randomizeQuestions: true, randomizeAnswers: true },
+      });
       randomizeAnswers = Boolean(quiz && quiz.randomizeAnswers);
 
       if (quiz && quiz.randomizeQuestions) {
@@ -132,12 +148,12 @@ const listQuestions = async (query, requester, { includeAnswerKey }) => {
     data = data.map((question) => sanitizeForStudent(question, randomizeAnswers));
   }
 
-  return { results: data, meta: buildPaginationMeta(page, limit, totalResults) };
+  return { results: serialize(data, QUESTION_MANIFEST), meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
 const getQuestionById = async (id, requester, { includeAnswerKey }) => {
-  const filter = applyStudentVisibility({ _id: id, isDeleted: false }, requester);
-  const question = await Question.findOne(filter);
+  const filter = applyStudentVisibility({ id, isDeleted: false }, requester);
+  const question = await prisma.question.findFirst({ where: filter, include: QUESTION_INCLUDE });
 
   if (!question) {
     throw ApiError.notFound("Question not found");
@@ -145,37 +161,33 @@ const getQuestionById = async (id, requester, { includeAnswerKey }) => {
 
   if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
-    const ownerDoctorId = await getQuizOwnerDoctorId(question.quiz);
+    const ownerDoctorId = await getQuizOwnerDoctorId(question.quizId);
 
-    if (!ownerDoctorId || ownerDoctorId.toString() !== ownDoctorId.toString()) {
+    if (!ownerDoctorId || ownerDoctorId !== ownDoctorId) {
       throw ApiError.forbidden("You do not have access to this question");
     }
   } else if (isStudent(requester)) {
     const ownQuizIds = await studentScope.getOwnQuizIds(requester);
-    const inOwnStage = ownQuizIds.some((quizId) => String(quizId) === String(question.quiz));
+    const inOwnStage = ownQuizIds.includes(question.quizId);
 
     const visibleQuiz =
       inOwnStage &&
-      (await Quiz.exists({
-        _id: question.quiz,
-        isDeleted: false,
-        isActive: true,
-        isVisible: true,
-        isPublished: true,
-      }));
+      (await prisma.quiz.count({
+        where: { id: question.quizId, isDeleted: false, isActive: true, isVisible: true, isPublished: true },
+      })) > 0;
 
     if (!visibleQuiz) {
       throw ApiError.notFound("Question not found");
     }
   }
 
-  return includeAnswerKey ? question : sanitizeForStudent(question, false);
+  return serialize(includeAnswerKey ? question : sanitizeForStudent(question, false), QUESTION_MANIFEST);
 };
 
 const createQuestion = async (data, requester) => {
-  const quiz = await Quiz.findOne({ _id: data.quiz, isDeleted: false }).populate({
-    path: "lecture",
-    populate: { path: "assignment", select: "doctor" },
+  const quiz = await prisma.quiz.findFirst({
+    where: { id: data.quiz, isDeleted: false },
+    include: { lecture: { include: { assignment: { select: { doctorId: true } } } } },
   });
 
   if (!quiz) {
@@ -184,21 +196,45 @@ const createQuestion = async (data, requester) => {
 
   if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
-    const ownsQuiz = quiz.lecture?.assignment?.doctor && String(quiz.lecture.assignment.doctor) === String(ownDoctorId);
+    const ownsQuiz = quiz.lecture?.assignment?.doctorId && quiz.lecture.assignment.doctorId === ownDoctorId;
 
     if (!ownsQuiz) {
       throw ApiError.forbidden("You do not have access to this quiz");
     }
   }
 
-  const question = await Question.create({ ...data, createdBy: requester.id, updatedBy: requester.id });
-  await recalculateQuizTotalMarks(question.quiz);
+  const { quiz: quizId, text, explanation, answers, ...rest } = data;
 
-  return question;
+  const question = await prisma.$transaction(async (tx) => {
+    const created = await tx.question.create({
+      data: {
+        ...rest,
+        quizId,
+        ...toBilingualColumns("text", text),
+        ...(explanation !== undefined ? toBilingualColumns("explanation", explanation) : {}),
+        createdBy: requester.id,
+        updatedBy: requester.id,
+        answers: {
+          create: answers.map((answer, index) => ({
+            ...toBilingualColumns("text", answer.text),
+            isCorrect: answer.isCorrect ?? false,
+            order: answer.order ?? index,
+          })),
+        },
+      },
+      include: QUESTION_INCLUDE,
+    });
+
+    return created;
+  });
+
+  await recalculateQuizTotalMarks(question.quizId);
+
+  return serialize(question, QUESTION_MANIFEST);
 };
 
 const updateQuestion = async (id, data, requester) => {
-  const existing = await Question.findOne({ _id: id, isDeleted: false });
+  const existing = await prisma.question.findFirst({ where: { id, isDeleted: false } });
 
   if (!existing) {
     throw ApiError.notFound("Question not found");
@@ -206,30 +242,61 @@ const updateQuestion = async (id, data, requester) => {
 
   if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
-    const ownerDoctorId = await getQuizOwnerDoctorId(existing.quiz);
+    const ownerDoctorId = await getQuizOwnerDoctorId(existing.quizId);
 
-    if (!ownerDoctorId || ownerDoctorId.toString() !== ownDoctorId.toString()) {
+    if (!ownerDoctorId || ownerDoctorId !== ownDoctorId) {
       throw ApiError.forbidden("You do not have access to this question");
     }
   }
 
-  const question = await Question.findOneAndUpdate(
-    { _id: id, isDeleted: false },
-    { ...data, updatedBy: requester.id },
-    { returnDocument: "after", runValidators: true }
-  );
+  const { text, explanation, answers, ...rest } = data;
 
-  if (!question) {
-    throw ApiError.notFound("Question not found");
+  try {
+    const question = await prisma.$transaction(async (tx) => {
+      // The whole answers array is replaced atomically — matching the
+      // pre-migration embedded-array replace semantics (whole-document
+      // save, not a partial patch) — never a partial
+      // delete-then-crash-before-recreate.
+      if (answers !== undefined) {
+        await tx.answer.deleteMany({ where: { questionId: id } });
+      }
+
+      return tx.question.update({
+        where: { id, isDeleted: false },
+        data: {
+          ...rest,
+          ...(text !== undefined ? toBilingualColumns("text", text) : {}),
+          ...(explanation !== undefined ? toBilingualColumns("explanation", explanation) : {}),
+          updatedBy: requester.id,
+          ...(answers !== undefined
+            ? {
+                answers: {
+                  create: answers.map((answer, index) => ({
+                    ...toBilingualColumns("text", answer.text),
+                    isCorrect: answer.isCorrect ?? false,
+                    order: answer.order ?? index,
+                  })),
+                },
+              }
+            : {}),
+        },
+        include: QUESTION_INCLUDE,
+      });
+    });
+
+    await recalculateQuizTotalMarks(question.quizId);
+
+    return serialize(question, QUESTION_MANIFEST);
+  } catch (error) {
+    if (error?.code === "P2025") {
+      throw ApiError.notFound("Question not found");
+    }
+    throw error;
   }
-
-  await recalculateQuizTotalMarks(question.quiz);
-
-  return question;
 };
 
 const deleteQuestion = async (id, requester) => {
-  const existing = await Question.findOne({ _id: id, isDeleted: false });
+  const existing = await prisma.question.findFirst({ where: { id, isDeleted: false } });
 
   if (!existing) {
     throw ApiError.notFound("Question not found");
@@ -237,26 +304,29 @@ const deleteQuestion = async (id, requester) => {
 
   if (isDoctor(requester)) {
     const ownDoctorId = await getOwnDoctorId(requester);
-    const ownerDoctorId = await getQuizOwnerDoctorId(existing.quiz);
+    const ownerDoctorId = await getQuizOwnerDoctorId(existing.quizId);
 
-    if (!ownerDoctorId || ownerDoctorId.toString() !== ownDoctorId.toString()) {
+    if (!ownerDoctorId || ownerDoctorId !== ownDoctorId) {
       throw ApiError.forbidden("You do not have access to this question");
     }
   }
 
-  const question = await Question.findOneAndUpdate(
-    { _id: id, isDeleted: false },
-    { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
-    { returnDocument: "after" }
-  );
+  try {
+    const question = await prisma.question.update({
+      where: { id, isDeleted: false },
+      data: { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
+      include: QUESTION_INCLUDE,
+    });
 
-  if (!question) {
-    throw ApiError.notFound("Question not found");
+    await recalculateQuizTotalMarks(question.quizId);
+
+    return serialize(question, QUESTION_MANIFEST);
+  } catch (error) {
+    if (error?.code === "P2025") {
+      throw ApiError.notFound("Question not found");
+    }
+    throw error;
   }
-
-  await recalculateQuizTotalMarks(question.quiz);
-
-  return question;
 };
 
 module.exports = { listQuestions, getQuestionById, createQuestion, updateQuestion, deleteQuestion };

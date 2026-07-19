@@ -1,6 +1,6 @@
 const Joi = require("joi");
 
-const id = Joi.string().hex().length(24);
+const { uuid: id } = require("../../utils/uuid");
 
 const start = {
   body: Joi.object({

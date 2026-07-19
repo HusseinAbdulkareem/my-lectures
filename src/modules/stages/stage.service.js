@@ -1,4 +1,4 @@
-const Stage = require("./stage.model");
+const { prisma } = require("../../config/prisma");
 const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
@@ -6,7 +6,15 @@ const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { applyPublicVisibility } = require("../../utils/contentAccess");
 const { isAdmin } = require("../../utils/doctorScope");
+const { toBilingualColumns } = require("../../utils/bilingual");
+const { serialize } = require("../../utils/serialize");
+const { STAGE_MANIFEST } = require("../../utils/serializeManifests");
 const { SEARCHABLE_FIELDS } = require("./stage.constants");
+
+const SORTABLE_FIELDS = [
+  "id", "nameAr", "nameEn", "descriptionAr", "descriptionEn", "order",
+  "isActive", "isVisible", "isDeleted", "createdBy", "updatedBy", "createdAt", "updatedAt",
+];
 
 const buildFilter = (query) => {
   const filter = { isDeleted: false };
@@ -26,24 +34,24 @@ const buildFilter = (query) => {
 
 const listStages = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
-  const sort = buildSortQuery(query.sort, "order");
+  const orderBy = buildSortQuery(query.sort, "order", SORTABLE_FIELDS);
   const filter = buildFilter(query);
   applyPublicVisibility(filter, requester);
 
-  const { results, totalResults } = await paginate(Stage, { filter, sort, skip, limit });
+  const { results, totalResults } = await paginate(prisma.stage, { where: filter, orderBy, skip, take: limit });
 
-  return { results, meta: buildPaginationMeta(page, limit, totalResults) };
+  return { results: serialize(results, STAGE_MANIFEST), meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
 const getStageById = async (id, requester) => {
-  const filter = applyPublicVisibility({ _id: id, isDeleted: false }, requester);
-  const stage = await Stage.findOne(filter);
+  const filter = applyPublicVisibility({ id, isDeleted: false }, requester);
+  const stage = await prisma.stage.findFirst({ where: filter });
 
   if (!stage) {
     throw ApiError.notFound("Stage not found");
   }
 
-  return stage;
+  return serialize(stage, STAGE_MANIFEST);
 };
 
 // Stages are platform-wide curriculum structure, not a doctor's own content —
@@ -54,7 +62,18 @@ const createStage = async (data, requester) => {
     throw ApiError.forbidden("Only administrators can create stages");
   }
 
-  return Stage.create({ ...data, createdBy: requester.id, updatedBy: requester.id });
+  const { name, description, ...rest } = data;
+  const stage = await prisma.stage.create({
+    data: {
+      ...rest,
+      ...toBilingualColumns("name", name),
+      ...(description !== undefined ? toBilingualColumns("description", description) : {}),
+      createdBy: requester.id,
+      updatedBy: requester.id,
+    },
+  });
+
+  return serialize(stage, STAGE_MANIFEST);
 };
 
 const updateStage = async (id, data, requester) => {
@@ -62,17 +81,26 @@ const updateStage = async (id, data, requester) => {
     throw ApiError.forbidden("Only administrators can update stages");
   }
 
-  const stage = await Stage.findOneAndUpdate(
-    { _id: id, isDeleted: false },
-    { ...data, updatedBy: requester.id },
-    { returnDocument: "after", runValidators: true }
-  );
+  const { name, description, ...rest } = data;
 
-  if (!stage) {
-    throw ApiError.notFound("Stage not found");
+  try {
+    const stage = await prisma.stage.update({
+      where: { id, isDeleted: false },
+      data: {
+        ...rest,
+        ...(name !== undefined ? toBilingualColumns("name", name) : {}),
+        ...(description !== undefined ? toBilingualColumns("description", description) : {}),
+        updatedBy: requester.id,
+      },
+    });
+
+    return serialize(stage, STAGE_MANIFEST);
+  } catch (error) {
+    if (error?.code === "P2025") {
+      throw ApiError.notFound("Stage not found");
+    }
+    throw error;
   }
-
-  return stage;
 };
 
 const deleteStage = async (id, requester) => {
@@ -80,17 +108,19 @@ const deleteStage = async (id, requester) => {
     throw ApiError.forbidden("Only administrators can delete stages");
   }
 
-  const stage = await Stage.findOneAndUpdate(
-    { _id: id, isDeleted: false },
-    { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
-    { returnDocument: "after" }
-  );
+  try {
+    const stage = await prisma.stage.update({
+      where: { id, isDeleted: false },
+      data: { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
+    });
 
-  if (!stage) {
-    throw ApiError.notFound("Stage not found");
+    return serialize(stage, STAGE_MANIFEST);
+  } catch (error) {
+    if (error?.code === "P2025") {
+      throw ApiError.notFound("Stage not found");
+    }
+    throw error;
   }
-
-  return stage;
 };
 
 module.exports = { listStages, getStageById, createStage, updateStage, deleteStage };

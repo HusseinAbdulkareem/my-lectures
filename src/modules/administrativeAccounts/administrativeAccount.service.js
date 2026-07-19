@@ -1,40 +1,29 @@
-const mongoose = require("mongoose");
-
-const User = require("../users/user.model");
-const Doctor = require("../doctors/doctor.model");
-const Role = require("../auth/role.model");
-const RefreshToken = require("../auth/auth.model");
-const {
-  assignmentPopulate,
-  validateAssignments,
-  syncDoctorAssignments,
-} = require("../doctors/doctorAssignment.service");
+const { prisma } = require("../../config/prisma");
+const { assignmentInclude, validateAssignments, syncDoctorAssignments } = require("../doctors/doctorAssignment.service");
 const ApiError = require("../../utils/ApiError");
+const { hashPassword } = require("../../utils/password");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
 const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { isAdmin } = require("../../utils/doctorScope");
+const { toBilingualColumns } = require("../../utils/bilingual");
+const { serialize } = require("../../utils/serialize");
+const { DOCTOR_ASSIGNMENT_MANIFEST } = require("../../utils/serializeManifests");
 const { ROLES, ACCOUNT_ROLES, SEARCHABLE_FIELDS } = require("./administrativeAccount.constants");
 
-const DOCTOR_ASSIGNMENT_POPULATE = { path: "assignments", populate: assignmentPopulate };
-
-const runInTransaction = async (callback) => {
-  const session = await mongoose.startSession();
-  let result;
-
-  try {
-    await session.withTransaction(async () => {
-      result = await callback(session);
-    });
-    return result;
-  } finally {
-    await session.endSession();
-  }
-};
+const DOCTOR_INCLUDE = { assignments: { include: assignmentInclude } };
+// This endpoint sorts the underlying User row (name is a plain string here,
+// never bilingual — the Doctor's bilingual name is merged in afterward by
+// toAccountDTO, purely for display). "name.ar"/"name.en" have no meaning on
+// User and are rejected with 400 rather than silently no-op'd.
+const SORTABLE_FIELDS = [
+  "id", "name", "email", "roleId", "isActive",
+  "dashboardSessionVersion", "mobileSessionVersion", "passwordChangedAt", "createdAt", "updatedAt",
+];
 
 const throwEmailConflict = (error) => {
-  if (error?.code === 11000 && error?.keyPattern?.email) {
+  if (error?.code === "P2002" && error?.meta?.target?.includes("email")) {
     throw ApiError.conflict("A user with this email already exists");
   }
   throw error;
@@ -55,31 +44,32 @@ const getDisplayName = (name) => (typeof name === "string" ? name : name.en || n
 // doctor) into the single "administrative account" DTO the list/detail
 // endpoints return. `doctorByUserId` is an optional pre-fetched Map
 // (userId -> Doctor) so listAccounts never queries per-row.
+//
+// This DTO intentionally uses `id` (not `_id`) — a pre-existing divergence
+// from every other endpoint's shape, preserved exactly as-is.
 const toAccountDTO = (user, doctorByUserId) => {
   const roleName = user.role?.name || user.role;
-  const doctor = roleName === ROLES.DOCTOR ? doctorByUserId?.get(String(user._id)) || null : null;
+  const doctor = roleName === ROLES.DOCTOR ? doctorByUserId?.get(user.id) || null : null;
 
   return {
-    id: user._id,
-    name: doctor ? doctor.name : user.name,
+    id: user.id,
+    name: doctor ? { ar: doctor.nameAr, en: doctor.nameEn } : user.name,
     email: user.email,
     role: roleName,
     status: user.isActive ? "active" : "inactive",
     isActive: user.isActive,
     createdAt: user.createdAt,
-    assignments: doctor ? doctor.assignments || [] : [],
+    assignments: doctor ? serialize(doctor.assignments || [], DOCTOR_ASSIGNMENT_MANIFEST) : [],
   };
 };
 
 const buildFilter = async (query) => {
-  const roles = await Role.find({ name: { $in: ACCOUNT_ROLES } });
+  const roles = await prisma.role.findMany({ where: { name: { in: ACCOUNT_ROLES } } });
   const roleByName = new Map(roles.map((role) => [role.name, role]));
 
-  const roleIds = query.role
-    ? [roleByName.get(query.role)?._id].filter(Boolean)
-    : roles.map((role) => role._id);
+  const roleIds = query.role ? [roleByName.get(query.role)?.id].filter(Boolean) : roles.map((role) => role.id);
 
-  const filter = { role: { $in: roleIds } };
+  const filter = { roleId: { in: roleIds } };
 
   if (query.isActive !== undefined) {
     filter.isActive = query.isActive;
@@ -96,23 +86,23 @@ const buildFilter = async (query) => {
 // a per-row query.
 const listAccounts = async (query) => {
   const { page, limit, skip } = getPaginationParams(query);
-  const sort = buildSortQuery(query.sort);
+  const orderBy = buildSortQuery(query.sort, "-createdAt", SORTABLE_FIELDS);
   const filter = await buildFilter(query);
 
-  const { results: users, totalResults } = await paginate(User, {
-    filter,
-    sort,
+  const { results: users, totalResults } = await paginate(prisma.user, {
+    where: filter,
+    orderBy,
     skip,
-    limit,
-    populate: "role",
+    take: limit,
+    include: { role: true },
   });
 
-  const doctorUserIds = users.filter((user) => user.role?.name === ROLES.DOCTOR).map((user) => user._id);
+  const doctorUserIds = users.filter((user) => user.role?.name === ROLES.DOCTOR).map((user) => user.id);
 
   const doctors = doctorUserIds.length
-    ? await Doctor.find({ user: { $in: doctorUserIds }, isDeleted: false }).populate(DOCTOR_ASSIGNMENT_POPULATE)
+    ? await prisma.doctor.findMany({ where: { userId: { in: doctorUserIds }, isDeleted: false }, include: DOCTOR_INCLUDE })
     : [];
-  const doctorByUserId = new Map(doctors.map((doctor) => [String(doctor.user), doctor]));
+  const doctorByUserId = new Map(doctors.map((doctor) => [doctor.userId, doctor]));
 
   const results = users.map((user) => toAccountDTO(user, doctorByUserId));
 
@@ -120,7 +110,7 @@ const listAccounts = async (query) => {
 };
 
 const getAccountById = async (id) => {
-  const user = await User.findById(id).populate("role");
+  const user = await prisma.user.findUnique({ where: { id }, include: { role: true } });
 
   if (!user || !ACCOUNT_ROLES.includes(user.role?.name)) {
     throw ApiError.notFound("Administrative account not found");
@@ -129,8 +119,8 @@ const getAccountById = async (id) => {
   let doctorByUserId = null;
 
   if (user.role.name === ROLES.DOCTOR) {
-    const doctor = await Doctor.findOne({ user: user._id, isDeleted: false }).populate(DOCTOR_ASSIGNMENT_POPULATE);
-    doctorByUserId = doctor ? new Map([[String(user._id), doctor]]) : new Map();
+    const doctor = await prisma.doctor.findFirst({ where: { userId: user.id, isDeleted: false }, include: DOCTOR_INCLUDE });
+    doctorByUserId = doctor ? new Map([[user.id, doctor]]) : new Map();
   }
 
   return toAccountDTO(user, doctorByUserId);
@@ -154,48 +144,45 @@ const createAccount = async (data, requester) => {
   const normalizedEmail = normalizeEmail(email);
 
   try {
-    const accountId = await runInTransaction(async (session) => {
-      const existingUser = await User.exists({ email: normalizedEmail }).session(session);
+    const accountId = await prisma.$transaction(async (tx) => {
+      const existingUser = await tx.user.count({ where: { email: normalizedEmail } });
 
-      if (existingUser) {
+      if (existingUser > 0) {
         throw ApiError.conflict("A user with this email already exists");
       }
 
-      const accountRole = await Role.findOne({ name: role }).session(session);
+      const accountRole = await tx.role.findUnique({ where: { name: role } });
 
       if (!accountRole) {
         throw ApiError.internal(`The ${role} role is not configured`);
       }
 
       if (role === ROLES.DOCTOR) {
-        await validateAssignments(assignments, { session });
+        await validateAssignments(assignments, tx);
       }
 
-      const [user] = await User.create(
-        [{ name: getDisplayName(name), email: normalizedEmail, password, role: accountRole._id }],
-        { session }
-      );
+      const passwordHash = await hashPassword(password);
+      const user = await tx.user.create({
+        data: { name: getDisplayName(name), email: normalizedEmail, password: passwordHash, roleId: accountRole.id },
+      });
 
       if (role === ROLES.DOCTOR) {
-        const [doctor] = await Doctor.create(
-          [
-            {
-              user: user._id,
-              name: toBilingualName(name),
-              ...(description !== undefined ? { description } : {}),
-              ...(isActive !== undefined ? { isActive } : {}),
-              ...(isVisible !== undefined ? { isVisible } : {}),
-              createdBy: requester.id,
-              updatedBy: requester.id,
-            },
-          ],
-          { session }
-        );
+        const doctor = await tx.doctor.create({
+          data: {
+            userId: user.id,
+            ...toBilingualColumns("name", toBilingualName(name)),
+            ...(description !== undefined ? toBilingualColumns("description", description) : {}),
+            ...(isActive !== undefined ? { isActive } : {}),
+            ...(isVisible !== undefined ? { isVisible } : {}),
+            createdBy: requester.id,
+            updatedBy: requester.id,
+          },
+        });
 
-        await syncDoctorAssignments(doctor._id, assignments, { session });
+        await syncDoctorAssignments(doctor.id, assignments, tx);
       }
 
-      return user._id;
+      return user.id;
     });
 
     return getAccountById(accountId);
@@ -217,8 +204,8 @@ const updateAccount = async (id, data, requester) => {
   const { name, email, role, assignments, isActive } = data;
 
   try {
-    const accountId = await runInTransaction(async (session) => {
-      const user = await User.findById(id).populate("role").session(session);
+    const accountId = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({ where: { id }, include: { role: true } });
 
       if (!user || !ACCOUNT_ROLES.includes(user.role?.name)) {
         throw ApiError.notFound("Administrative account not found");
@@ -230,45 +217,48 @@ const updateAccount = async (id, data, requester) => {
         throw ApiError.badRequest("Changing an account's role between admin and doctor is not allowed");
       }
 
+      const userUpdate = {};
+
       if (email !== undefined) {
         const normalizedEmail = normalizeEmail(email);
-        const existingUser = await User.exists({ _id: { $ne: user._id }, email: normalizedEmail }).session(session);
+        const existingUser = await tx.user.count({ where: { id: { not: user.id }, email: normalizedEmail } });
 
-        if (existingUser) {
+        if (existingUser > 0) {
           throw ApiError.conflict("A user with this email already exists");
         }
 
-        user.email = normalizedEmail;
+        userUpdate.email = normalizedEmail;
       }
 
       if (name !== undefined) {
-        user.name = getDisplayName(name);
+        userUpdate.name = getDisplayName(name);
       }
 
       if (isActive !== undefined) {
-        user.isActive = isActive;
+        userUpdate.isActive = isActive;
       }
 
-      await user.save({ session });
+      if (Object.keys(userUpdate).length > 0) {
+        await tx.user.update({ where: { id: user.id }, data: userUpdate });
+      }
 
       if (currentRoleName === ROLES.DOCTOR) {
-        const doctor = await Doctor.findOne({ user: user._id, isDeleted: false }).session(session);
+        const doctor = await tx.doctor.findFirst({ where: { userId: user.id, isDeleted: false } });
 
         if (!doctor) {
           throw ApiError.conflict("This doctor account has no linked doctor profile");
         }
 
         if (name !== undefined) {
-          doctor.name = toBilingualName(name);
-          await doctor.save({ session });
+          await tx.doctor.update({ where: { id: doctor.id }, data: toBilingualColumns("name", toBilingualName(name)) });
         }
 
         if (assignments !== undefined) {
-          await syncDoctorAssignments(doctor._id, assignments, { session });
+          await syncDoctorAssignments(doctor.id, assignments, tx);
         }
       }
 
-      return user._id;
+      return user.id;
     });
 
     return getAccountById(accountId);
@@ -286,25 +276,25 @@ const deleteAccount = async (id, requester) => {
     throw ApiError.forbidden("Only administrators can delete administrative accounts");
   }
 
-  return runInTransaction(async (session) => {
-    const user = await User.findById(id).populate("role").session(session);
+  await prisma.$transaction(async (tx) => {
+    const user = await tx.user.findUnique({ where: { id }, include: { role: true } });
 
     if (!user || !ACCOUNT_ROLES.includes(user.role?.name)) {
       throw ApiError.notFound("Administrative account not found");
     }
 
     if (user.role.name === ROLES.DOCTOR) {
-      const doctor = await Doctor.findOne({ user: user._id, isDeleted: false }).session(session);
+      const doctor = await tx.doctor.findFirst({ where: { userId: user.id, isDeleted: false } });
 
       if (doctor) {
-        await syncDoctorAssignments(doctor._id, [], { session });
-        await Doctor.deleteOne({ _id: doctor._id }).session(session);
+        await syncDoctorAssignments(doctor.id, [], tx);
+        await tx.doctor.delete({ where: { id: doctor.id } });
       }
 
-      await RefreshToken.deleteMany({ user: user._id }).session(session);
+      await tx.refreshToken.deleteMany({ where: { userId: user.id } });
     }
 
-    await User.deleteOne({ _id: user._id }).session(session);
+    await tx.user.delete({ where: { id: user.id } });
   });
 };
 

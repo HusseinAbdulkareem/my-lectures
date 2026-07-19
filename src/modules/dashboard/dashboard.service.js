@@ -1,18 +1,4 @@
-const mongoose = require("mongoose");
-
-const Student = require("../students/student.model");
-const Doctor = require("../doctors/doctor.model");
-const DoctorAssignment = require("../doctors/doctorAssignment.model");
-const Stage = require("../stages/stage.model");
-const Subject = require("../subjects/subject.model");
-const Lecture = require("../lectures/lecture.model");
-const Quiz = require("../quizzes/quiz.model");
-const Attempt = require("../attempts/attempt.model");
-const Notification = require("../notifications/notification.model");
-const Subscription = require("../subscriptions/subscription.model");
-const Upload = require("../uploads/upload.model");
-const User = require("../users/user.model");
-const Setting = require("../settings/setting.model");
+const { prisma } = require("../../config/prisma");
 
 const { SEARCHABLE_FIELDS: STUDENT_SEARCH_FIELDS } = require("../students/student.constants");
 const { SEARCHABLE_FIELDS: DOCTOR_SEARCH_FIELDS } = require("../doctors/doctor.constants");
@@ -23,6 +9,7 @@ const { SEARCHABLE_FIELDS: NOTIFICATION_SEARCH_FIELDS } = require("../notificati
 const { SEARCHABLE_FIELDS: SUBSCRIPTION_SEARCH_FIELDS } = require("../subscriptions/subscription.constants");
 
 const { isDoctor, getOwnDoctorId, getOwnAssignmentIds, getOwnLectureIds, getOwnQuizIds } = require("../../utils/doctorScope");
+const { buildSearchQuery } = require("../../utils/search");
 
 const {
   DEFAULT_LATEST_RECORDS_LIMIT,
@@ -34,8 +21,15 @@ const {
   ACTIVITY_ACTIONS,
 } = require("./dashboard.constants");
 
+// Reconstructs a flat `${base}Ar`/`${base}En` column pair into the nested
+// `{ ar, en }` shape every bilingual field has always presented as — used
+// throughout this file's bespoke, narrowly-projected queries instead of the
+// generic serialize()/manifest pattern, since every shape here is a one-off
+// dashboard projection, not a full-model CRUD response.
+const bilingual = (row, base) => (row ? { ar: row[`${base}Ar`], en: row[`${base}En`] } : null);
+
 // ---------------------------------------------------------------------------
-// Statistics — each entry is a plain countDocuments call. Kept as a flat,
+// Statistics — each entry is a plain count call. Kept as a flat,
 // self-documenting table (rather than one clever aggregation) so adding a
 // new stat later is a one-line change, and so it's obvious at a glance what
 // every number in the dashboard actually means.
@@ -51,31 +45,28 @@ const getDoctorStatistics = async (requester) => {
   const ownQuizIds = await getOwnQuizIds(ownDoctorId);
 
   const countSpecs = {
-    lecturesTotal: [Lecture, { isDeleted: false, _id: { $in: ownLectureIds } }],
-    lecturesActive: [Lecture, { isDeleted: false, _id: { $in: ownLectureIds }, isActive: true }],
-    lecturesPublished: [Lecture, { isDeleted: false, _id: { $in: ownLectureIds }, isPublished: true }],
-    lecturesDraft: [Lecture, { isDeleted: false, _id: { $in: ownLectureIds }, isPublished: false }],
-    lecturesVisible: [Lecture, { isDeleted: false, _id: { $in: ownLectureIds }, isVisible: true }],
-    lecturesHidden: [Lecture, { isDeleted: false, _id: { $in: ownLectureIds }, isVisible: false }],
+    lecturesTotal: [prisma.lecture, { isDeleted: false, id: { in: ownLectureIds } }],
+    lecturesActive: [prisma.lecture, { isDeleted: false, id: { in: ownLectureIds }, isActive: true }],
+    lecturesPublished: [prisma.lecture, { isDeleted: false, id: { in: ownLectureIds }, isPublished: true }],
+    lecturesDraft: [prisma.lecture, { isDeleted: false, id: { in: ownLectureIds }, isPublished: false }],
+    lecturesVisible: [prisma.lecture, { isDeleted: false, id: { in: ownLectureIds }, isVisible: true }],
+    lecturesHidden: [prisma.lecture, { isDeleted: false, id: { in: ownLectureIds }, isVisible: false }],
 
-    quizzesTotal: [Quiz, { isDeleted: false, _id: { $in: ownQuizIds } }],
-    quizzesPublished: [Quiz, { isDeleted: false, _id: { $in: ownQuizIds }, isPublished: true }],
-    quizzesDraft: [Quiz, { isDeleted: false, _id: { $in: ownQuizIds }, isPublished: false }],
-    quizzesVisible: [Quiz, { isDeleted: false, _id: { $in: ownQuizIds }, isVisible: true }],
-    quizzesHidden: [Quiz, { isDeleted: false, _id: { $in: ownQuizIds }, isVisible: false }],
+    quizzesTotal: [prisma.quiz, { isDeleted: false, id: { in: ownQuizIds } }],
+    quizzesPublished: [prisma.quiz, { isDeleted: false, id: { in: ownQuizIds }, isPublished: true }],
+    quizzesDraft: [prisma.quiz, { isDeleted: false, id: { in: ownQuizIds }, isPublished: false }],
+    quizzesVisible: [prisma.quiz, { isDeleted: false, id: { in: ownQuizIds }, isVisible: true }],
+    quizzesHidden: [prisma.quiz, { isDeleted: false, id: { in: ownQuizIds }, isVisible: false }],
 
-    attemptsTotal: [Attempt, { isDeleted: false, quiz: { $in: ownQuizIds } }],
-    attemptsPassed: [Attempt, { isDeleted: false, quiz: { $in: ownQuizIds }, passed: true }],
-    attemptsFailed: [
-      Attempt,
-      { isDeleted: false, quiz: { $in: ownQuizIds }, finishedAt: { $ne: null }, passed: false },
-    ],
+    attemptsTotal: [prisma.attempt, { isDeleted: false, quizId: { in: ownQuizIds } }],
+    attemptsPassed: [prisma.attempt, { isDeleted: false, quizId: { in: ownQuizIds }, passed: true }],
+    attemptsFailed: [prisma.attempt, { isDeleted: false, quizId: { in: ownQuizIds }, finishedAt: { not: null }, passed: false }],
 
-    uploadsTotal: [Upload, { assignment: { $in: ownAssignmentIds } }],
+    uploadsTotal: [prisma.upload, { assignmentId: { in: ownAssignmentIds } }],
   };
 
   const entries = Object.entries(countSpecs);
-  const counts = await Promise.all(entries.map(([, [Model, filter]]) => Model.countDocuments(filter)));
+  const counts = await Promise.all(entries.map(([, [model, where]]) => model.count({ where })));
 
   const c = {};
   entries.forEach(([key], index) => {
@@ -111,53 +102,50 @@ const getStatistics = async (requester) => {
   const now = new Date();
 
   const countSpecs = {
-    studentsTotal: [Student, { isDeleted: false }],
-    studentsActive: [Student, { isDeleted: false, isActive: true }],
-    studentsInactive: [Student, { isDeleted: false, isActive: false }],
+    studentsTotal: [prisma.student, { isDeleted: false }],
+    studentsActive: [prisma.student, { isDeleted: false, isActive: true }],
+    studentsInactive: [prisma.student, { isDeleted: false, isActive: false }],
 
-    doctorsTotal: [Doctor, { isDeleted: false }],
-    doctorsActive: [Doctor, { isDeleted: false, isActive: true }],
+    doctorsTotal: [prisma.doctor, { isDeleted: false }],
+    doctorsActive: [prisma.doctor, { isDeleted: false, isActive: true }],
 
-    stagesTotal: [Stage, { isDeleted: false }],
-    stagesActive: [Stage, { isDeleted: false, isActive: true }],
+    stagesTotal: [prisma.stage, { isDeleted: false }],
+    stagesActive: [prisma.stage, { isDeleted: false, isActive: true }],
 
-    subjectsTotal: [Subject, { isDeleted: false }],
-    subjectsActive: [Subject, { isDeleted: false, isActive: true }],
+    subjectsTotal: [prisma.subject, { isDeleted: false }],
+    subjectsActive: [prisma.subject, { isDeleted: false, isActive: true }],
 
-    lecturesTotal: [Lecture, { isDeleted: false }],
-    lecturesActive: [Lecture, { isDeleted: false, isActive: true }],
-    lecturesPublished: [Lecture, { isDeleted: false, isPublished: true }],
-    lecturesDraft: [Lecture, { isDeleted: false, isPublished: false }],
-    lecturesVisible: [Lecture, { isDeleted: false, isVisible: true }],
-    lecturesHidden: [Lecture, { isDeleted: false, isVisible: false }],
+    lecturesTotal: [prisma.lecture, { isDeleted: false }],
+    lecturesActive: [prisma.lecture, { isDeleted: false, isActive: true }],
+    lecturesPublished: [prisma.lecture, { isDeleted: false, isPublished: true }],
+    lecturesDraft: [prisma.lecture, { isDeleted: false, isPublished: false }],
+    lecturesVisible: [prisma.lecture, { isDeleted: false, isVisible: true }],
+    lecturesHidden: [prisma.lecture, { isDeleted: false, isVisible: false }],
 
-    quizzesTotal: [Quiz, { isDeleted: false }],
-    quizzesPublished: [Quiz, { isDeleted: false, isPublished: true }],
-    quizzesDraft: [Quiz, { isDeleted: false, isPublished: false }],
-    quizzesVisible: [Quiz, { isDeleted: false, isVisible: true }],
-    quizzesHidden: [Quiz, { isDeleted: false, isVisible: false }],
+    quizzesTotal: [prisma.quiz, { isDeleted: false }],
+    quizzesPublished: [prisma.quiz, { isDeleted: false, isPublished: true }],
+    quizzesDraft: [prisma.quiz, { isDeleted: false, isPublished: false }],
+    quizzesVisible: [prisma.quiz, { isDeleted: false, isVisible: true }],
+    quizzesHidden: [prisma.quiz, { isDeleted: false, isVisible: false }],
 
-    attemptsTotal: [Attempt, { isDeleted: false }],
-    attemptsPassed: [Attempt, { isDeleted: false, passed: true }],
-    attemptsFailed: [Attempt, { isDeleted: false, finishedAt: { $ne: null }, passed: false }],
+    attemptsTotal: [prisma.attempt, { isDeleted: false }],
+    attemptsPassed: [prisma.attempt, { isDeleted: false, passed: true }],
+    attemptsFailed: [prisma.attempt, { isDeleted: false, finishedAt: { not: null }, passed: false }],
 
-    notificationsTotal: [Notification, { isDeleted: false }],
-    notificationsPublished: [Notification, { isDeleted: false, isPublished: true }],
-    notificationsScheduled: [
-      Notification,
-      { isDeleted: false, scheduledPublishDate: { $ne: null, $gt: now } },
-    ],
+    notificationsTotal: [prisma.notification, { isDeleted: false }],
+    notificationsPublished: [prisma.notification, { isDeleted: false, isPublished: true }],
+    notificationsScheduled: [prisma.notification, { isDeleted: false, scheduledPublishDate: { not: null, gt: now } }],
 
-    subscriptionsTotal: [Subscription, { isDeleted: false }],
-    subscriptionsActive: [Subscription, { isDeleted: false, isActive: true }],
-    subscriptionsVisible: [Subscription, { isDeleted: false, isVisible: true }],
+    subscriptionsTotal: [prisma.subscription, { isDeleted: false }],
+    subscriptionsActive: [prisma.subscription, { isDeleted: false, isActive: true }],
+    subscriptionsVisible: [prisma.subscription, { isDeleted: false, isVisible: true }],
 
-    uploadsTotal: [Upload, {}],
-    usersTotal: [User, {}],
+    uploadsTotal: [prisma.upload, {}],
+    usersTotal: [prisma.user, {}],
   };
 
   const entries = Object.entries(countSpecs);
-  const counts = await Promise.all(entries.map(([, [Model, filter]]) => Model.countDocuments(filter)));
+  const counts = await Promise.all(entries.map(([, [model, where]]) => model.count({ where })));
 
   const c = {};
   entries.forEach(([key], index) => {
@@ -201,9 +189,9 @@ const getStatistics = async (requester) => {
 };
 
 // ---------------------------------------------------------------------------
-// Latest records — one lean, minimally-selected, bounded query per
-// collection, run in parallel. Populates are limited to the single
-// lightweight field the dashboard examples actually asked for.
+// Latest records — one minimally-selected, bounded query per collection, run
+// in parallel. Includes are limited to the single lightweight relation the
+// dashboard examples actually asked for.
 // ---------------------------------------------------------------------------
 const getDoctorLatestRecords = async (requester, limit) => {
   const ownDoctorId = await getOwnDoctorId(requester);
@@ -211,34 +199,75 @@ const getDoctorLatestRecords = async (requester, limit) => {
   const ownLectureIds = await getOwnLectureIds(ownDoctorId);
   const ownQuizIds = await getOwnQuizIds(ownDoctorId);
 
-  const [lectures, quizzes, uploads, attempts] = await Promise.all([
-    Lecture.find({ isDeleted: false, _id: { $in: ownLectureIds } })
-      .select("title assignment isPublished isVisible createdAt")
-      .populate({ path: "assignment", populate: [{ path: "subject", select: "name" }, { path: "doctor", select: "name" }] })
-      .sort("-createdAt")
-      .limit(limit)
-      .lean(),
-    Quiz.find({ isDeleted: false, _id: { $in: ownQuizIds } })
-      .select("title lecture totalMarks isPublished createdAt")
-      .populate({ path: "lecture", select: "title" })
-      .sort("-createdAt")
-      .limit(limit)
-      .lean(),
-    Upload.find({ assignment: { $in: ownAssignmentIds } })
-      .select("originalName category size url createdAt")
-      .sort("-createdAt")
-      .limit(limit)
-      .lean(),
+  const [lectureRows, quizRows, uploadRows, attemptRows] = await Promise.all([
+    prisma.lecture.findMany({
+      where: { isDeleted: false, id: { in: ownLectureIds } },
+      include: { assignment: { include: { subject: true, doctor: true } } },
+      orderBy: [{ createdAt: "desc" }],
+      take: limit,
+    }),
+    prisma.quiz.findMany({
+      where: { isDeleted: false, id: { in: ownQuizIds } },
+      include: { lecture: true },
+      orderBy: [{ createdAt: "desc" }],
+      take: limit,
+    }),
+    prisma.upload.findMany({
+      where: { assignmentId: { in: ownAssignmentIds } },
+      orderBy: [{ createdAt: "desc" }],
+      take: limit,
+    }),
     // Only finished attempts — an in-progress attempt has no score/result yet
     // and isn't "recent activity" a doctor needs to see.
-    Attempt.find({ isDeleted: false, quiz: { $in: ownQuizIds }, finishedAt: { $ne: null } })
-      .select("student quiz score percentage passed finishedAt")
-      .populate({ path: "student", select: "name" })
-      .populate({ path: "quiz", select: "title" })
-      .sort("-finishedAt")
-      .limit(limit)
-      .lean(),
+    prisma.attempt.findMany({
+      where: { isDeleted: false, quizId: { in: ownQuizIds }, finishedAt: { not: null } },
+      include: { student: true, quiz: true },
+      orderBy: [{ finishedAt: "desc" }],
+      take: limit,
+    }),
   ]);
+
+  const lectures = lectureRows.map((l) => ({
+    _id: l.id,
+    title: bilingual(l, "title"),
+    assignment: l.assignment
+      ? {
+          subject: l.assignment.subject ? { name: bilingual(l.assignment.subject, "name") } : null,
+          doctor: l.assignment.doctor ? { name: bilingual(l.assignment.doctor, "name") } : null,
+        }
+      : null,
+    isPublished: l.isPublished,
+    isVisible: l.isVisible,
+    createdAt: l.createdAt,
+  }));
+
+  const quizzes = quizRows.map((q) => ({
+    _id: q.id,
+    title: bilingual(q, "title"),
+    lecture: q.lecture ? { _id: q.lecture.id, title: bilingual(q.lecture, "title") } : null,
+    totalMarks: q.totalMarks,
+    isPublished: q.isPublished,
+    createdAt: q.createdAt,
+  }));
+
+  const uploads = uploadRows.map((u) => ({
+    _id: u.id,
+    originalName: u.originalName,
+    category: u.category,
+    size: u.size,
+    url: u.url,
+    createdAt: u.createdAt,
+  }));
+
+  const attempts = attemptRows.map((a) => ({
+    _id: a.id,
+    student: a.student ? { name: bilingual(a.student, "name") } : null,
+    quiz: a.quiz ? { title: bilingual(a.quiz, "title") } : null,
+    score: a.score,
+    percentage: a.percentage,
+    passed: a.passed,
+    finishedAt: a.finishedAt,
+  }));
 
   return { lectures, quizzes, uploads, attempts };
 };
@@ -248,59 +277,127 @@ const getLatestRecords = async ({ limit = DEFAULT_LATEST_RECORDS_LIMIT } = {}, r
     return getDoctorLatestRecords(requester, limit);
   }
 
-  const [students, doctors, lectures, quizzes, notifications, uploads, subscriptions] = await Promise.all([
-    Student.find({ isDeleted: false })
-      .select("name stage isActive createdAt")
-      .populate({ path: "stage", select: "name" })
-      .sort("-createdAt")
-      .limit(limit)
-      .lean(),
-    Doctor.find({ isDeleted: false })
-      .select("name isActive createdAt")
-      .sort("-createdAt")
-      .limit(limit)
-      .lean(),
-    Lecture.find({ isDeleted: false })
-      .select("title assignment isPublished isVisible createdAt")
-      .populate({ path: "assignment", populate: [{ path: "subject", select: "name" }, { path: "doctor", select: "name" }] })
-      .sort("-createdAt")
-      .limit(limit)
-      .lean(),
-    Quiz.find({ isDeleted: false })
-      .select("title lecture totalMarks isPublished createdAt")
-      .populate({ path: "lecture", select: "title assignment", populate: { path: "assignment", populate: { path: "subject", select: "name" } } })
-      .sort("-createdAt")
-      .limit(limit)
-      .lean(),
-    Notification.find({ isDeleted: false })
-      .select("title type targetAudience isPublished createdAt")
-      .sort("-createdAt")
-      .limit(limit)
-      .lean(),
-    Upload.find({})
-      .select("originalName category size url createdAt")
-      .sort("-createdAt")
-      .limit(limit)
-      .lean(),
+  const [studentRows, doctorRows, lectureRows, quizRows, notificationRows, uploadRows, subscriptionRows] = await Promise.all([
+    prisma.student.findMany({
+      where: { isDeleted: false },
+      include: { stage: true },
+      orderBy: [{ createdAt: "desc" }],
+      take: limit,
+    }),
+    prisma.doctor.findMany({
+      where: { isDeleted: false },
+      orderBy: [{ createdAt: "desc" }],
+      take: limit,
+    }),
+    prisma.lecture.findMany({
+      where: { isDeleted: false },
+      include: { assignment: { include: { subject: true, doctor: true } } },
+      orderBy: [{ createdAt: "desc" }],
+      take: limit,
+    }),
+    prisma.quiz.findMany({
+      where: { isDeleted: false },
+      include: { lecture: { include: { assignment: { include: { subject: true } } } } },
+      orderBy: [{ createdAt: "desc" }],
+      take: limit,
+    }),
+    prisma.notification.findMany({
+      where: { isDeleted: false },
+      orderBy: [{ createdAt: "desc" }],
+      take: limit,
+    }),
+    prisma.upload.findMany({ orderBy: [{ createdAt: "desc" }], take: limit }),
     // Subscription = a purchasable plan definition in this system, not a
     // per-student purchase record (no such model exists yet). "Recent
     // subscriptions" therefore lists recently added/updated plans.
-    Subscription.find({ isDeleted: false })
-      .select("name price currency isActive createdAt")
-      .sort("-createdAt")
-      .limit(limit)
-      .lean(),
+    prisma.subscription.findMany({
+      where: { isDeleted: false },
+      orderBy: [{ createdAt: "desc" }],
+      take: limit,
+    }),
   ]);
+
+  const students = studentRows.map((s) => ({
+    _id: s.id,
+    name: bilingual(s, "name"),
+    stage: s.stage ? { name: bilingual(s.stage, "name") } : null,
+    isActive: s.isActive,
+    createdAt: s.createdAt,
+  }));
+
+  const doctors = doctorRows.map((d) => ({ _id: d.id, name: bilingual(d, "name"), isActive: d.isActive, createdAt: d.createdAt }));
+
+  const lectures = lectureRows.map((l) => ({
+    _id: l.id,
+    title: bilingual(l, "title"),
+    assignment: l.assignment
+      ? {
+          subject: l.assignment.subject ? { name: bilingual(l.assignment.subject, "name") } : null,
+          doctor: l.assignment.doctor ? { name: bilingual(l.assignment.doctor, "name") } : null,
+        }
+      : null,
+    isPublished: l.isPublished,
+    isVisible: l.isVisible,
+    createdAt: l.createdAt,
+  }));
+
+  const quizzes = quizRows.map((q) => ({
+    _id: q.id,
+    title: bilingual(q, "title"),
+    lecture: q.lecture
+      ? {
+          _id: q.lecture.id,
+          title: bilingual(q.lecture, "title"),
+          assignment: q.lecture.assignment
+            ? { subject: q.lecture.assignment.subject ? { name: bilingual(q.lecture.assignment.subject, "name") } : null }
+            : null,
+        }
+      : null,
+    totalMarks: q.totalMarks,
+    isPublished: q.isPublished,
+    createdAt: q.createdAt,
+  }));
+
+  // Only `.type` is ever read by any current dashboard consumer — `stage`
+  // is included when set, `users` is deliberately omitted here (it would
+  // need a per-row join-table query the old embedded-array version never
+  // paid for either at this call site).
+  const notifications = notificationRows.map((n) => ({
+    _id: n.id,
+    title: bilingual(n, "title"),
+    type: n.type,
+    targetAudience: { type: n.audienceType, ...(n.audienceStageId ? { stage: n.audienceStageId } : {}) },
+    isPublished: n.isPublished,
+    createdAt: n.createdAt,
+  }));
+
+  const uploads = uploadRows.map((u) => ({
+    _id: u.id,
+    originalName: u.originalName,
+    category: u.category,
+    size: u.size,
+    url: u.url,
+    createdAt: u.createdAt,
+  }));
+
+  const subscriptions = subscriptionRows.map((s) => ({
+    _id: s.id,
+    name: bilingual(s, "name"),
+    price: s.price,
+    currency: s.currency,
+    isActive: s.isActive,
+    createdAt: s.createdAt,
+  }));
 
   return { students, doctors, lectures, quizzes, notifications, uploads, subscriptions };
 };
 
 // ---------------------------------------------------------------------------
-// Recent activity — derived from existing document timestamps, NOT a real
-// audit log (none exists yet). `inferAction` is the one place that guesses
-// what happened; a future AuditLog collection would replace only this
-// function's internals; the response shape (id/type/title/subtitle/action/
-// createdBy/createdAt) would not need to change.
+// Recent activity — derived from existing row timestamps, NOT a real audit
+// log (none exists yet). `inferAction` is the one place that guesses what
+// happened; a future AuditLog table would replace only this function's
+// internals; the response shape (id/type/title/subtitle/action/createdBy/
+// createdAt) would not need to change.
 // ---------------------------------------------------------------------------
 const inferAction = (doc) => {
   const created = doc.createdAt ? new Date(doc.createdAt).getTime() : null;
@@ -334,29 +431,29 @@ const getDoctorRecentActivity = async (requester, limit, rangeFilter) => {
   const ownLectureIds = await getOwnLectureIds(ownDoctorId);
   const ownQuizIds = await getOwnQuizIds(ownDoctorId);
 
-  const [lectures, quizzes, uploads] = await Promise.all([
-    Lecture.find({ isDeleted: false, _id: { $in: ownLectureIds }, ...rangeFilter("updatedAt") })
-      .select("title isPublished createdBy createdAt updatedAt")
-      .sort("-updatedAt")
-      .limit(limit)
-      .lean(),
-    Quiz.find({ isDeleted: false, _id: { $in: ownQuizIds }, ...rangeFilter("updatedAt") })
-      .select("title isPublished createdBy createdAt updatedAt")
-      .sort("-updatedAt")
-      .limit(limit)
-      .lean(),
-    Upload.find({ assignment: { $in: ownAssignmentIds }, ...rangeFilter("createdAt") })
-      .select("originalName category createdBy createdAt")
-      .sort("-createdAt")
-      .limit(limit)
-      .lean(),
+  const [lectureRows, quizRows, uploadRows] = await Promise.all([
+    prisma.lecture.findMany({
+      where: { isDeleted: false, id: { in: ownLectureIds }, ...rangeFilter("updatedAt") },
+      orderBy: [{ updatedAt: "desc" }],
+      take: limit,
+    }),
+    prisma.quiz.findMany({
+      where: { isDeleted: false, id: { in: ownQuizIds }, ...rangeFilter("updatedAt") },
+      orderBy: [{ updatedAt: "desc" }],
+      take: limit,
+    }),
+    prisma.upload.findMany({
+      where: { assignmentId: { in: ownAssignmentIds }, ...rangeFilter("createdAt") },
+      orderBy: [{ createdAt: "desc" }],
+      take: limit,
+    }),
   ]);
 
   const items = [
-    ...lectures.map((d) => toActivityItem(d, ACTIVITY_TYPES.LECTURE, "title")),
-    ...quizzes.map((d) => toActivityItem(d, ACTIVITY_TYPES.QUIZ, "title")),
-    ...uploads.map((d) => ({
-      id: d._id,
+    ...lectureRows.map((d) => toActivityItem({ _id: d.id, title: bilingual(d, "title"), isPublished: d.isPublished, createdBy: d.createdBy, createdAt: d.createdAt, updatedAt: d.updatedAt }, ACTIVITY_TYPES.LECTURE, "title")),
+    ...quizRows.map((d) => toActivityItem({ _id: d.id, title: bilingual(d, "title"), isPublished: d.isPublished, createdBy: d.createdBy, createdAt: d.createdAt, updatedAt: d.updatedAt }, ACTIVITY_TYPES.QUIZ, "title")),
+    ...uploadRows.map((d) => ({
+      id: d.id,
       type: ACTIVITY_TYPES.UPLOAD,
       title: d.originalName,
       subtitle: d.category,
@@ -376,11 +473,11 @@ const getRecentActivity = async ({ limit = DEFAULT_RECENT_ACTIVITY_LIMIT, dateFr
   const updatedAtRange = {};
 
   if (dateFrom) {
-    updatedAtRange.$gte = new Date(dateFrom);
+    updatedAtRange.gte = new Date(dateFrom);
   }
 
   if (dateTo) {
-    updatedAtRange.$lte = new Date(dateTo);
+    updatedAtRange.lte = new Date(dateTo);
   }
 
   const hasRange = Object.keys(updatedAtRange).length > 0;
@@ -390,52 +487,24 @@ const getRecentActivity = async ({ limit = DEFAULT_RECENT_ACTIVITY_LIMIT, dateFr
     return getDoctorRecentActivity(requester, limit, rangeFilter);
   }
 
-  const [students, doctors, lectures, quizzes, notifications, uploads, subscriptions] = await Promise.all([
-    Student.find({ isDeleted: false, ...rangeFilter("updatedAt") })
-      .select("name createdBy createdAt updatedAt")
-      .sort("-updatedAt")
-      .limit(limit)
-      .lean(),
-    Doctor.find({ isDeleted: false, ...rangeFilter("updatedAt") })
-      .select("name createdBy createdAt updatedAt")
-      .sort("-updatedAt")
-      .limit(limit)
-      .lean(),
-    Lecture.find({ isDeleted: false, ...rangeFilter("updatedAt") })
-      .select("title isPublished createdBy createdAt updatedAt")
-      .sort("-updatedAt")
-      .limit(limit)
-      .lean(),
-    Quiz.find({ isDeleted: false, ...rangeFilter("updatedAt") })
-      .select("title isPublished createdBy createdAt updatedAt")
-      .sort("-updatedAt")
-      .limit(limit)
-      .lean(),
-    Notification.find({ isDeleted: false, ...rangeFilter("updatedAt") })
-      .select("title type isPublished createdBy createdAt updatedAt")
-      .sort("-updatedAt")
-      .limit(limit)
-      .lean(),
-    Upload.find({ ...rangeFilter("createdAt") })
-      .select("originalName category createdBy createdAt")
-      .sort("-createdAt")
-      .limit(limit)
-      .lean(),
-    Subscription.find({ isDeleted: false, ...rangeFilter("updatedAt") })
-      .select("name createdBy createdAt updatedAt")
-      .sort("-updatedAt")
-      .limit(limit)
-      .lean(),
+  const [studentRows, doctorRows, lectureRows, quizRows, notificationRows, uploadRows, subscriptionRows] = await Promise.all([
+    prisma.student.findMany({ where: { isDeleted: false, ...rangeFilter("updatedAt") }, orderBy: [{ updatedAt: "desc" }], take: limit }),
+    prisma.doctor.findMany({ where: { isDeleted: false, ...rangeFilter("updatedAt") }, orderBy: [{ updatedAt: "desc" }], take: limit }),
+    prisma.lecture.findMany({ where: { isDeleted: false, ...rangeFilter("updatedAt") }, orderBy: [{ updatedAt: "desc" }], take: limit }),
+    prisma.quiz.findMany({ where: { isDeleted: false, ...rangeFilter("updatedAt") }, orderBy: [{ updatedAt: "desc" }], take: limit }),
+    prisma.notification.findMany({ where: { isDeleted: false, ...rangeFilter("updatedAt") }, orderBy: [{ updatedAt: "desc" }], take: limit }),
+    prisma.upload.findMany({ where: { ...rangeFilter("createdAt") }, orderBy: [{ createdAt: "desc" }], take: limit }),
+    prisma.subscription.findMany({ where: { isDeleted: false, ...rangeFilter("updatedAt") }, orderBy: [{ updatedAt: "desc" }], take: limit }),
   ]);
 
   const items = [
-    ...students.map((d) => toActivityItem(d, ACTIVITY_TYPES.STUDENT, "name")),
-    ...doctors.map((d) => toActivityItem(d, ACTIVITY_TYPES.DOCTOR, "name")),
-    ...lectures.map((d) => toActivityItem(d, ACTIVITY_TYPES.LECTURE, "title")),
-    ...quizzes.map((d) => toActivityItem(d, ACTIVITY_TYPES.QUIZ, "title")),
-    ...notifications.map((d) => toActivityItem(d, ACTIVITY_TYPES.NOTIFICATION, "title", d.type)),
-    ...uploads.map((d) => ({
-      id: d._id,
+    ...studentRows.map((d) => toActivityItem({ _id: d.id, name: bilingual(d, "name"), createdBy: d.createdBy, createdAt: d.createdAt, updatedAt: d.updatedAt }, ACTIVITY_TYPES.STUDENT, "name")),
+    ...doctorRows.map((d) => toActivityItem({ _id: d.id, name: bilingual(d, "name"), createdBy: d.createdBy, createdAt: d.createdAt, updatedAt: d.updatedAt }, ACTIVITY_TYPES.DOCTOR, "name")),
+    ...lectureRows.map((d) => toActivityItem({ _id: d.id, title: bilingual(d, "title"), isPublished: d.isPublished, createdBy: d.createdBy, createdAt: d.createdAt, updatedAt: d.updatedAt }, ACTIVITY_TYPES.LECTURE, "title")),
+    ...quizRows.map((d) => toActivityItem({ _id: d.id, title: bilingual(d, "title"), isPublished: d.isPublished, createdBy: d.createdBy, createdAt: d.createdAt, updatedAt: d.updatedAt }, ACTIVITY_TYPES.QUIZ, "title")),
+    ...notificationRows.map((d) => toActivityItem({ _id: d.id, title: bilingual(d, "title"), isPublished: d.isPublished, createdBy: d.createdBy, createdAt: d.createdAt, updatedAt: d.updatedAt }, ACTIVITY_TYPES.NOTIFICATION, "title", d.type)),
+    ...uploadRows.map((d) => ({
+      id: d.id,
       type: ACTIVITY_TYPES.UPLOAD,
       title: d.originalName,
       subtitle: d.category,
@@ -444,7 +513,7 @@ const getRecentActivity = async ({ limit = DEFAULT_RECENT_ACTIVITY_LIMIT, dateFr
       createdAt: d.createdAt,
       updatedAt: d.createdAt,
     })),
-    ...subscriptions.map((d) => toActivityItem(d, ACTIVITY_TYPES.SUBSCRIPTION, "name")),
+    ...subscriptionRows.map((d) => toActivityItem({ _id: d.id, name: bilingual(d, "name"), createdBy: d.createdBy, createdAt: d.createdAt, updatedAt: d.updatedAt }, ACTIVITY_TYPES.SUBSCRIPTION, "name")),
   ];
 
   items.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
@@ -454,11 +523,35 @@ const getRecentActivity = async ({ limit = DEFAULT_RECENT_ACTIVITY_LIMIT, dateFr
 
 // ---------------------------------------------------------------------------
 // Reports — small reference collections (Stage, Subject) are fetched once
-// into in-memory maps; the larger collections are grouped with aggregation
-// pipelines and joined against those maps in application code. This avoids
-// $lookup pipelines while still doing the actual counting server-side.
+// into in-memory maps; grouping by a directly-owned field uses Prisma's
+// native groupBy; grouping by a field that lives on a JOINED table (e.g.
+// lectures by their assignment's subject) fetches the narrow join and groups
+// in application code — this project's chosen replacement for Mongo's
+// $lookup+$group, avoiding raw SQL entirely.
 // ---------------------------------------------------------------------------
-const toObjectId = (id) => new mongoose.Types.ObjectId(id);
+const groupCountBy = (rows, keyFn) => {
+  const buckets = new Map();
+
+  rows.forEach((row) => {
+    const key = keyFn(row);
+    if (!buckets.has(key)) buckets.set(key, { total: 0, published: 0, draft: 0 });
+    const bucket = buckets.get(key);
+    bucket.total += 1;
+    if (row.isPublished) bucket.published += 1;
+    else bucket.draft += 1;
+  });
+
+  return [...buckets.entries()].map(([_id, counts]) => ({ _id, ...counts }));
+};
+
+const getAttemptPerformance = async (where) => {
+  const [agg, passedCount] = await Promise.all([
+    prisma.attempt.aggregate({ where, _count: { _all: true }, _avg: { percentage: true } }),
+    prisma.attempt.count({ where: { ...where, passed: true } }),
+  ]);
+
+  return { totalAttempts: agg._count._all, averagePercentage: agg._avg.percentage || 0, passedAttempts: passedCount };
+};
 
 // Doctor-scoped reports: lectures/quizzes per subject and quiz performance
 // are restricted to the caller's own lectures/quizzes. studentsPerStage,
@@ -467,79 +560,48 @@ const toObjectId = (id) => new mongoose.Types.ObjectId(id);
 // derived from (or influenced by) the `doctor` query param.
 const getDoctorReports = async (requester, { subject, dateFrom, dateTo }) => {
   const ownDoctorId = await getOwnDoctorId(requester);
-  const assignmentFilter = { doctor: ownDoctorId };
-  if (subject) assignmentFilter.subject = toObjectId(subject);
-  const ownAssignmentIds = await DoctorAssignment.find(assignmentFilter).distinct("_id");
-  const ownLectureIds = await Lecture.find({ assignment: { $in: ownAssignmentIds }, isDeleted: false }).distinct("_id");
-  const ownQuizIds = await Quiz.find({ lecture: { $in: ownLectureIds }, isDeleted: false }).distinct("_id");
+  const assignmentFilter = { doctorId: ownDoctorId };
+  if (subject) assignmentFilter.subjectId = subject;
+  const ownAssignments = await prisma.doctorAssignment.findMany({ where: assignmentFilter, select: { id: true } });
+  const ownAssignmentIds = ownAssignments.map((a) => a.id);
+  const ownLectures = await prisma.lecture.findMany({ where: { assignmentId: { in: ownAssignmentIds }, isDeleted: false }, select: { id: true } });
+  const ownLectureIds = ownLectures.map((l) => l.id);
+  const ownQuizzes = await prisma.quiz.findMany({ where: { lectureId: { in: ownLectureIds }, isDeleted: false }, select: { id: true } });
+  const ownQuizIds = ownQuizzes.map((q) => q.id);
 
-  const subjects = await Subject.find({ isDeleted: false }).select("name").lean();
-  const subjectMap = new Map(subjects.map((s) => [s._id.toString(), s.name]));
+  const subjects = await prisma.subject.findMany({ where: { isDeleted: false }, select: { id: true, nameAr: true, nameEn: true } });
+  const subjectMap = new Map(subjects.map((s) => [s.id, bilingual(s, "name")]));
 
-  const lectureMatch = { isDeleted: false, assignment: { $in: ownAssignmentIds } };
-  const quizMatch = { isDeleted: false, lecture: { $in: ownLectureIds } };
-  const attemptMatch = { isDeleted: false, finishedAt: { $ne: null }, quiz: { $in: ownQuizIds } };
+  const lectureMatch = { isDeleted: false, assignmentId: { in: ownAssignmentIds } };
+  const quizMatch = { isDeleted: false, lectureId: { in: ownLectureIds } };
+  const attemptMatch = { isDeleted: false, finishedAt: { not: null }, quizId: { in: ownQuizIds } };
 
-  if (dateFrom) {
-    attemptMatch.finishedAt.$gte = new Date(dateFrom);
+  if (dateFrom || dateTo) {
+    attemptMatch.finishedAt = {
+      not: null,
+      ...(dateFrom ? { gte: new Date(dateFrom) } : {}),
+      ...(dateTo ? { lte: new Date(dateTo) } : {}),
+    };
   }
 
-  if (dateTo) {
-    attemptMatch.finishedAt.$lte = new Date(dateTo);
-  }
-
-  const [lecturesPerSubjectAgg, quizzesPerSubjectAgg, quizPerformanceAgg] = await Promise.all([
-    Lecture.aggregate([
-      { $match: lectureMatch },
-      { $lookup: { from: "doctorassignments", localField: "assignment", foreignField: "_id", as: "assignmentDoc" } },
-      { $unwind: "$assignmentDoc" },
-      {
-        $group: {
-          _id: "$assignmentDoc.subject",
-          total: { $sum: 1 },
-          published: { $sum: { $cond: ["$isPublished", 1, 0] } },
-          draft: { $sum: { $cond: ["$isPublished", 0, 1] } },
-        },
-      },
-    ]),
-    Quiz.aggregate([
-      { $match: quizMatch },
-      { $lookup: { from: "lectures", localField: "lecture", foreignField: "_id", as: "lectureDoc" } },
-      { $unwind: "$lectureDoc" },
-      { $lookup: { from: "doctorassignments", localField: "lectureDoc.assignment", foreignField: "_id", as: "assignmentDoc" } },
-      { $unwind: "$assignmentDoc" },
-      {
-        $group: {
-          _id: "$assignmentDoc.subject",
-          total: { $sum: 1 },
-          published: { $sum: { $cond: ["$isPublished", 1, 0] } },
-          draft: { $sum: { $cond: ["$isPublished", 0, 1] } },
-        },
-      },
-    ]),
-    Attempt.aggregate([
-      { $match: attemptMatch },
-      {
-        $group: {
-          _id: null,
-          totalAttempts: { $sum: 1 },
-          averagePercentage: { $avg: "$percentage" },
-          passedAttempts: { $sum: { $cond: ["$passed", 1, 0] } },
-        },
-      },
-    ]),
+  const [lectureRows, quizRows, performance] = await Promise.all([
+    prisma.lecture.findMany({ where: lectureMatch, select: { isPublished: true, assignment: { select: { subjectId: true } } } }),
+    prisma.quiz.findMany({ where: quizMatch, select: { isPublished: true, lecture: { select: { assignment: { select: { subjectId: true } } } } } }),
+    getAttemptPerformance(attemptMatch),
   ]);
+
+  const lecturesPerSubjectAgg = groupCountBy(lectureRows, (row) => row.assignment?.subjectId ?? null);
+  const quizzesPerSubjectAgg = groupCountBy(quizRows, (row) => row.lecture?.assignment?.subjectId ?? null);
 
   const mapSubjectBreakdownGroup = (rows) =>
     rows.map((row) => ({
       subjectId: row._id,
-      subjectName: subjectMap.get(row._id?.toString()) || null,
+      subjectName: subjectMap.get(row._id) || null,
       total: row.total,
       published: row.published,
       draft: row.draft,
     }));
 
-  const performance = quizPerformanceAgg[0] || { totalAttempts: 0, averagePercentage: 0, passedAttempts: 0 };
   const failedAttempts = performance.totalAttempts - performance.passedAttempts;
   const passRate = performance.totalAttempts > 0 ? (performance.passedAttempts / performance.totalAttempts) * 100 : 0;
 
@@ -548,7 +610,7 @@ const getDoctorReports = async (requester, { subject, dateFrom, dateTo }) => {
     quizzesPerSubject: mapSubjectBreakdownGroup(quizzesPerSubjectAgg),
     quizPerformance: {
       totalAttempts: performance.totalAttempts,
-      averagePercentage: Math.round((performance.averagePercentage || 0) * 100) / 100,
+      averagePercentage: Math.round(performance.averagePercentage * 100) / 100,
       passedAttempts: performance.passedAttempts,
       failedAttempts,
       passRate: Math.round(passRate * 100) / 100,
@@ -562,128 +624,92 @@ const getReports = async ({ stage, subject, doctor, dateFrom, dateTo } = {}, req
   }
 
   const [stages, subjects] = await Promise.all([
-    Stage.find({ isDeleted: false }).select("name").lean(),
-    Subject.find({ isDeleted: false }).select("name").lean(),
+    prisma.stage.findMany({ where: { isDeleted: false }, select: { id: true, nameAr: true, nameEn: true } }),
+    prisma.subject.findMany({ where: { isDeleted: false }, select: { id: true, nameAr: true, nameEn: true } }),
   ]);
 
-  const stageMap = new Map(stages.map((s) => [s._id.toString(), s.name]));
-  const subjectMap = new Map(subjects.map((s) => [s._id.toString(), s.name]));
+  const stageMap = new Map(stages.map((s) => [s.id, bilingual(s, "name")]));
+  const subjectMap = new Map(subjects.map((s) => [s.id, bilingual(s, "name")]));
 
   const studentMatch = { isDeleted: false };
   const subjectMatch = { isDeleted: false };
   const assignmentMatch = {};
-  const attemptMatch = { isDeleted: false, finishedAt: { $ne: null } };
+  const attemptMatch = { isDeleted: false, finishedAt: { not: null } };
 
   if (stage) {
-    studentMatch.stage = toObjectId(stage);
-    subjectMatch.stage = toObjectId(stage);
-    assignmentMatch.stage = toObjectId(stage);
+    studentMatch.stageId = stage;
+    subjectMatch.stageId = stage;
+    assignmentMatch.stageId = stage;
   }
 
   if (subject) {
-    assignmentMatch.subject = toObjectId(subject);
+    assignmentMatch.subjectId = subject;
   }
 
   if (doctor) {
-    assignmentMatch.doctor = toObjectId(doctor);
+    assignmentMatch.doctorId = doctor;
   }
 
-  const scopedAssignmentIds = await DoctorAssignment.find(assignmentMatch).distinct("_id");
-  const scopedLectureIds = await Lecture.find({
-    assignment: { $in: scopedAssignmentIds },
-    isDeleted: false,
-  }).distinct("_id");
-  const lectureMatch = { isDeleted: false, _id: { $in: scopedLectureIds } };
-  const quizMatch = { isDeleted: false, lecture: { $in: scopedLectureIds } };
+  const scopedAssignments = await prisma.doctorAssignment.findMany({ where: assignmentMatch, select: { id: true } });
+  const scopedAssignmentIds = scopedAssignments.map((a) => a.id);
+  const scopedLectures = await prisma.lecture.findMany({
+    where: { assignmentId: { in: scopedAssignmentIds }, isDeleted: false },
+    select: { id: true },
+  });
+  const scopedLectureIds = scopedLectures.map((l) => l.id);
+  const lectureMatch = { isDeleted: false, id: { in: scopedLectureIds } };
+  const quizMatch = { isDeleted: false, lectureId: { in: scopedLectureIds } };
 
-  if (dateFrom) {
-    attemptMatch.finishedAt.$gte = new Date(dateFrom);
-  }
-
-  if (dateTo) {
-    attemptMatch.finishedAt.$lte = new Date(dateTo);
+  if (dateFrom || dateTo) {
+    attemptMatch.finishedAt = {
+      not: null,
+      ...(dateFrom ? { gte: new Date(dateFrom) } : {}),
+      ...(dateTo ? { lte: new Date(dateTo) } : {}),
+    };
   }
 
   const [
-    studentsPerStageAgg,
-    subjectsPerStageAgg,
-    doctorsPerSubjectAgg,
-    lecturesPerSubjectAgg,
-    quizzesPerSubjectAgg,
-    quizPerformanceAgg,
+    studentsPerStageRaw,
+    subjectsPerStageRaw,
+    assignmentRows,
+    lectureRows,
+    quizRows,
+    performance,
   ] = await Promise.all([
-    Student.aggregate([{ $match: studentMatch }, { $group: { _id: "$stage", count: { $sum: 1 } } }]),
-    Subject.aggregate([{ $match: subjectMatch }, { $group: { _id: "$stage", count: { $sum: 1 } } }]),
-    DoctorAssignment.aggregate([
-      { $match: assignmentMatch },
-      { $group: { _id: "$subject", doctors: { $addToSet: "$doctor" } } },
-      { $project: { count: { $size: "$doctors" } } },
-    ]),
-    Lecture.aggregate([
-      { $match: lectureMatch },
-      { $lookup: { from: "doctorassignments", localField: "assignment", foreignField: "_id", as: "assignmentDoc" } },
-      { $unwind: "$assignmentDoc" },
-      {
-        $group: {
-          _id: "$assignmentDoc.subject",
-          total: { $sum: 1 },
-          published: { $sum: { $cond: ["$isPublished", 1, 0] } },
-          draft: { $sum: { $cond: ["$isPublished", 0, 1] } },
-        },
-      },
-    ]),
-    Quiz.aggregate([
-      { $match: quizMatch },
-      { $lookup: { from: "lectures", localField: "lecture", foreignField: "_id", as: "lectureDoc" } },
-      { $unwind: "$lectureDoc" },
-      { $lookup: { from: "doctorassignments", localField: "lectureDoc.assignment", foreignField: "_id", as: "assignmentDoc" } },
-      { $unwind: "$assignmentDoc" },
-      {
-        $group: {
-          _id: "$assignmentDoc.subject",
-          total: { $sum: 1 },
-          published: { $sum: { $cond: ["$isPublished", 1, 0] } },
-          draft: { $sum: { $cond: ["$isPublished", 0, 1] } },
-        },
-      },
-    ]),
-    Attempt.aggregate([
-      { $match: attemptMatch },
-      {
-        $group: {
-          _id: null,
-          totalAttempts: { $sum: 1 },
-          averagePercentage: { $avg: "$percentage" },
-          passedAttempts: { $sum: { $cond: ["$passed", 1, 0] } },
-        },
-      },
-    ]),
+    prisma.student.groupBy({ by: ["stageId"], where: studentMatch, _count: { _all: true } }),
+    prisma.subject.groupBy({ by: ["stageId"], where: subjectMatch, _count: { _all: true } }),
+    prisma.doctorAssignment.findMany({ where: assignmentMatch, select: { subjectId: true, doctorId: true } }),
+    prisma.lecture.findMany({ where: lectureMatch, select: { isPublished: true, assignment: { select: { subjectId: true } } } }),
+    prisma.quiz.findMany({ where: quizMatch, select: { isPublished: true, lecture: { select: { assignment: { select: { subjectId: true } } } } } }),
+    getAttemptPerformance(attemptMatch),
   ]);
 
-  const mapStageGroup = (rows) =>
-    rows.map((row) => ({
-      stageId: row._id,
-      stageName: stageMap.get(row._id?.toString()) || null,
-      count: row.count,
-    }));
+  const studentsPerStageAgg = studentsPerStageRaw.map((row) => ({ _id: row.stageId, count: row._count._all }));
+  const subjectsPerStageAgg = subjectsPerStageRaw.map((row) => ({ _id: row.stageId, count: row._count._all }));
 
-  const mapSubjectCountGroup = (rows) =>
-    rows.map((row) => ({
-      subjectId: row._id,
-      subjectName: subjectMap.get(row._id?.toString()) || null,
-      count: row.count,
-    }));
+  const doctorsBySubject = new Map();
+  assignmentRows.forEach((row) => {
+    if (!doctorsBySubject.has(row.subjectId)) doctorsBySubject.set(row.subjectId, new Set());
+    doctorsBySubject.get(row.subjectId).add(row.doctorId);
+  });
+  const doctorsPerSubjectAgg = [...doctorsBySubject.entries()].map(([subjectId, doctorSet]) => ({ _id: subjectId, count: doctorSet.size }));
+
+  const lecturesPerSubjectAgg = groupCountBy(lectureRows, (row) => row.assignment?.subjectId ?? null);
+  const quizzesPerSubjectAgg = groupCountBy(quizRows, (row) => row.lecture?.assignment?.subjectId ?? null);
+
+  const mapStageGroup = (rows) => rows.map((row) => ({ stageId: row._id, stageName: stageMap.get(row._id) || null, count: row.count }));
+
+  const mapSubjectCountGroup = (rows) => rows.map((row) => ({ subjectId: row._id, subjectName: subjectMap.get(row._id) || null, count: row.count }));
 
   const mapSubjectBreakdownGroup = (rows) =>
     rows.map((row) => ({
       subjectId: row._id,
-      subjectName: subjectMap.get(row._id?.toString()) || null,
+      subjectName: subjectMap.get(row._id) || null,
       total: row.total,
       published: row.published,
       draft: row.draft,
     }));
 
-  const performance = quizPerformanceAgg[0] || { totalAttempts: 0, averagePercentage: 0, passedAttempts: 0 };
   const failedAttempts = performance.totalAttempts - performance.passedAttempts;
   const passRate = performance.totalAttempts > 0 ? (performance.passedAttempts / performance.totalAttempts) * 100 : 0;
 
@@ -695,7 +721,7 @@ const getReports = async ({ stage, subject, doctor, dateFrom, dateTo } = {}, req
     quizzesPerSubject: mapSubjectBreakdownGroup(quizzesPerSubjectAgg),
     quizPerformance: {
       totalAttempts: performance.totalAttempts,
-      averagePercentage: Math.round((performance.averagePercentage || 0) * 100) / 100,
+      averagePercentage: Math.round(performance.averagePercentage * 100) / 100,
       passedAttempts: performance.passedAttempts,
       failedAttempts,
       passRate: Math.round(passRate * 100) / 100,
@@ -704,12 +730,12 @@ const getReports = async ({ stage, subject, doctor, dateFrom, dateTo } = {}, req
 };
 
 // ---------------------------------------------------------------------------
-// Application status — reads the existing Setting collection directly (same
+// Application status — reads the existing Setting table directly (same
 // source of truth as the Settings and Mobile modules). No new setting keys,
 // no second settings source.
 // ---------------------------------------------------------------------------
 const getApplicationStatus = async () => {
-  const settings = await Setting.find().lean();
+  const settings = await prisma.setting.findMany();
   const map = settings.reduce((acc, setting) => {
     acc[setting.key] = setting.value;
     return acc;
@@ -737,18 +763,11 @@ const getApplicationStatus = async () => {
 };
 
 // ---------------------------------------------------------------------------
-// Global search — bilingual regex search across 7 collections in parallel.
-// User input is regex-escaped locally (the shared utils/search.js helper
-// does not escape; left as-is to avoid touching code other modules already
-// depend on — see final summary).
+// Global search — bilingual case-insensitive search across 7 collections in
+// parallel, via the same shared buildSearchQuery() every module's list
+// endpoint uses (Prisma's parameterized `contains` needs no regex-escaping,
+// so the old local escapeRegex/buildBilingualFilter duplicate is gone).
 // ---------------------------------------------------------------------------
-const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-const buildBilingualFilter = (term, fields) => {
-  const regex = new RegExp(escapeRegex(term), "i");
-  return { $or: fields.map((field) => ({ [field]: regex })) };
-};
-
 const STATUS_FIELD_BY_GROUP = {
   [SEARCH_TYPES.STUDENTS]: "isActive",
   [SEARCH_TYPES.DOCTORS]: "isActive",
@@ -789,23 +808,13 @@ const computeStatus = (doc, group) => {
 };
 
 const SEARCH_GROUP_CONFIG = {
-  [SEARCH_TYPES.STUDENTS]: { Model: Student, fields: STUDENT_SEARCH_FIELDS, titleField: "name", select: "name isActive createdAt" },
-  [SEARCH_TYPES.DOCTORS]: { Model: Doctor, fields: DOCTOR_SEARCH_FIELDS, titleField: "name", select: "name isActive createdAt" },
-  [SEARCH_TYPES.SUBJECTS]: { Model: Subject, fields: SUBJECT_SEARCH_FIELDS, titleField: "name", select: "name isActive createdAt" },
-  [SEARCH_TYPES.LECTURES]: { Model: Lecture, fields: LECTURE_SEARCH_FIELDS, titleField: "title", select: "title isPublished createdAt" },
-  [SEARCH_TYPES.QUIZZES]: { Model: Quiz, fields: QUIZ_SEARCH_FIELDS, titleField: "title", select: "title isPublished createdAt" },
-  [SEARCH_TYPES.NOTIFICATIONS]: {
-    Model: Notification,
-    fields: NOTIFICATION_SEARCH_FIELDS,
-    titleField: "title",
-    select: "title isPublished createdAt",
-  },
-  [SEARCH_TYPES.SUBSCRIPTIONS]: {
-    Model: Subscription,
-    fields: SUBSCRIPTION_SEARCH_FIELDS,
-    titleField: "name",
-    select: "name isActive createdAt",
-  },
+  [SEARCH_TYPES.STUDENTS]: { model: prisma.student, fields: STUDENT_SEARCH_FIELDS, bilingualBase: "name", extraSelect: { isActive: true } },
+  [SEARCH_TYPES.DOCTORS]: { model: prisma.doctor, fields: DOCTOR_SEARCH_FIELDS, bilingualBase: "name", extraSelect: { isActive: true } },
+  [SEARCH_TYPES.SUBJECTS]: { model: prisma.subject, fields: SUBJECT_SEARCH_FIELDS, bilingualBase: "name", extraSelect: { isActive: true } },
+  [SEARCH_TYPES.LECTURES]: { model: prisma.lecture, fields: LECTURE_SEARCH_FIELDS, bilingualBase: "title", extraSelect: { isPublished: true } },
+  [SEARCH_TYPES.QUIZZES]: { model: prisma.quiz, fields: QUIZ_SEARCH_FIELDS, bilingualBase: "title", extraSelect: { isPublished: true } },
+  [SEARCH_TYPES.NOTIFICATIONS]: { model: prisma.notification, fields: NOTIFICATION_SEARCH_FIELDS, bilingualBase: "title", extraSelect: { isPublished: true } },
+  [SEARCH_TYPES.SUBSCRIPTIONS]: { model: prisma.subscription, fields: SUBSCRIPTION_SEARCH_FIELDS, bilingualBase: "name", extraSelect: { isActive: true } },
 };
 
 // Doctor callers may only search their own lectures/quizzes — every other
@@ -825,33 +834,36 @@ const search = async ({ q, limit = DEFAULT_SEARCH_LIMIT, types, status }, reques
 
   const groupEntries = Object.entries(SEARCH_GROUP_CONFIG).filter(([group]) => allowedGroups.includes(group));
 
-  let ownDoctorId = null;
   let ownLectureIds = null;
   let ownQuizIds = null;
 
   if (doctorScoped) {
-    ownDoctorId = await getOwnDoctorId(requester);
+    const ownDoctorId = await getOwnDoctorId(requester);
     ownLectureIds = await getOwnLectureIds(ownDoctorId);
     ownQuizIds = await getOwnQuizIds(ownDoctorId);
   }
 
   const queryResults = await Promise.all(
-    groupEntries.map(([group, { Model, fields, select }]) => {
+    groupEntries.map(([group, { model, fields, bilingualBase, extraSelect }]) => {
       const filter = {
         isDeleted: false,
-        ...buildBilingualFilter(q, fields),
+        ...buildSearchQuery(q, fields),
         ...buildStatusFilter(group, status),
       };
 
       if (doctorScoped && group === SEARCH_TYPES.LECTURES) {
-        filter._id = { $in: ownLectureIds };
+        filter.id = { in: ownLectureIds };
       }
 
       if (doctorScoped && group === SEARCH_TYPES.QUIZZES) {
-        filter._id = { $in: ownQuizIds };
+        filter.id = { in: ownQuizIds };
       }
 
-      return Model.find(filter).select(select).limit(boundedLimit).lean();
+      return model.findMany({
+        where: filter,
+        select: { id: true, [`${bilingualBase}Ar`]: true, [`${bilingualBase}En`]: true, createdAt: true, ...extraSelect },
+        take: boundedLimit,
+      });
     })
   );
 
@@ -860,11 +872,11 @@ const search = async ({ q, limit = DEFAULT_SEARCH_LIMIT, types, status }, reques
     response[group] = [];
   });
 
-  groupEntries.forEach(([group, { titleField }], index) => {
+  groupEntries.forEach(([group, { bilingualBase }], index) => {
     response[group] = queryResults[index].map((doc) => ({
-      id: doc._id,
+      id: doc.id,
       type: group,
-      title: doc[titleField],
+      title: bilingual(doc, bilingualBase),
       subtitle: null,
       status: computeStatus(doc, group),
       createdAt: doc.createdAt,

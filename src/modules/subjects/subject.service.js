@@ -1,4 +1,4 @@
-const Subject = require("./subject.model");
+const { prisma } = require("../../config/prisma");
 const ApiError = require("../../utils/ApiError");
 const { getPaginationParams, buildPaginationMeta } = require("../../utils/pagination");
 const { buildSortQuery } = require("../../utils/sort");
@@ -6,13 +6,21 @@ const { buildSearchQuery } = require("../../utils/search");
 const { paginate } = require("../../utils/queryBuilder");
 const { applyStudentVisibility } = require("../../utils/contentAccess");
 const { isAdmin } = require("../../utils/doctorScope");
+const { toBilingualColumns } = require("../../utils/bilingual");
+const { serialize } = require("../../utils/serialize");
+const { SUBJECT_MANIFEST } = require("../../utils/serializeManifests");
 const { SEARCHABLE_FIELDS } = require("./subject.constants");
+
+const SORTABLE_FIELDS = [
+  "id", "nameAr", "nameEn", "descriptionAr", "descriptionEn", "stageId",
+  "isActive", "isVisible", "isDeleted", "createdBy", "updatedBy", "createdAt", "updatedAt",
+];
 
 const buildFilter = (query) => {
   const filter = { isDeleted: false };
 
   if (query.stage !== undefined) {
-    filter.stage = query.stage;
+    filter.stageId = query.stage;
   }
 
   if (query.isActive !== undefined) {
@@ -30,30 +38,30 @@ const buildFilter = (query) => {
 
 const listSubjects = async (query, requester) => {
   const { page, limit, skip } = getPaginationParams(query);
-  const sort = buildSortQuery(query.sort);
+  const orderBy = buildSortQuery(query.sort, "-createdAt", SORTABLE_FIELDS);
   const filter = buildFilter(query);
   applyStudentVisibility(filter, requester);
 
-  const { results, totalResults } = await paginate(Subject, {
-    filter,
-    sort,
+  const { results, totalResults } = await paginate(prisma.subject, {
+    where: filter,
+    orderBy,
     skip,
-    limit,
-    populate: "stage",
+    take: limit,
+    include: { stage: true },
   });
 
-  return { results, meta: buildPaginationMeta(page, limit, totalResults) };
+  return { results: serialize(results, SUBJECT_MANIFEST), meta: buildPaginationMeta(page, limit, totalResults) };
 };
 
 const getSubjectById = async (id, requester) => {
-  const filter = applyStudentVisibility({ _id: id, isDeleted: false }, requester);
-  const subject = await Subject.findOne(filter).populate("stage");
+  const filter = applyStudentVisibility({ id, isDeleted: false }, requester);
+  const subject = await prisma.subject.findFirst({ where: filter, include: { stage: true } });
 
   if (!subject) {
     throw ApiError.notFound("Subject not found");
   }
 
-  return subject;
+  return serialize(subject, SUBJECT_MANIFEST);
 };
 
 // Subjects are platform-wide curriculum structure, not a doctor's own
@@ -65,7 +73,20 @@ const createSubject = async (data, requester) => {
     throw ApiError.forbidden("Only administrators can create subjects");
   }
 
-  return Subject.create({ ...data, createdBy: requester.id, updatedBy: requester.id });
+  const { name, description, stage, ...rest } = data;
+  const subject = await prisma.subject.create({
+    data: {
+      ...rest,
+      stageId: stage,
+      ...toBilingualColumns("name", name),
+      ...(description !== undefined ? toBilingualColumns("description", description) : {}),
+      createdBy: requester.id,
+      updatedBy: requester.id,
+    },
+    include: { stage: true },
+  });
+
+  return serialize(subject, SUBJECT_MANIFEST);
 };
 
 const updateSubject = async (id, data, requester) => {
@@ -73,17 +94,28 @@ const updateSubject = async (id, data, requester) => {
     throw ApiError.forbidden("Only administrators can update subjects");
   }
 
-  const subject = await Subject.findOneAndUpdate(
-    { _id: id, isDeleted: false },
-    { ...data, updatedBy: requester.id },
-    { returnDocument: "after", runValidators: true }
-  );
+  const { name, description, stage, ...rest } = data;
 
-  if (!subject) {
-    throw ApiError.notFound("Subject not found");
+  try {
+    const subject = await prisma.subject.update({
+      where: { id, isDeleted: false },
+      data: {
+        ...rest,
+        ...(stage !== undefined ? { stageId: stage } : {}),
+        ...(name !== undefined ? toBilingualColumns("name", name) : {}),
+        ...(description !== undefined ? toBilingualColumns("description", description) : {}),
+        updatedBy: requester.id,
+      },
+      include: { stage: true },
+    });
+
+    return serialize(subject, SUBJECT_MANIFEST);
+  } catch (error) {
+    if (error?.code === "P2025") {
+      throw ApiError.notFound("Subject not found");
+    }
+    throw error;
   }
-
-  return subject;
 };
 
 const deleteSubject = async (id, requester) => {
@@ -91,17 +123,20 @@ const deleteSubject = async (id, requester) => {
     throw ApiError.forbidden("Only administrators can delete subjects");
   }
 
-  const subject = await Subject.findOneAndUpdate(
-    { _id: id, isDeleted: false },
-    { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
-    { returnDocument: "after" }
-  );
+  try {
+    const subject = await prisma.subject.update({
+      where: { id, isDeleted: false },
+      data: { isDeleted: true, deletedAt: new Date(), updatedBy: requester.id },
+      include: { stage: true },
+    });
 
-  if (!subject) {
-    throw ApiError.notFound("Subject not found");
+    return serialize(subject, SUBJECT_MANIFEST);
+  } catch (error) {
+    if (error?.code === "P2025") {
+      throw ApiError.notFound("Subject not found");
+    }
+    throw error;
   }
-
-  return subject;
 };
 
 module.exports = { listSubjects, getSubjectById, createSubject, updateSubject, deleteSubject };

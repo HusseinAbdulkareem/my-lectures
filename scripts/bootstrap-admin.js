@@ -6,12 +6,10 @@
 require("../src/config/env");
 
 const readline = require("readline");
-const mongoose = require("mongoose");
 const Joi = require("joi");
 
-const connectDB = require("../src/config/database");
-const Role = require("../src/modules/auth/role.model");
-const User = require("../src/modules/users/user.model");
+const { prisma, connectDB } = require("../src/config/prisma");
+const { hashPassword } = require("../src/utils/password");
 const { email: emailSchema, password: passwordSchema } = require("../src/modules/users/user.validation");
 
 const nameSchema = Joi.string().trim().min(1).required();
@@ -86,7 +84,7 @@ const validateOrExit = async (schema, value, label) => {
   const { error } = schema.validate(value);
   if (error) {
     console.error(`Invalid ${label}: ${error.message}`);
-    await mongoose.disconnect().catch(() => {});
+    await prisma.$disconnect().catch(() => {});
     process.exit(1);
   }
 };
@@ -94,17 +92,17 @@ const validateOrExit = async (schema, value, label) => {
 const run = async () => {
   await connectDB();
 
-  const adminRole = await Role.findOne({ name: "admin" });
+  const adminRole = await prisma.role.findUnique({ where: { name: "admin" } });
   if (!adminRole) {
-    console.error('Error: no Role with name "admin" exists. Run "npm run seed" first to create default roles.');
-    await mongoose.disconnect();
+    console.error('Error: no Role with name "admin" exists. Run "npm run bootstrap:roles" first to create default roles.');
+    await prisma.$disconnect();
     process.exit(1);
   }
 
-  const existingAdmin = await User.findOne({ role: adminRole._id });
+  const existingAdmin = await prisma.user.findFirst({ where: { roleId: adminRole.id } });
   if (existingAdmin) {
     console.log("An administrator already exists.");
-    await mongoose.disconnect();
+    await prisma.$disconnect();
     process.exit(0);
   }
 
@@ -128,22 +126,27 @@ const run = async () => {
   await validateOrExit(emailSchema, email, "email");
   await validateOrExit(passwordSchema, password, "password");
 
-  // Plain assignment — User's pre("save") hook (triggered by Model.create())
-  // hashes it with the project's standard SALT_ROUNDS. Never hash here.
-  await User.create({
-    name,
-    email: email.toLowerCase(),
-    password,
-    role: adminRole._id,
+  // Explicit hash — Prisma has no pre-save hook to do this implicitly, so
+  // every write path (this script, register, admin-account creation) hashes
+  // via the shared helper exactly once. Never store the plain password.
+  const passwordHash = await hashPassword(password);
+
+  await prisma.user.create({
+    data: {
+      name,
+      email: email.toLowerCase(),
+      password: passwordHash,
+      roleId: adminRole.id,
+    },
   });
 
   console.log("First administrator created successfully.");
 
-  await mongoose.disconnect();
+  await prisma.$disconnect();
 };
 
 run().catch(async (error) => {
   console.error("Bootstrap failed:", error);
-  await mongoose.disconnect().catch(() => {});
+  await prisma.$disconnect().catch(() => {});
   process.exit(1);
 });
