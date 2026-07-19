@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 import apiClient, { configureAuthInterceptors, getBackendErrorMessage } from '../services/api';
 import useLanguageStore from './languageStore';
+import useAppStore from './appStore';
 import { getDeviceId } from '../utils/deviceId';
 
 const ACCESS_TOKEN_KEY = 'aper.accessToken';
@@ -225,6 +226,7 @@ export const useAuthStore = create((set, get) => ({
 
   clear: async () => {
     await clearPersistedSession();
+    useAppStore.getState().clearLastRoute();
     set({
       user: null,
       student: null,
